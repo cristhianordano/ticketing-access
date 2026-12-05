@@ -1,0 +1,22 @@
+# Entrada HTTP al clúster kind con Contour. Reemplaza al port-forward.
+# Caddy (web) sirve HTTPS con certificado autofirmado, por eso el protocolo hacia el Service es tls.
+apiVersion: projectcontour.io/v1
+kind: HTTPProxy
+metadata:
+  name: web
+  namespace: acceso
+spec:
+  virtualhost:
+    fqdn: acceso.localhost
+    tls:
+      secretName: acceso-localhost-tls
+  routes:
+    - services:
+        - name: web
+          port: 8443
+          protocol: tls
+      # Caddy solo atiende los nombres `localhost` y 127.0.0.1; con otro Host responde 200 vacío.
+      requestHeadersPolicy:
+        set:
+          - name: Host
+            value: localhost

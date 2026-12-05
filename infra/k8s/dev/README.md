@@ -21,4 +21,5 @@ kubectl -n acceso create secret generic signing-keys --from-file=signing-keys.js
 ```
 
 Ver el sistema: `kubectl -n acceso port-forward svc/web 8443:8443` y abrir https://localhost:8443/ (o `k9s -n acceso`).
+Con ingress (Contour, sin tocar el servicio): pasos en [INSTALACION.md, C.6b](../../../docs/INSTALACION.md). Abre https://acceso.localhost:9443/ con `kubectl -n projectcontour port-forward svc/envoy 9443:443`. No uses ingress-nginx (retirado en marzo de 2026).
 Borrar todo: `kind delete cluster --name acceso`.

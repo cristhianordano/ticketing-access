@@ -415,6 +415,26 @@ kubectl -n acceso port-forward svc/web 8443:8443
 Deja ese comando corriendo y abre https://localhost:8443/ (panel) y https://localhost:8443/puerta/ (puerta). Usuarios: los de la tabla B.4.
 Si el 8443 está ocupado por Compose, usa otro puerto local: `port-forward svc/web 9443:8443` y abre `https://localhost:9443/`.
 
+### C.6b Entrar por un ingress (Contour) en vez de `port-forward` al servicio
+
+Un ingress es la entrada HTTP(S) del clúster: una regla ("este host va a este Service") que un controlador aplica. **No uses ingress-nginx**: se retiró en marzo de 2026. Aquí se usa **Contour** (que corre Envoy) solo para pruebas locales. En AWS la entrada es el AWS Load Balancer Controller (ALB); ver `docs/PLAN-MEJORAS.md`, paso 4.2.
+
+```bash
+kubectl apply -f https://projectcontour.io/quickstart/contour.yaml
+kubectl -n projectcontour rollout status deploy/contour
+
+# Certificado autofirmado para acceso.localhost (no se versiona)
+openssl req -x509 -newkey rsa:2048 -nodes -days 365 -keyout /tmp/k.pem -out /tmp/c.pem \
+  -subj "/CN=acceso.localhost" -addext "subjectAltName=DNS:acceso.localhost"
+kubectl -n acceso create secret tls acceso-localhost-tls --cert=/tmp/c.pem --key=/tmp/k.pem
+kubectl apply -f infra/k8s/dev/ingress.yaml
+
+kubectl -n projectcontour port-forward svc/envoy 9443:443
+```
+
+Deja el último comando corriendo y abre **https://acceso.localhost:9443/** (acepta la advertencia del certificado). Chrome y Edge resuelven `*.localhost` solos.
+Sigue habiendo un túnel, porque kind no publica puertos sin `extraPortMappings` al crear el clúster. `ingress.yaml` reescribe el `Host` a `localhost` porque Caddy solo atiende ese nombre.
+
 ### C.7 Instalar metrics-server (CPU y memoria por pod)
 
 Sin esto, `kubectl top` y las columnas de CPU y memoria de Lens salen `N/A`. En `kind` hace falta agregar `--kubelet-insecure-tls`:
@@ -498,6 +518,7 @@ Elimina el clúster y todos sus datos. Las imágenes quedan en Docker; para libe
 | `kubectl top` dice `Metrics API not available` | Falta metrics-server o aún no tiene datos | Paso C.7 y espera 30 segundos |
 | Lens muestra 0 pods | Filtro de namespace en `default` | Cambia el filtro a `acceso` |
 | El panel no carga en `https://localhost:8443/` | El `port-forward` se cerró | Vuelve a ejecutar el comando del paso C.6 |
+| Por el ingress responde 200 vacío o 503 | Caddy solo atiende `localhost`, o el pod `web` se está reiniciando | Revisa que `ingress.yaml` tenga `requestHeadersPolicy` con `Host: localhost`; espera a que `web` esté `Running` |
 | Aviso de certificado en el navegador | Certificado propio de Caddy | Acepta la excepción o instala `caddy-root.crt` |
 | La cámara no abre en el celular | La página no es HTTPS o es una IP sin certificado confiable | Usa HTTPS con `HOST=<IP>` e instala `caddy-root.crt` (paso B.5) |
 | `kind create cluster` falla por memoria | WSL tiene poca RAM | Sube `memory` en `.wslconfig` (sección 1.2) y ejecuta `wsl --shutdown` |
