@@ -1,0 +1,204 @@
+import { useState } from 'react';
+import { Confirm } from '../components/Confirm';
+import { LoadError } from '../components/LoadError';
+import { Skeleton } from '../components/Skeleton';
+import { ApiProblem, api, gs, type ShiftSummary, when } from '../lib/api';
+
+interface Report extends ShiftSummary {
+  declaredAmount: number;
+  difference: number;
+  physicalSold: number;
+  physicalPending: number;
+}
+
+const METHOD: Record<string, string> = { cash: 'Efectivo', pos: 'Tarjeta (POS)', transfer: 'Transferencia', courtesy: 'Cortesías' };
+
+export function Shift({
+  shift,
+  unverified,
+  onChange,
+}: {
+  shift: ShiftSummary | null | undefined;
+  /** No se pudo consultar el turno: no se ofrece abrir uno nuevo, podría haber otro abierto. */
+  unverified?: boolean;
+  onChange: () => void;
+}) {
+  const [amount, setAmount] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [report, setReport] = useState<Report>();
+  const [confirming, setConfirming] = useState(false);
+
+  async function run(fn: () => Promise<void>) {
+    setBusy(true);
+    setError('');
+    try {
+      await fn();
+      setAmount('');
+      onChange();
+    } catch (e) {
+      setError(e instanceof ApiProblem ? e.message : 'Error inesperado');
+    }
+    setBusy(false);
+  }
+
+  if (shift === undefined) return <Skeleton />;
+
+  if (report) {
+    return (
+      <section className="panel narrow">
+        <h2>Turno cerrado</h2>
+        <Totals s={report} />
+        <dl className="sum">
+          <div>
+            <dt>Entradas físicas vendidas en el turno</dt>
+            <dd>{report.physicalSold}</dd>
+          </div>
+          {report.physicalPending > 0 && (
+            <div className="bad">
+              <dt>Entradas físicas sin rendir (siguen en su puesto)</dt>
+              <dd>{report.physicalPending}</dd>
+            </div>
+          )}
+          <div>
+            <dt>Efectivo declarado</dt>
+            <dd>{gs(report.declaredAmount)}</dd>
+          </div>
+          <div className={report.difference === 0 ? 'good' : 'bad'}>
+            <dt>Diferencia</dt>
+            <dd>
+              {report.difference === 0
+                ? 'Caja cuadrada'
+                : `${report.difference > 0 ? 'Sobra' : 'Falta'} ${gs(Math.abs(report.difference))}`}
+            </dd>
+          </div>
+        </dl>
+        <button type="button" className="primary" onClick={() => setReport(undefined)}>
+          Listo
+        </button>
+      </section>
+    );
+  }
+
+  if (!shift && unverified) {
+    return (
+      <LoadError
+        text="No se pudo verificar el turno de caja. Hasta saber si hay uno abierto no se puede vender ni abrir otro."
+        onRetry={onChange}
+      />
+    );
+  }
+
+  if (!shift) {
+    return (
+      <section className="panel narrow">
+        <h2>Abrir turno de caja</h2>
+        <p className="muted">Para vender hay que abrir el turno con el efectivo inicial de la caja.</p>
+        <label>
+          Efectivo inicial (₲)
+          <input value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ''))} inputMode="numeric" placeholder="0" />
+        </label>
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        <button
+          type="button"
+          className="primary"
+          disabled={busy}
+          onClick={() => run(async () => void (await api('/v1/shifts/open', { body: { openingAmount: Number(amount || 0) } })))}
+        >
+          Abrir turno
+        </button>
+      </section>
+    );
+  }
+
+  return (
+    <section className="panel narrow">
+      <h2>Turno abierto</h2>
+      <p className="muted">Desde {when(shift.openedAt)}</p>
+      <Totals s={shift} />
+      <h3>Cerrar turno</h3>
+      <p className="muted">Cuente el efectivo de la caja y escriba el total. El sistema compara con lo que debería haber.</p>
+      <label>
+        Efectivo contado (₲)
+        <input value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ''))} inputMode="numeric" />
+      </label>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <button type="button" className="primary" disabled={busy || amount === ''} onClick={() => setConfirming(true)}>
+        Cerrar turno
+      </button>
+      {confirming && (
+        <Confirm
+          onClose={() => setConfirming(false)}
+          spec={{
+            title: 'Cerrar el turno de caja',
+            label: 'Cerrar turno',
+            danger: true,
+            body: (
+              <>
+                <dl className="sum">
+                  <div>
+                    <dt>Efectivo contado</dt>
+                    <dd>{gs(Number(amount))}</dd>
+                  </div>
+                  <div>
+                    <dt>Efectivo que debería haber</dt>
+                    <dd>{gs(shift.expectedCash)}</dd>
+                  </div>
+                  <div className={Number(amount) === shift.expectedCash ? 'good' : 'bad'}>
+                    <dt>Diferencia</dt>
+                    <dd>
+                      {Number(amount) === shift.expectedCash
+                        ? 'Caja cuadrada'
+                        : `${Number(amount) > shift.expectedCash ? 'Sobra' : 'Falta'} ${gs(Math.abs(Number(amount) - shift.expectedCash))}`}
+                    </dd>
+                  </div>
+                </dl>
+                <p className="muted">El cierre queda registrado y no se puede deshacer. Para vender de nuevo hay que abrir otro turno.</p>
+              </>
+            ),
+            onConfirm: async () => {
+              setReport(await api<Report>('/v1/shifts/close', { body: { declaredAmount: Number(amount) } }));
+              setAmount('');
+              onChange();
+            },
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+function Totals({ s }: { s: ShiftSummary }) {
+  return (
+    <dl className="sum">
+      <div>
+        <dt>Efectivo inicial</dt>
+        <dd>{gs(s.openingAmount)}</dd>
+      </div>
+      {Object.entries(s.byMethod).map(([m, v]) => (
+        <div key={m}>
+          <dt>Ventas · {METHOD[m] ?? m}</dt>
+          <dd>{gs(v)}</dd>
+        </div>
+      ))}
+      {Object.entries(s.refunds).map(([m, v]) => (
+        <div key={m}>
+          <dt>Devoluciones · {METHOD[m] ?? m}</dt>
+          <dd>−{gs(v)}</dd>
+        </div>
+      ))}
+      <div className="strong">
+        <dt>Efectivo que debería haber</dt>
+        <dd>{gs(s.expectedCash)}</dd>
+      </div>
+    </dl>
+  );
+}

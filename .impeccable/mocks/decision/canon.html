@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Venta · Taquilla Acceso</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{height:900px;width:1440px;overflow:hidden}
+body{font:400 14px/20px Inter,sans-serif;color:#111827;background:#F3F4F6;display:flex;font-variant-numeric:tabular-nums}
+.side{width:240px;height:900px;background:#fff;border-right:1px solid #E5E7EB;display:flex;flex-direction:column;padding:16px 12px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:16px;padding:4px 8px 20px}
+.logo{width:28px;height:28px;border-radius:6px;background:#2563EB;position:relative;overflow:hidden}
+.logo:after{content:"";position:absolute;left:-4px;top:13px;width:40px;height:2px;background:#fff;transform:rotate(-45deg)}
+.grp{font-size:12px;font-weight:600;color:#6B7280;text-transform:uppercase;letter-spacing:.04em;padding:16px 8px 6px}
+.grp:first-of-type{padding-top:0}
+.nav{display:flex;align-items:center;gap:10px;height:36px;padding:0 8px;border-radius:6px;color:#374151;font-weight:500}
+.nav:before{content:"";width:6px;height:6px;border-radius:2px;background:#9CA3AF}
+.nav.on{background:#EFF6FF;color:#2563EB}.nav.on:before{background:#2563EB}
+.user{margin-top:auto;border-top:1px solid #E5E7EB;padding:14px 8px 0;display:flex;gap:10px;align-items:center}
+.av{width:32px;height:32px;border-radius:50%;background:#E5E7EB;display:grid;place-items:center;font-weight:600;font-size:12px}
+.sub{color:#6B7280;font-size:12px;line-height:16px}
+main{flex:1;display:flex;flex-direction:column;min-width:0}
+header{height:64px;background:#fff;border-bottom:1px solid #E5E7EB;display:flex;align-items:center;justify-content:space-between;padding:0 28px}
+h1{font-size:18px;line-height:24px;font-weight:600}
+.badge{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:500;color:#166534;background:#F0FDF4;border:1px solid #BBF7D0;border-radius:999px;padding:4px 12px}
+.badge:before{content:"";width:8px;height:8px;border-radius:50%;background:#16A34A}
+.body{flex:1;display:flex;gap:24px;padding:24px 28px;min-height:0}
+.work{flex:1;display:flex;flex-direction:column;gap:16px;min-width:0}
+.card{background:#fff;border:1px solid #E5E7EB;border-radius:8px;box-shadow:0 1px 2px rgba(0,0,0,.05);padding:20px}
+h2{font-size:15px;line-height:20px;font-weight:600;margin-bottom:12px}
+.row{display:flex;align-items:center;gap:16px;padding:10px 0;border-top:1px solid #E5E7EB}
+.row:first-of-type{border-top:0}
+.grow{flex:1}.t{font-weight:600}
+.price{width:110px;text-align:right;font-weight:500}
+.tag{font-size:12px;font-weight:500;color:#92400E;background:#FEF3C7;border-radius:4px;padding:2px 8px;margin-left:8px}
+.step{display:flex;border:1px solid #D1D5DB;border-radius:6px;height:36px;overflow:hidden}
+.step b{width:36px;display:grid;place-items:center;font-weight:500;font-size:16px;background:#F9FAFB;color:#374151}
+.step span{width:44px;display:grid;place-items:center;font-weight:600;border-inline:1px solid #D1D5DB}
+label{display:block;font-size:13px;font-weight:500;color:#374151;margin-bottom:6px}
+input,select{font:400 14px Inter,sans-serif;color:#111827;height:38px;width:100%;border:1px solid #D1D5DB;border-radius:6px;padding:0 12px;background:#fff;font-variant-numeric:tabular-nums}
+input:focus,select:focus{outline:2px solid #2563EB;outline-offset:-1px;border-color:#2563EB}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.pr{display:grid;grid-template-columns:28px 1fr 1fr 96px;gap:12px;align-items:center;padding:6px 0}
+.n{color:#6B7280;font-weight:500}
+.chip{font-size:12px;font-weight:500;color:#2563EB;background:#EFF6FF;border-radius:4px;padding:2px 8px;text-align:center}
+aside{width:360px;display:flex;flex-direction:column;gap:16px}
+.total{padding:24px 20px;border-bottom:1px solid #E5E7EB;margin:-20px -20px 20px}
+.big{font-size:48px;line-height:56px;font-weight:600;letter-spacing:-.02em}
+.sum{display:flex;justify-content:space-between;color:#4B5563;padding:2px 0}
+.vuelto{display:flex;justify-content:space-between;align-items:center;background:#F9FAFB;border:1px solid #E5E7EB;border-radius:6px;padding:10px 12px;margin:16px 0 20px;font-weight:600}
+button{font:600 16px Inter,sans-serif;width:100%;height:52px;border:0;border-radius:8px;background:#2563EB;color:#fff;cursor:pointer}
+button:focus-visible{outline:3px solid #BFDBFE;outline-offset:2px}
+.hint{text-align:center;color:#6B7280;font-size:13px;margin-top:10px}
+</style></head><body>
+<nav class="side">
+ <div class="brand"><span class="logo"></span>Taquilla · Acceso</div>
+ <div class="grp">Operar</div>
+ <a class="nav">Mi puesto</a><a class="nav on">Venta</a><a class="nav">Caja</a><a class="nav">Buscar entradas</a>
+ <div class="grp">Consultar</div>
+ <a class="nav">Panel en vivo</a><a class="nav">Reportes</a>
+ <div class="grp">Administrar</div>
+ <a class="nav">Eventos</a><a class="nav">Sedes</a><a class="nav">Usuarios</a><a class="nav">Lotes</a><a class="nav">Control físico</a>
+ <div class="user"><span class="av">CB</span><div><div class="t">Carla Benítez · Cajero</div><div class="sub">Turno abierto desde las 18:02</div></div></div>
+</nav>
+<main>
+ <header><div><h1>Venta</h1><div class="sub">Evento de demostración · Sáb 22 nov · 20:30</div></div><span class="badge">Turno abierto desde las 18:02</span></header>
+ <div class="body">
+  <section class="work">
+   <div class="card"><h2>1. Entradas</h2>
+    <div class="row"><div class="grow"><div class="t">General</div><div class="sub">Quedan 1.240</div></div><div class="price">₲ 80.000</div><div class="step"><b>−</b><span>2</span><b>+</b></div></div>
+    <div class="row"><div class="grow"><div class="t">Platea</div><div class="sub">Quedan 312</div></div><div class="price">₲ 150.000</div><div class="step"><b>−</b><span>1</span><b>+</b></div></div>
+    <div class="row"><div class="grow"><div class="t">VIP<span class="tag">Quedan pocas</span></div><div class="sub">Quedan 18</div></div><div class="price">₲ 300.000</div><div class="step"><b>−</b><span>0</span><b>+</b></div></div>
+   </div>
+   <div class="card"><h2>2. Comprador</h2>
+    <div class="two"><div><label for="n">Nombre y apellido</label><input id="n" value="Marcos Ayala"></div><div><label for="d">Documento</label><input id="d" value="4.318.275"></div></div>
+   </div>
+   <div class="card"><h2>3. A nombre de quién va cada entrada</h2>
+    <div class="pr"><span class="n">1</span><input aria-label="Nombre" value="Marcos Ayala"><input aria-label="Documento" value="4.318.275"><span class="chip">Comprador</span></div>
+    <div class="pr"><span class="n">2</span><input aria-label="Nombre" value="Lucía Ayala"><input aria-label="Documento" value="5.102.664"><span></span></div>
+    <div class="pr"><span class="n">3</span><input aria-label="Nombre" value="Diego Romero"><input aria-label="Documento" value="4.877.390"><span></span></div>
+   </div>
+  </section>
+  <aside><div class="card">
+   <div class="total"><div class="sub" style="font-size:13px;font-weight:500">Total</div><div class="big">₲ 310.000</div></div>
+   <div class="sum"><span>2 × General</span><span>₲ 160.000</span></div>
+   <div class="sum"><span>1 × Platea</span><span>₲ 150.000</span></div>
+   <div style="margin-top:20px"><label for="m">Medio de pago</label><select id="m"><option>Efectivo</option><option>Tarjeta</option><option>Transferencia</option></select></div>
+   <div style="margin-top:16px"><label for="r">Recibido</label><input id="r" value="₲ 350.000" style="text-align:right;font-weight:500"></div>
+   <div class="vuelto"><span>Vuelto:</span><span>₲ 40.000</span></div>
+   <button>Cobrar ₲ 310.000</button>
+   <div class="hint">Ctrl + Enter para cobrar</div>
+  </div></aside>
+ </div>
+</main>
+</body></html>

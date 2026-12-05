@@ -1,0 +1,514 @@
+/* Base compartida: reset, tipografía, controles y estados. Se usa en taquilla y puerta. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-text);
+  font-size: var(--fs-md);
+  line-height: var(--lh-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: var(--lh-tight);
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+h1 {
+  font-size: var(--fs-2xl);
+}
+h2 {
+  font-size: var(--fs-xl);
+}
+h3 {
+  font-size: var(--fs-lg);
+}
+
+p {
+  margin: 0;
+  max-width: 68ch;
+  text-wrap: pretty;
+}
+
+/* Cifras de dinero y tablas: columnas alineadas. */
+.num,
+table td,
+output,
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+::selection {
+  background: var(--color-accent-soft);
+  color: var(--color-ink);
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+input,
+select,
+textarea {
+  caret-color: var(--color-ink);
+}
+
+/* Barras de desplazamiento del tema, no las del sistema. */
+html {
+  scrollbar-color: var(--color-field) var(--color-bg);
+}
+
+.muted {
+  color: var(--color-ink-2);
+}
+.error {
+  color: var(--color-accent-ink);
+  margin: 0;
+}
+.good {
+  color: var(--color-ok-ink);
+}
+.bad {
+  color: var(--color-accent-ink);
+}
+.strong {
+  font-weight: 700;
+}
+
+/* ---------- Controles ---------- */
+
+.button,
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  min-height: var(--touch);
+  padding: 0 var(--s4);
+  border-radius: var(--radius);
+  border: 1px solid var(--color-ink);
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  transition:
+    background-color var(--dur) var(--ease),
+    color var(--dur) var(--ease),
+    border-color var(--dur) var(--ease);
+  -webkit-tap-highlight-color: transparent;
+}
+button:hover:not(:disabled) {
+  background: var(--color-surface-2);
+}
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+/* Acción principal: tinta llena. El color fuerte de la pantalla es el de las placas de sector. */
+button.primary {
+  background: var(--color-action);
+  border-color: var(--color-action);
+  color: var(--color-on-action);
+}
+button.primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-action) 82%, var(--color-bg));
+  border-color: transparent;
+  color: var(--color-on-action);
+}
+
+/* Acción destructiva o crítica: el rojo está reservado a esto, al error y al rechazo. */
+button.danger {
+  border-color: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+button.danger:hover:not(:disabled) {
+  background: var(--color-accent-soft);
+}
+
+/* Botón sin marco, para acciones secundarias dentro de texto o barras. */
+button.ghost,
+button.link {
+  border-color: transparent;
+  background: transparent;
+  color: var(--color-ink-2);
+  padding: 0 var(--s2);
+}
+button.ghost:hover:not(:disabled),
+button.link:hover:not(:disabled) {
+  color: var(--color-ink);
+  background: var(--color-surface-2);
+}
+button.link {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: var(--color-ink);
+}
+
+button.small {
+  min-height: 36px;
+  padding: 0 var(--s3);
+}
+
+button.big {
+  width: 100%;
+  min-height: 56px;
+  font-size: var(--fs-lg);
+}
+
+label {
+  display: grid;
+  gap: var(--s1);
+  color: var(--color-ink-2);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+
+input,
+select {
+  width: 100%;
+  min-height: var(--touch);
+  padding: 0 var(--s3);
+  border-radius: var(--radius);
+  border: 1px solid var(--color-field);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--fs-md);
+  transition: border-color var(--dur) var(--ease);
+}
+input::placeholder {
+  color: var(--color-ink-3);
+  opacity: 1;
+}
+input:hover:not(:disabled),
+select:hover:not(:disabled) {
+  border-color: var(--color-ink-2);
+}
+input:disabled,
+select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+input[aria-invalid="true"] {
+  border-color: var(--color-accent);
+}
+
+input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--color-ink);
+}
+
+label.check {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  color: var(--color-ink);
+  font-weight: 500;
+}
+
+/* Filas de datos: reglas finas, sin tarjetas. */
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.table th {
+  text-align: left;
+  color: var(--color-ink-2);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  padding: var(--s2) var(--s3);
+  border-bottom: 1px solid var(--color-ink);
+}
+.table td {
+  padding: var(--s3);
+  border-bottom: 1px solid var(--color-line);
+  vertical-align: middle;
+}
+.table td.num,
+.table th.num {
+  text-align: right;
+}
+
+/* Píldoras de estado: siempre con texto además del color. */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  min-height: 0;
+  padding: 2px var(--s2);
+  border-radius: var(--radius);
+  border: 1px solid currentColor;
+  background: transparent;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.pill.good {
+  color: var(--color-ok-ink);
+  background: var(--color-ok-soft);
+  border-color: transparent;
+}
+.pill.warn {
+  color: var(--color-warn-ink);
+  background: var(--color-warn-soft);
+  border-color: transparent;
+}
+.pill.bad {
+  color: var(--color-accent-ink);
+  background: var(--color-accent-soft);
+  border-color: transparent;
+}
+
+/* Avisos: un borde de color de 1 px y fondo tintado. Nunca borde lateral grueso. */
+.notice {
+  padding: var(--s3) var(--s4);
+  border-radius: var(--radius);
+  background: var(--color-warn-soft);
+  color: var(--color-warn-ink);
+  border: 1px solid var(--color-warn);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  align-items: center;
+  justify-content: space-between;
+}
+.notice button.link {
+  color: var(--color-warn-ink);
+}
+
+/* Listas de chips (etiquetas de información, no acciones). */
+.chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.chips li {
+  padding: var(--s1) var(--s3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  font-size: var(--fs-sm);
+}
+
+/* Fila con regla superior: la estructura de la pantalla sale de las líneas, no de las tarjetas. */
+.line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s3);
+  flex-wrap: wrap;
+}
+
+/* Campo de definición: etiqueta y valor en filas alineadas. */
+.sum {
+  margin: 0;
+  display: grid;
+  gap: 0;
+}
+.sum > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s4);
+  padding: var(--s2) 0;
+  border-bottom: 1px solid var(--color-line);
+}
+.sum dt {
+  color: var(--color-ink-2);
+}
+.sum dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.sum .strong {
+  border-top: 1px solid var(--color-ink);
+  border-bottom: 0;
+  padding-top: var(--s3);
+}
+.sum .strong dd {
+  font-size: var(--fs-lg);
+}
+
+/* Barra de progreso sobria, con valor también en texto. */
+progress {
+  width: 100%;
+  height: 8px;
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  border-radius: 0;
+  background: var(--color-surface-2);
+  accent-color: var(--color-ink);
+}
+progress::-webkit-progress-bar {
+  background: var(--color-surface-2);
+}
+progress::-webkit-progress-value {
+  background: var(--color-ink);
+}
+progress::-moz-progress-bar {
+  background: var(--color-ink);
+}
+
+/* Diálogos: ventana nativa, borde fino, sin sombra decorativa. */
+dialog {
+  width: min(560px, calc(100vw - 24px));
+  padding: var(--s5);
+  border: 1px solid var(--color-ink);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+dialog::backdrop {
+  background: color-mix(in srgb, var(--color-ink) 55%, transparent);
+}
+.dialog-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s3);
+  margin-bottom: var(--s4);
+}
+
+fieldset {
+  margin: 0;
+  padding: var(--s3) 0 0;
+  border: 0;
+  border-top: 1px solid var(--color-line);
+  display: grid;
+  gap: var(--s2);
+}
+legend {
+  padding: 0;
+  color: var(--color-ink-2);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.stack {
+  display: grid;
+  gap: var(--s5);
+  align-content: start;
+}
+.row {
+  display: flex;
+  gap: var(--s3);
+  flex-wrap: wrap;
+  align-items: end;
+}
+.grow {
+  flex: 1;
+  min-width: 220px;
+}
+.two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s4);
+}
+
+/* ---------- Movimiento: reducido por preferencia del usuario ----------
+ * Las únicas transiciones son de color (hover, foco, borde): no mueven nada y son las que muestran el cambio de estado,
+ * así que se conservan. Todo lo que se desplaza o anima se declara solo bajo `no-preference` (ver la puerta). */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+@media print {
+  html,
+  body {
+    background: #fff;
+    color: #000;
+  }
+}
+
+/* Selector segmentado (tema, retícula): opciones que se excluyen entre sí. */
+.segmented {
+  display: inline-flex;
+  border: 1px solid var(--color-field);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.segmented button {
+  min-height: var(--touch);
+  border: 0;
+  border-radius: 0;
+  padding: 0 var(--s3);
+  background: transparent;
+  color: var(--color-ink-2);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+.segmented button + button {
+  border-left: 1px solid var(--color-field);
+}
+.segmented button[aria-pressed="true"] {
+  background: var(--color-ink);
+  color: var(--color-bg);
+  font-weight: 700;
+}
+
+/* Placa de sector: la firma del sistema. Cuadrada, con la letra del sector sobre su color. */
+.plate {
+  --plate: 56px;
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: var(--plate);
+  height: var(--plate);
+  border-radius: var(--radius-plate);
+  color: var(--plate-ink);
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: calc(var(--plate) * 0.56);
+  line-height: 1;
+  user-select: none;
+}
+.plate-sm {
+  --plate: 32px;
+}
+.plate-lg {
+  --plate: 72px;
+}
+.plate-xl {
+  --plate: 128px;
+}
+
+/* Texto solo para lectores de pantalla (leyenda del selector). */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

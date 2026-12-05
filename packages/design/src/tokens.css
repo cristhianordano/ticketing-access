@@ -1,0 +1,174 @@
+/*
+ * Tokens del sistema Acceso. Una sola fuente para taquilla y puerta.
+ * Mundo visual: señalética de estadio. Claro por defecto (la puerta trabaja al sol); oscuro según el sistema o la elección manual.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* Hormigón claro y hojas blancas. Los pares de texto cumplen WCAG AA (4,5:1) y los bordes de campo 3:1. */
+  --color-bg: #e9ebec;
+  --color-surface: #ffffff;
+  --color-surface-2: #dde0e2;
+  --color-ink: #101418;
+  --color-ink-2: #3f4650;
+  --color-ink-3: #565e68;
+  --color-line: #c3c8cc;
+  --color-field: #6b737d;
+
+  /* Acción principal: tinta. El rojo ya no significa "pulse aquí". */
+  --color-action: #101418;
+  --color-on-action: #ffffff;
+
+  /* Rojo: solo error, rechazo y acciones destructivas. (Los nombres --color-accent* se conservan como alias de este rojo.) */
+  --color-accent: #d7261e;
+  --color-on-accent: #ffffff;
+  --color-accent-soft: #fbe6e4;
+  --color-accent-ink: #8e1510;
+
+  --color-ok: #0b7a48;
+  --color-ok-soft: #dcf2e6;
+  --color-ok-ink: #0b5a36;
+
+  --color-warn: #8a5300;
+  --color-warn-soft: #fcefc9;
+  --color-warn-ink: #5c3700;
+
+  --color-focus: #1f5fd1;
+
+  /* Barra superior: oscura en los dos temas, como el cartel de una puerta. */
+  --color-bar: #101418;
+  --color-on-bar: #f1f3f4;
+
+  /* Placas de sector, por orden: cobalto, naranja, violeta, cian, magenta, pizarra. Nunca coinciden con los de estado (verde, rojo, ámbar). Seis colores que nunca coinciden con los de estado (verde, rojo, ámbar). */
+  --sector-1: #1f5fd1;
+  --sector-2: #bd520e;
+  --sector-3: #6d3fc5;
+  --sector-4: #0a79a3;
+  --sector-5: #b3266e;
+  --sector-6: #4b5d73;
+  --plate-ink: #ffffff;
+
+  /* Puerta: pantallas de resultado a pleno color, pensadas para sol directo. Iguales en ambos temas. */
+  --door-ok: #0b7a48;
+  --door-bad: #d7261e;
+  --door-warn: #f5b942;
+  --door-warn-ink: #101418;
+  --door-ink: #ffffff;
+
+  --font-display: "Barlow Semi Condensed", "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-text: "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.875rem;
+  --fs-md: 1rem;
+  --fs-lg: 1.125rem;
+  --fs-xl: 1.5rem;
+  --fs-2xl: 2.25rem;
+  --fs-display: clamp(3rem, 8vw, 6rem);
+
+  --lh-tight: 1.1;
+  --lh-body: 1.5;
+
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+  --s8: 64px;
+
+  --radius: 4px;
+  --radius-plate: 6px;
+  --touch: 44px;
+
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --dur: 140ms;
+}
+
+/* Oscuro por sistema, salvo que el usuario haya elegido claro. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --color-bg: #0e1114;
+    --color-surface: #171b20;
+    --color-surface-2: #20262d;
+    --color-ink: #f1f3f4;
+    --color-ink-2: #b4bbc3;
+    --color-ink-3: #8f98a2;
+    --color-line: #2b323a;
+    --color-field: #6f7883;
+
+    --color-action: #f1f3f4;
+    --color-on-action: #101418;
+
+    --color-accent: #ff6b61;
+    --color-on-accent: #0e1114;
+    --color-accent-soft: #3a1b19;
+    --color-accent-ink: #ffa69e;
+
+    --color-ok: #3dd68c;
+    --color-ok-soft: #133524;
+    --color-ok-ink: #9bf0c4;
+
+    --color-warn: #f5b942;
+    --color-warn-soft: #3a2d0c;
+    --color-warn-ink: #ffd98a;
+
+    --color-focus: #7da9ff;
+
+    --color-bar: #05070a;
+    --color-on-bar: #f1f3f4;
+
+    --sector-1: #4b86f2;
+    --sector-2: #e0762b;
+    --sector-3: #9b7ae8;
+    --sector-4: #4bb4de;
+    --sector-5: #d4468a;
+    --sector-6: #7a8ea8;
+    --plate-ink: #0e1114;
+  }
+}
+
+/* Oscuro elegido a mano. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-bg: #0e1114;
+  --color-surface: #171b20;
+  --color-surface-2: #20262d;
+  --color-ink: #f1f3f4;
+  --color-ink-2: #b4bbc3;
+  --color-ink-3: #8f98a2;
+  --color-line: #2b323a;
+  --color-field: #6f7883;
+
+  --color-action: #f1f3f4;
+  --color-on-action: #101418;
+
+  --color-accent: #ff6b61;
+  --color-on-accent: #0e1114;
+  --color-accent-soft: #3a1b19;
+  --color-accent-ink: #ffa69e;
+
+  --color-ok: #3dd68c;
+  --color-ok-soft: #133524;
+  --color-ok-ink: #9bf0c4;
+
+  --color-warn: #f5b942;
+  --color-warn-soft: #3a2d0c;
+  --color-warn-ink: #ffd98a;
+
+  --color-focus: #7da9ff;
+
+  --color-bar: #05070a;
+  --color-on-bar: #f1f3f4;
+
+  --sector-1: #4b86f2;
+  --sector-2: #e0762b;
+  --sector-3: #9b7ae8;
+  --sector-4: #4bb4de;
+  --sector-5: #d4468a;
+  --sector-6: #7a8ea8;
+  --plate-ink: #0e1114;
+}

@@ -1,0 +1,10 @@
+# Copia aparte de Acceso: no publica la API y mueve la base y la web a otros puertos del equipo.
+services:
+  db:
+    ports: !override
+      - "15432:5432"
+  api:
+    ports: !reset []
+  web:
+    ports: !override
+      - "0.0.0.0:9443:8443"

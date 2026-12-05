@@ -1,0 +1,7 @@
+packages:
+  - apps/*
+  - packages/*
+# Scripts de instalación permitidos (pnpm bloquea el resto por seguridad).
+allowBuilds:
+  "@embedded-postgres/linux-x64": true
+  esbuild: true

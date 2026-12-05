@@ -1,0 +1,1 @@
+document.body.innerHTML='<div class="scanner"><button class="result bad"><span class="plate plate-xl" style="background:var(--sector-5)" aria-hidden="true">V</span><span class="result-title">YA INGRESÓ</span><span class="result-holder">Carlos Gómez</span><span class="result-detail">VIP</span><span class="result-detail">Entró a las 20:14 por la Puerta 2</span></button></div>';

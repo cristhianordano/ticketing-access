@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Venta · Taquilla Acceso</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..100,400..800&display=swap" rel="stylesheet">
+<style>
+:root{--y:#F4C21F;--k:#15130F;--r:#D8281C;--g:#0E7A3E;--bg:#F2F2EE}
+*{box-sizing:border-box;margin:0;padding:0;border-radius:2px}
+html,body{width:1440px;height:900px;overflow:hidden;background:var(--bg);color:var(--k);font:14px/1.3 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.t{font-family:Archivo,"Archivo Narrow",sans-serif;font-stretch:70%;font-weight:800;text-transform:uppercase;letter-spacing:.02em}
+body{display:grid;grid-template-columns:240px 1fr}
+nav{background:var(--y);height:900px;padding:20px 0;border-right:3px solid var(--k);display:flex;flex-direction:column}
+.brand{display:flex;align-items:center;gap:10px;padding:0 20px 18px;border-bottom:3px solid var(--k);font-size:22px}
+.logo{width:30px;height:30px;background:var(--k);position:relative;overflow:hidden}
+.logo:after{content:"";position:absolute;left:-6px;top:13px;width:46px;height:5px;background:var(--y);transform:rotate(-45deg)}
+nav h3{font-size:13px;padding:18px 20px 6px;opacity:.75}
+nav a{display:block;padding:8px 20px;font-weight:600;font-size:15px;color:var(--k);text-decoration:none;border-left:6px solid transparent}
+nav a.on{background:var(--k);color:var(--y);font-weight:800;border-left-color:var(--r)}
+.user{margin-top:auto;padding:14px 20px 0;border-top:3px solid var(--k);font-weight:600}
+.user small{display:block;font-weight:400;margin-top:4px}
+.user i{display:inline-block;width:9px;height:9px;background:var(--g);margin-right:6px}
+main{display:grid;grid-template-columns:1fr 360px;grid-template-rows:64px 1fr;height:900px}
+header{grid-column:1/3;background:#fff;border-bottom:3px solid var(--k);display:flex;align-items:center;justify-content:space-between;padding:0 28px}
+header b{font-size:26px}
+header span{font-weight:600}
+.work{padding:20px 28px;background:#fff;margin:0;overflow:hidden}
+section{padding:14px 0 16px;border-top:3px solid var(--k)}
+section:first-child{border-top:0;padding-top:0}
+h2{font-size:20px;margin-bottom:10px}
+.tar{display:grid;grid-template-columns:1fr 150px 130px 170px;align-items:center;gap:16px;border:2px solid var(--k);padding:9px 14px;margin-bottom:8px}
+.tar .n{font-size:22px}.tar small{display:block;font-size:13px;color:#4a463e}
+.tar .p{text-align:right;font-size:30px;font-family:Archivo,"Archivo Narrow",sans-serif;font-stretch:70%;font-weight:800}
+.tar .p sup{font-size:14px}
+.tar .w{color:var(--r);font-weight:800}
+.warn{display:inline-block;background:var(--r);color:#fff;font-weight:800;font-size:12px;padding:2px 6px;margin-left:8px;vertical-align:middle;text-transform:uppercase}
+.step{display:grid;grid-template-columns:44px 64px 44px;height:44px;border:2px solid var(--k);justify-self:end}
+.step button{background:var(--y);border:0;font-size:22px;font-weight:800;cursor:pointer}
+.step output{display:grid;place-items:center;font-size:20px;font-weight:800;border-inline:2px solid var(--k)}
+label{display:block;font-weight:600;font-size:13px;margin-bottom:4px}
+input,select{height:42px;width:100%;border:2px solid var(--k);padding:0 10px;font:600 16px system-ui;background:#fff;color:var(--k);font-variant-numeric:tabular-nums}
+.row2{display:grid;grid-template-columns:1fr 280px;gap:16px}
+.hold{display:grid;grid-template-columns:110px 1fr 280px;gap:16px;align-items:end;margin-bottom:8px}
+.tag{height:42px;display:grid;place-items:center;font-size:14px;border:2px solid var(--k);background:var(--g);color:#fff}
+.tag.o{background:#fff;color:var(--k);border-color:#bbb}
+aside{background:var(--bg);border-left:3px solid var(--k);padding:20px 24px;display:flex;flex-direction:column;gap:14px}
+.plate{background:#fff;border:3px solid var(--k);padding:14px 18px 16px}
+.plate .t{font-size:16px}
+.big{display:flex;align-items:flex-start;justify-content:flex-end;gap:6px;font:800 92px/1 Archivo,"Archivo Narrow",sans-serif;font-stretch:62%;border-bottom:8px solid var(--r);padding-bottom:6px;margin-top:4px}
+.big sup{font-size:30px;margin-top:8px}
+.sum{font-size:13px;display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px dashed #999}
+.vuelto{font-size:20px;font-weight:800;color:var(--g);text-align:right;font-variant-numeric:tabular-nums}
+.cobrar{margin-top:auto;height:68px;background:var(--k);color:var(--y);border:0;font-size:30px;cursor:pointer}
+.hint{text-align:center;font-size:13px;color:#4a463e;margin-top:-6px}
+</style></head><body>
+<nav>
+ <div class="brand t"><div class="logo"></div>Taquilla · Acceso</div>
+ <h3 class="t">Operar</h3><a href="#">Mi puesto</a><a class="on" href="#">Venta</a><a href="#">Caja</a><a href="#">Buscar entradas</a>
+ <h3 class="t">Consultar</h3><a href="#">Panel en vivo</a><a href="#">Reportes</a>
+ <h3 class="t">Administrar</h3><a href="#">Eventos</a><a href="#">Sedes</a><a href="#">Usuarios</a><a href="#">Lotes</a><a href="#">Control físico</a>
+ <div class="user">Carla Benítez · Cajero<small><i></i>Turno abierto desde las 18:02</small></div>
+</nav>
+<main>
+ <header><b class="t">Evento de demostración · Sáb 22 nov · 20:30</b><span>Venta de entradas</span></header>
+ <div class="work">
+  <section><h2 class="t">1. Entradas</h2>
+   <div class="tar"><div><span class="n t">General</span><small>Quedan 1.240</small></div><div></div><div class="p"><sup>₲</sup> 80.000</div><div class="step"><button aria-label="Menos">−</button><output>2</output><button aria-label="Más">+</button></div></div>
+   <div class="tar"><div><span class="n t">Platea</span><small>Quedan 312</small></div><div></div><div class="p"><sup>₲</sup> 150.000</div><div class="step"><button aria-label="Menos">−</button><output>1</output><button aria-label="Más">+</button></div></div>
+   <div class="tar"><div><span class="n t">VIP</span><span class="warn">Quedan pocas</span><small class="w">Quedan 18</small></div><div></div><div class="p"><sup>₲</sup> 300.000</div><div class="step"><button aria-label="Menos">−</button><output>0</output><button aria-label="Más">+</button></div></div>
+  </section>
+  <section><h2 class="t">2. Comprador</h2>
+   <div class="row2"><div><label for="c1">Nombre y apellido</label><input id="c1" value="Marcos Ayala"></div><div><label for="c2">Documento</label><input id="c2" value="4.318.275"></div></div>
+  </section>
+  <section><h2 class="t">3. A nombre de quién va cada entrada</h2>
+   <div class="hold"><div class="tag t">Comprador</div><div><label>Nombre y apellido · General</label><input value="Marcos Ayala"></div><div><label>Documento</label><input value="4.318.275"></div></div>
+   <div class="hold"><div class="tag o t">Entrada 2</div><div><label>Nombre y apellido · General</label><input value="Lucía Ayala"></div><div><label>Documento</label><input value="5.102.944"></div></div>
+   <div class="hold" style="margin:0"><div class="tag o t">Entrada 3</div><div><label>Nombre y apellido · Platea</label><input value="Diego Ayala"></div><div><label>Documento</label><input value="4.775.610"></div></div>
+  </section>
+ </div>
+ <aside>
+  <div class="plate"><span class="t">Total a cobrar</span>
+   <div class="big"><sup>₲</sup>310.000</div></div>
+  <div>
+   <div class="sum"><span>2 × General</span><span>₲ 160.000</span></div>
+   <div class="sum"><span>1 × Platea</span><span>₲ 150.000</span></div>
+  </div>
+  <div><label for="m">Medio de pago</label><select id="m"><option>Efectivo</option><option>Tarjeta</option><option>Transferencia</option></select></div>
+  <div><label for="rc">Recibido ₲</label><input id="rc" value="350.000" style="text-align:right;font-size:22px;font-weight:800"></div>
+  <div class="vuelto">Vuelto: ₲ 40.000</div>
+  <button class="cobrar t">Cobrar ₲ 310.000</button>
+  <div class="hint">Ctrl + Enter para cobrar</div>
+ </aside>
+</main>
+</body></html>

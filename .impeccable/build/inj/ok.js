@@ -1,0 +1,1 @@
+document.body.innerHTML='<div class="scanner"><button class="result ok"><span class="plate plate-xl" style="background:var(--sector-3)" aria-hidden="true">P</span><span class="result-title">PERMITIDO</span><span class="result-holder">Marcos Ayala</span><span class="result-detail">Platea</span></button></div>';

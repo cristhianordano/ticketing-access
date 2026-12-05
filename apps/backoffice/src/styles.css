@@ -1,0 +1,1268 @@
+/* Taquilla: disposición de la pantalla. Los controles y los tokens vienen de @acceso/design. */
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---------- Encabezado ---------- */
+
+/* Aviso de turno sin abrir: un punto con texto accesible, no solo un punto. */
+
+/* ---------- Página y secciones ---------- */
+
+.page {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: var(--s6) var(--s5) var(--s8);
+}
+
+/* Sección: una regla superior de tinta y el contenido debajo. Sin tarjetas dentro de tarjetas. */
+.panel {
+  display: grid;
+  gap: var(--s4);
+  align-content: start;
+  padding: var(--s5);
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-plate);
+}
+.panel h2 {
+  margin-bottom: var(--s1);
+}
+.panel.narrow {
+  max-width: 760px;
+}
+.panel.success {
+  border-color: var(--color-ok);
+}
+
+/* Login: una sola columna centrada con la marca. */
+.login {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: var(--s3);
+}
+.login .panel {
+  width: min(400px, 100%);
+  gap: var(--s4);
+}
+.login h1 {
+  font-size: var(--fs-2xl);
+  line-height: 1;
+  letter-spacing: 0;
+}
+
+/* ---------- Venta ---------- */
+
+.sell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  gap: var(--s6);
+  align-items: start;
+}
+
+/* Cobro: una hoja con la placa negra del total arriba. El total es lo primero que se lee. */
+.checkout {
+  position: sticky;
+  top: var(--s5);
+  display: grid;
+  gap: var(--s4);
+  padding: var(--s4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-plate);
+}
+.total-plate {
+  display: grid;
+  gap: var(--s2);
+  padding: var(--s5);
+  border-radius: var(--radius-plate);
+  background: var(--color-ink);
+  color: var(--color-bg);
+}
+.total-label {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  opacity: 0.8;
+}
+.total-plate .total {
+  font-size: clamp(2.75rem, 4.2vw, 4rem);
+  font-weight: 800;
+}
+.total-meta {
+  font-size: var(--fs-sm);
+  opacity: 0.85;
+}
+
+.total {
+  font-family: var(--font-display);
+  font-size: clamp(2.5rem, 5vw, 4rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.rates {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s2);
+}
+.rates li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s4);
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-plate);
+  background: var(--color-surface);
+}
+.rate-info strong {
+  font-family: var(--font-display);
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  line-height: 1.1;
+}
+.rate-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s1) var(--s3);
+  margin-top: var(--s1);
+}
+.rate-price .num {
+  font-size: var(--fs-lg);
+  font-weight: 700;
+}
+.rate-left {
+  color: var(--color-ink-2);
+  font-size: var(--fs-sm);
+}
+.rate-left.low {
+  color: var(--color-warn-ink);
+  font-weight: 700;
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  justify-self: start;
+}
+.stepper button {
+  width: 48px;
+  min-height: 48px;
+  border-width: 2px;
+  padding: 0;
+  font-size: var(--fs-xl);
+  font-weight: 500;
+  line-height: 1;
+}
+.stepper output {
+  min-width: 44px;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: var(--fs-xl);
+  font-weight: 700;
+}
+
+.holder {
+  align-items: end;
+}
+
+.sold {
+  display: grid;
+  gap: var(--s5);
+}
+.success-line {
+  color: var(--color-ok-ink);
+  font-weight: 700;
+}
+
+/* ---------- Caja ---------- */
+
+.sum dd.bad,
+.sum .bad {
+  color: var(--color-accent-ink);
+}
+
+/* ---------- Búsqueda y listas ---------- */
+
+.results {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+}
+.results li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s3) var(--s4);
+  flex-wrap: wrap;
+  padding: var(--s4) 0;
+  border-bottom: 1px solid var(--color-line);
+}
+.results li:last-child {
+  border-bottom: 0;
+}
+
+.alerts {
+  margin: 0;
+  padding-left: var(--s5);
+  display: grid;
+  gap: var(--s2);
+}
+
+/* Enlace de descarga con el mismo peso que un botón secundario. */
+a.btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch);
+  padding: 0 var(--s4);
+  border-radius: var(--radius);
+  border: 1px solid var(--color-ink);
+  color: var(--color-ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+a.btn:hover {
+  background: var(--color-surface-2);
+}
+
+/* ---------- Tablero en vivo y reportes ---------- */
+
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--s4);
+}
+.kpi {
+  display: grid;
+  gap: var(--s1);
+  align-content: start;
+  padding-top: var(--s3);
+  border-top: 1px solid var(--color-ink);
+  min-width: 0;
+}
+.kpi span {
+  color: var(--color-ink-2);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+.kpi strong {
+  font-family: var(--font-display);
+  font-size: var(--fs-2xl);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+.kpi small {
+  color: var(--color-ink-2);
+}
+
+.two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s6);
+  align-items: start;
+}
+
+.spark {
+  width: 100%;
+  height: 96px;
+  display: block;
+  border-bottom: 1px solid var(--color-ink);
+}
+.bar-on {
+  fill: var(--color-ink);
+}
+.bar-off {
+  fill: var(--color-line);
+}
+
+.meter {
+  display: grid;
+  gap: var(--s1);
+  padding: var(--s2) 0;
+  border-bottom: 1px solid var(--color-line);
+}
+.meter:last-child {
+  border-bottom: 0;
+}
+
+/* ---------- Impresión de entradas (80 mm) ---------- */
+
+.print-area {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s4);
+}
+
+.ticket {
+  width: 80mm;
+  padding: var(--s3);
+  background: #ffffff;
+  color: #000000;
+  border: 1px dashed #777777;
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+}
+.ticket p {
+  margin: 0;
+  max-width: none;
+}
+.ticket-event {
+  font-weight: 700;
+  font-size: var(--fs-lg);
+}
+.ticket-sector {
+  font-size: var(--fs-md);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.ticket-name {
+  font-weight: 700;
+  font-size: var(--fs-lg);
+}
+.ticket-doc,
+.ticket-meta {
+  font-size: var(--fs-sm);
+}
+.qr-wait {
+  width: 180px;
+  height: 180px;
+  background: #eeeeee;
+}
+
+/* ---------- Adaptación a pantallas chicas ---------- */
+
+@media (max-width: 960px) {
+  .sell,
+  .two-col {
+    grid-template-columns: 1fr;
+  }
+  .total-plate .total {
+    font-size: clamp(2.5rem, 12vw, 4rem);
+  }
+  .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .page {
+    padding: var(--s5) var(--s4) var(--s7);
+  }
+  .two {
+    grid-template-columns: 1fr;
+  }
+  .holder {
+    grid-template-columns: 1fr;
+  }
+  .table th,
+  .table td {
+    padding: var(--s2);
+  }
+}
+
+@media print {
+  .sb,
+  .page > *:not(.sold),
+  .sold > .panel {
+    display: none !important;
+  }
+  .print-area,
+  .print-area * {
+    visibility: visible;
+  }
+  .print-area {
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: block;
+  }
+  .ticket {
+    border: 0;
+    break-after: page;
+  }
+}
+
+/* Rechazos: estado de error con palabra y cifra, no una etiqueta neutra. */
+.rejections {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+.rejections li {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s2) 0;
+  border-bottom: 1px solid var(--color-line);
+}
+.rejections li > span:not(.pill) {
+  flex: 1;
+}
+.rejections strong {
+  font-family: var(--font-display);
+  font-size: var(--fs-lg);
+}
+
+/* Escritorio: columna de navegación fija a la izquierda, con la marca arriba y la sesión abajo. */
+
+/* La pestaña activa conserva su relleno aunque el cursor esté encima. */
+
+/* En celular el encabezado no queda fijo: ocupa demasiado alto y reduce la pantalla de venta. */
+
+/* La barra lateral ocupa toda la altura de la página, no solo la del viewport. */
+
+/* Navegación agrupada: Operar / Consultar / Administrar. Con un solo grupo no se muestran los rótulos. */
+
+.quick-cash {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.kbd-hint {
+  margin: 0;
+  color: var(--color-ink-3);
+  font-size: var(--fs-xs);
+}
+
+/* Tablas anchas: se desplazan dentro de su caja. En celular las columnas no se parten. */
+.table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+@media (max-width: 600px) {
+  .table-scroll .table {
+    min-width: max-content;
+  }
+}
+
+/* Escritorio: la marca es el bloque de tinta que cierra la parte alta del riel, como la placa de una puerta. */
+
+@media (max-width: 960px) {
+  .sell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .checkout {
+    position: static;
+  }
+  .rates li {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .rates .stepper {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Placa de sector junto al nombre, en listas y tablas. */
+.with-plate {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  font-weight: 600;
+}
+.hit {
+  align-items: center;
+  gap: var(--s4);
+}
+.hit-body {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+/* Título de la pantalla: dice dónde está el operario antes de cualquier dato. */
+.page-title {
+  margin-bottom: var(--s5);
+  font-size: var(--fs-2xl);
+}
+
+/* 5. Escritorio: el riel se queda en pantalla y se desplaza por dentro si el rol ve muchas secciones. */
+
+/* 6. Tablet y celular: el total y Cobrar quedan siempre a la vista, abajo. */
+.charge-bar {
+  display: none;
+}
+@media (max-width: 960px) {
+  .charge-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s4);
+    margin: 0 calc(var(--s4) * -1) calc(var(--s7) * -1);
+    padding: var(--s3) var(--s4) calc(var(--s3) + env(safe-area-inset-bottom));
+    background: var(--color-ink);
+    color: var(--color-bg);
+  }
+  .charge-bar .total {
+    font-size: var(--fs-xl);
+    font-weight: 800;
+  }
+  .charge-bar button {
+    min-width: 9rem;
+    background: var(--color-bg);
+    border-color: var(--color-bg);
+    color: var(--color-ink);
+  }
+}
+
+/* ---------- Estructura: barra superior de tinta, riel de la zona activa y página ---------- */
+
+.shell {
+  min-height: 100vh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+.brand-mark {
+  flex: 0 0 auto;
+}
+.shift-pill {
+  gap: var(--s2);
+  min-height: 36px;
+  padding: 0 var(--s3);
+  border-color: color-mix(in srgb, var(--color-on-bar) 35%, transparent);
+  background: transparent;
+  color: var(--color-on-bar);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.shift-pill:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-on-bar) 14%, transparent);
+}
+.shift-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--color-on-bar);
+}
+.shift-pill.open .shift-dot {
+  background: #2fd17f;
+}
+.shift-pill.closed .shift-dot {
+  background: #ff6b61;
+}
+.shift-pill.warn .shift-dot {
+  background: #f5b942;
+}
+
+.body {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  align-items: start;
+}
+.sb {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  height: 100vh;
+  height: 100dvh;
+  background: var(--color-surface);
+  border-right: 1px solid var(--color-line);
+  overflow: hidden;
+}
+.sb-closed {
+  display: none;
+}
+:root {
+  --sb-hit: 36px;
+}
+@media (pointer: coarse) {
+  :root {
+    --sb-hit: var(--touch);
+  }
+}
+.sb-inner {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: var(--s3);
+}
+.sb-user {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s2);
+  margin-bottom: var(--s4);
+  border-radius: var(--radius-plate);
+}
+.sb-avatar {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  background: var(--color-ink);
+  color: var(--color-bg);
+  font-weight: 700;
+  font-size: var(--fs-sm);
+}
+.sb-user-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 3px;
+}
+.sb-user-name {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: 1;
+  color: var(--color-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sb-user-role {
+  font-size: var(--fs-xs);
+  line-height: 1;
+  color: var(--color-ink-3);
+}
+.sb-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+.sb-scroll::-webkit-scrollbar {
+  display: none;
+}
+.sb-heading {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--sb-hit);
+  padding: 0 10px;
+  margin-bottom: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-ink-3);
+  font-family: var(--font-text);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.sb-heading:hover:not(:disabled) {
+  background: transparent;
+  color: var(--color-ink);
+}
+.sb-chev {
+  display: inline-flex;
+}
+.sb-chev.open {
+  transform: rotate(90deg);
+}
+.sb-items {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+.sb-items.folded {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+}
+.sb-items ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.sb-item {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: var(--sb-hit);
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-ink-2);
+  font-family: var(--font-text);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+.sb-item .sb-icon {
+  flex: 0 0 auto;
+  color: var(--color-ink-3);
+}
+.sb-item:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-ink) 6%, transparent);
+  color: var(--color-ink);
+}
+.sb-item.on,
+.sb-item.on:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-ink) 8%, transparent);
+  color: var(--color-ink);
+  font-weight: 600;
+}
+.sb-item.on .sb-icon {
+  color: var(--color-ink);
+}
+.sb-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sb-foot {
+  margin-top: auto;
+  padding-top: var(--s4);
+  border-top: 1px solid var(--color-line);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.sb-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s2);
+  margin-bottom: var(--s2);
+  font-family: var(--font-display);
+  font-size: var(--fs-md);
+  font-weight: 800;
+  color: var(--color-ink);
+}
+.sb-brand-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sb-close,
+.sb-reopen {
+  display: grid;
+  place-items: center;
+  min-width: var(--sb-hit);
+  min-height: var(--sb-hit);
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-ink-3);
+}
+.sb-close:hover:not(:disabled),
+.sb-reopen:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-ink) 6%, transparent);
+  color: var(--color-ink);
+}
+.sb-reopen {
+  position: fixed;
+  top: var(--s3);
+  left: var(--s3);
+  z-index: 20;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+}
+.sb-shift {
+  margin-bottom: var(--s3);
+}
+.sb-shift .shift-pill {
+  width: 100%;
+  justify-content: flex-start;
+  min-height: var(--sb-hit);
+  padding: 0 10px;
+  border: 1px solid var(--color-line);
+  border-radius: 6px;
+  color: var(--color-ink-2);
+  font-size: var(--fs-xs);
+}
+.sb-shift .shift-pill:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-ink) 6%, transparent);
+}
+.sb-foot .segmented {
+  display: flex;
+  border: 0;
+  border-radius: var(--radius-plate);
+  padding: 2px;
+  gap: 2px;
+  background: color-mix(in srgb, var(--color-ink) 6%, transparent);
+}
+.sb-foot .segmented button {
+  flex: 1;
+  min-height: var(--sb-hit);
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  font-family: var(--font-text);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  color: var(--color-ink-3);
+}
+.sb-foot .segmented button + button {
+  border-left: 0;
+}
+.sb-foot .segmented button:hover:not(:disabled) {
+  background: transparent;
+  color: var(--color-ink);
+}
+.sb-foot .segmented button[aria-pressed="true"] {
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-weight: 600;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--color-ink) 18%, transparent);
+}
+.rail-toggle {
+  color: var(--color-on-bar);
+}
+.rail-toggle:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-on-bar) 16%, transparent);
+  color: var(--color-on-bar);
+}
+.rail-closed {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (max-width: 960px) {
+  .body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* Celular y tablet vertical: el menú es un panel que se abre sobre el contenido. */
+  .sb {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 30;
+    width: min(300px, 86vw);
+    height: 100vh;
+    height: 100dvh;
+    box-shadow: 0 0 24px color-mix(in srgb, var(--color-ink) 28%, transparent);
+  }
+  .sb-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 29;
+    display: block;
+    border: 0;
+    border-radius: 0;
+    background: color-mix(in srgb, var(--color-ink) 45%, transparent);
+  }
+}
+.sb-backdrop {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sb-chev {
+    transition: transform 0.2s;
+  }
+  .sb-items {
+    transition:
+      grid-template-rows 0.3s ease,
+      opacity 0.3s ease,
+      visibility 0s linear 0.3s;
+  }
+  .sb-items:not(.folded) {
+    transition-delay: 0s;
+  }
+  .sb-item {
+    transition:
+      background-color 0.2s,
+      color 0.2s;
+  }
+  .sb-item .sb-icon {
+    transition: color 0.2s;
+  }
+}
+/* Con el menú oculto, el botón flotante no tapa el título: la página deja su sitio. */
+.rail-closed .page {
+  padding-left: max(56px, calc((100% - 1440px) / 2));
+}
+
+/* ---------- Venta: franja del evento, filas de tarifa, titulares y cobro ---------- */
+
+.event-strip {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--s3) var(--s5);
+}
+.event-strip h1 {
+  font-size: var(--fs-xl);
+}
+.avail {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s4);
+  color: var(--color-ink-2);
+  font-size: var(--fs-sm);
+}
+.avail-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  color: var(--color-ink);
+  font-weight: 700;
+}
+.rates li {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+}
+.rate-amount {
+  font-family: var(--font-display);
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.stepper output {
+  font-weight: 800;
+}
+.rates li {
+  border-width: 0 0 1px;
+  border-radius: 0;
+  padding: var(--s3) 0;
+}
+.rates li:last-child {
+  border-bottom: 0;
+}
+.rates {
+  gap: 0;
+}
+
+.holder-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 0.7fr) 7rem;
+  align-items: end;
+  gap: var(--s3);
+}
+.holder-row .plate {
+  align-self: center;
+  margin-top: var(--s5);
+}
+.holder-tag {
+  align-self: center;
+  margin-top: var(--s5);
+  color: var(--color-ink-2);
+  font-size: var(--fs-sm);
+  text-align: center;
+}
+.pill.ink {
+  align-self: center;
+  justify-content: center;
+  margin-top: var(--s5);
+  padding: var(--s1) var(--s3);
+  background: var(--color-ink);
+  color: var(--color-bg);
+  border-color: transparent;
+}
+
+/* La columna de cobro llena la altura de la pantalla y Cobrar queda al pie. */
+.checkout {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - var(--s5) * 2 - 56px);
+  min-height: 34rem;
+}
+.checkout .primary.big {
+  margin-top: auto;
+}
+.checkout .kbd-hint {
+  text-align: center;
+}
+.total-label {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: var(--fs-xs);
+}
+.vuelto {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0;
+  padding-top: var(--s3);
+  border-top: 1px solid var(--color-line);
+  font-family: var(--font-display);
+  font-size: var(--fs-xl);
+  font-weight: 700;
+}
+.vuelto.bad {
+  font-size: var(--fs-md);
+  color: var(--color-accent-ink);
+}
+@media (max-width: 960px) {
+  .holder-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .holder-row .pill,
+  .holder-tag {
+    margin-top: 0;
+  }
+  .checkout {
+    height: auto;
+    min-height: 0;
+  }
+  .rates li {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+}
+
+/* Esqueleto de carga: la forma de la pantalla mientras llegan los datos. Solo pulsa si el usuario no pidió movimiento reducido. */
+.skeleton {
+  display: grid;
+  gap: var(--s3);
+  padding: var(--s5);
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-plate);
+}
+.skeleton-bar {
+  display: block;
+  height: 18px;
+  border-radius: var(--radius);
+  background: var(--color-surface-2);
+}
+.skeleton-title {
+  width: 38%;
+  height: 28px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton-bar {
+    animation: skeleton-pulse 1.4s ease-in-out infinite;
+  }
+}
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+.quick-cash {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.quick-cash button {
+  padding: 0 var(--s1);
+  font-size: var(--fs-sm);
+}
+
+/* Filas de lista dentro de una tarjeta: con aire a los lados. */
+.results li.panel {
+  padding: var(--s4) var(--s5);
+}
+
+/* Mi puesto: cifras del turno y registro de venta con la placa del total, como en Venta. */
+.kpis-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.sale-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: var(--s5);
+  align-items: start;
+}
+.sale-total {
+  position: sticky;
+  top: var(--s4);
+  display: grid;
+  gap: var(--s4);
+}
+@media (max-width: 960px) {
+  .kpis-3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sale-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sale-total {
+    position: static;
+  }
+}
+
+/* ---------- Estructura de aplicación (escritorio) ----------
+ * La ventana nunca hace scroll: la barra y el riel quedan fijos y solo el panel de contenido se desplaza, y solo si hace falta. */
+@media (min-width: 961px) {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    overflow: hidden;
+  }
+  .shell {
+    height: 100%;
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .body {
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+    align-items: stretch;
+  }
+  .sb {
+    position: static;
+    height: 100%;
+  }
+  .page {
+    height: 100%;
+    max-width: none;
+    margin: 0;
+    overflow-y: auto;
+    /* El contenido se centra con un máximo de 1200px, pero la barra de desplazamiento queda en el borde de la ventana. */
+    padding: var(--s5) max(var(--s5), calc((100% - 1200px) / 2)) var(--s6);
+  }
+  .page-title {
+    margin-bottom: var(--s4);
+  }
+
+  /* Venta: el cobro ocupa toda la altura del panel y la franja del evento queda sobre la columna izquierda. */
+  .event-strip {
+    grid-column: 1;
+  }
+  .sell > .stack {
+    grid-column: 1;
+  }
+  .checkout {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    position: sticky;
+    top: 0;
+    height: calc(100vh - var(--s5) - var(--s6));
+    height: calc(100dvh - var(--s5) - var(--s6));
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .sale-total {
+    top: 0;
+  }
+}
+
+/* ---------- Densidad: más contenido por pantalla, el desplazamiento queda dentro de tablas y listas ---------- */
+
+.toolbar {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s4);
+}
+.toolbar-end {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.small {
+  font-size: var(--fs-sm);
+}
+a.btn.small {
+  min-height: var(--sb-hit);
+  padding: 0 var(--s3);
+}
+.stack {
+  gap: var(--s3);
+}
+.panel {
+  gap: var(--s2);
+  padding: var(--s3) var(--s4);
+}
+.panel h2 {
+  font-size: var(--fs-lg);
+  margin-bottom: 0;
+}
+.page-title {
+  margin-bottom: var(--s3);
+  font-size: var(--fs-xl);
+}
+.table td {
+  padding: var(--s2) var(--s3);
+}
+.kpis {
+  gap: var(--s3);
+}
+.kpi strong {
+  font-size: var(--fs-xl);
+}
+.two-col {
+  gap: var(--s3);
+}
+@media (min-width: 961px) {
+  .page {
+    padding: var(--s4) max(var(--s4), calc((100% - 1440px) / 2)) var(--s4);
+  }
+  .page-title {
+    margin-bottom: var(--s3);
+  }
+  /* Las tablas largas se desplazan dentro de su panel, no la página entera. */
+  .panel .table-scroll {
+    max-height: 40vh;
+    overflow-y: auto;
+  }
+}
+
+/* Mi puesto: resumen en una franja y, debajo, vender y devolver lado a lado: todo cabe sin desplazar. */
+.puesto-top {
+  grid-template-columns: minmax(14rem, 22rem) minmax(0, 1fr);
+  align-items: end;
+  gap: var(--s4);
+}
+.puesto-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: var(--s3);
+  align-items: start;
+}
+@media (max-width: 960px) {
+  .puesto-top,
+  .puesto-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Sin reglas negras largas: los datos se separan con espacio, y los selectores sueltos no ocupan todo el ancho. */
+.kpi {
+  border-top: 0;
+  padding-top: 0;
+}
+.panel > label,
+.toolbar label,
+.row label {
+  max-width: 26rem;
+}
+
+/* El total se achica según el ancho de su placa: un monto grande no se sale ni se parte en dos líneas. */
+.sale-total {
+  min-width: 0;
+}
+.sale-total .total-plate {
+  container-type: inline-size;
+  padding: var(--s4);
+}
+.sale-total .total-plate .total {
+  font-size: clamp(var(--fs-xl), 13cqw, var(--fs-2xl));
+  white-space: nowrap;
+}

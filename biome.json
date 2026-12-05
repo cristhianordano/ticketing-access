@@ -1,0 +1,32 @@
+{
+  "files": {
+    "includes": [
+      "**",
+      "!**/node_modules",
+      "!**/migrations",
+      "!**/dist",
+      "!.codex",
+      "!.cursor",
+      "!.impeccable",
+      "!pnpm-lock.yaml",
+      "!**/*.md",
+      "!**/.impeccable",
+      "!**/graphify-out"
+    ]
+  },
+  "formatter": {
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 140
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single"
+    }
+  },
+  "linter": {
+    "rules": {
+      "recommended": true
+    }
+  }
+}

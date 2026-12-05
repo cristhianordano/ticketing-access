@@ -1,0 +1,12 @@
+node_modules
+dist
+.env
+*.log
+.DS_Store
+.dev
+graphify-out/cache/
+graphify-out/cost.json
+.impeccable/config.local.json
+.impeccable/hook.cache.json
+.codex
+.cursor

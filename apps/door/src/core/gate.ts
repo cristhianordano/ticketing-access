@@ -1,0 +1,346 @@
+import { type TicketClaims, validForSession, verifyTicket } from '@acceso/ticket-crypto';
+import { type Api, NetworkError, type ServerResult, type Snapshot, type SyncPayload } from './api';
+import type { GateConfig, GateDB, LocalTicket, OutboxItem } from './db';
+
+export type Tone = 'ok' | 'bad' | 'warn';
+
+/** Lo que se le muestra al operario. Todo lo necesario para decidir en un vistazo. */
+export interface GateResult {
+  tone: Tone;
+  code: string;
+  title: string;
+  detail?: string;
+  holder?: string;
+  sector?: string;
+  /** Hay que comprobar el documento del asistente: últimos 3 dígitos ('' si no se conocen). */
+  verifyDocument?: string;
+  /** Se decidió con los datos del celular, sin confirmar con el servidor. */
+  offline: boolean;
+  /** Firma auténtica pero la entrada no está en la copia local (vendida después de la última sincronización). */
+  unverified?: boolean;
+}
+
+export interface SyncReport {
+  uploaded: number;
+  alerts: number;
+  applied: number;
+}
+
+// Espacios no separables: "01:51 a. m." no debe partirse en la pantalla de resultado.
+const time = (iso?: string) =>
+  iso ? new Date(iso).toLocaleTimeString('es-PY', { hour: '2-digit', minute: '2-digit' }).replace(/\s/g, '\u00a0') : undefined;
+const plain = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+export class Gate {
+  private cfg?: GateConfig;
+  private keys = new Map<number, Uint8Array>();
+  private syncing = false;
+
+  constructor(
+    private db: GateDB,
+    private api: Api,
+    private now: () => Date = () => new Date(),
+  ) {}
+
+  get config(): GateConfig | undefined {
+    return this.cfg;
+  }
+
+  /** Recupera la configuración guardada (por ejemplo, tras recargar la página sin internet). */
+  async restore(): Promise<boolean> {
+    const cfg = await this.db.getMeta<GateConfig>('config');
+    if (!cfg) return false;
+    this.use(cfg);
+    return true;
+  }
+
+  /**
+   * Reemplaza los datos locales con la descarga inicial. Los escaneos pendientes de subir NO se pierden:
+   * sus entradas siguen marcadas como ingresadas.
+   */
+  async install(snap: Snapshot, checkpointNames: Record<string, string> = {}): Promise<void> {
+    const cfg: GateConfig = {
+      eventName: snap.session.eventName,
+      checkpointId: snap.checkpoint.id,
+      checkpointName: snap.checkpoint.name,
+      sessionId: snap.session.id,
+      sessionIdx: snap.session.idx,
+      sectorIds: snap.checkpoint.sectorIds,
+      requireDocumentSectorIds: snap.requireDocumentSectorIds,
+      cursor: snap.cursor,
+      keys: snap.publicKeys,
+      checkpointNames,
+    };
+    const pending = await this.db.outbox.where('status').equals('pending').toArray();
+    await this.db.transaction('rw', this.db.tickets, this.db.entered, this.db.meta, async () => {
+      await this.db.tickets.clear();
+      await this.db.entered.clear();
+      await this.db.tickets.bulkPut(snap.tickets);
+      await this.db.entered.bulkPut(snap.entered.map((ticketId) => ({ ticketId })));
+      await this.db.entered.bulkPut(
+        pending.filter((p) => p.ticketId).map((p) => ({ ticketId: p.ticketId as string, at: p.occurredAt, checkpointId: p.checkpointId })),
+      );
+      await this.db.setMeta('config', cfg);
+    });
+    this.use(cfg);
+  }
+
+  private use(cfg: GateConfig) {
+    this.cfg = cfg;
+    this.keys = new Map(cfg.keys.map((k) => [k.keyId, new Uint8Array(fromBase64(k.publicKey))]));
+  }
+
+  private get c(): GateConfig {
+    if (!this.cfg) throw new Error('La puerta no está configurada');
+    return this.cfg;
+  }
+
+  // ---------- escaneo ----------
+
+  /** Primero pregunta al servidor (máx. 800 ms); si no responde, decide con los datos del celular. */
+  async scan(qr: string): Promise<GateResult> {
+    const c = this.c;
+    const scanId = crypto.randomUUID();
+    const occurredAt = this.now().toISOString();
+    const verified = await verifyTicket(qr, this.keys);
+
+    if (!verified.ok) {
+      // Sin firma válida no hace falta preguntar nada; igual se sube para que quede registrado el intento.
+      await this.db.outbox.add({
+        scanId,
+        qr,
+        sessionId: c.sessionId,
+        checkpointId: c.checkpointId,
+        occurredAt,
+        status: 'pending',
+        localResult: 'invalid_qr',
+      });
+      return this.bad('invalid_qr', 'ENTRADA NO VÁLIDA', 'El código no es auténtico', false);
+    }
+
+    try {
+      const r = await this.api.scan({ scanId, qr, sessionId: c.sessionId, checkpointId: c.checkpointId, occurredAt });
+      await this.remember(verified.claims.ticketId, r, occurredAt);
+      return this.fromServer(r, false);
+    } catch (e) {
+      if (!(e instanceof NetworkError)) throw e;
+    }
+    return this.decideLocally(scanId, qr, verified.claims, occurredAt);
+  }
+
+  private decideLocally(scanId: string, qr: string, claims: TicketClaims, occurredAt: string): Promise<GateResult> {
+    const c = this.c;
+    // Todo dentro de una transacción: dos escaneos casi simultáneos del mismo QR no pueden ganar los dos.
+    return this.db.transaction('rw', this.db.tickets, this.db.entered, this.db.outbox, async () => {
+      const queue = (localResult: string) =>
+        this.db.outbox.add({
+          scanId,
+          ticketId: claims.ticketId,
+          qr,
+          sessionId: c.sessionId,
+          checkpointId: c.checkpointId,
+          occurredAt,
+          status: 'pending',
+          localResult,
+        });
+
+      if (!c.sectorIds.includes(claims.sectorId)) {
+        await queue('wrong_sector');
+        return this.bad('wrong_sector', 'SECTOR INCORRECTO', 'Esta puerta no acepta ese sector', true, 'warn');
+      }
+      if (!validForSession(claims, c.sessionIdx)) {
+        await queue('wrong_session');
+        return this.bad('wrong_session', 'NO VÁLIDA PARA ESTA FECHA', undefined, true, 'warn');
+      }
+
+      const local = await this.db.tickets.get(claims.ticketId);
+      if (local?.status === 'void') {
+        await queue('void');
+        return this.bad('void', 'ENTRADA ANULADA', undefined, true, 'bad', local.holderName);
+      }
+      // Un QR de revisión anterior fue reemplazado. Uno de revisión posterior es válido: la copia local está desactualizada.
+      if (local && claims.revision < local.revision) {
+        await queue('replaced');
+        return this.bad('replaced', 'QR REEMPLAZADO', 'Pedir la entrada nueva', true, 'bad', local.holderName);
+      }
+
+      const already = await this.db.entered.get(claims.ticketId);
+      if (already) {
+        await queue('already_used');
+        return this.alreadyUsed(already.at, already.checkpointId, local?.holderName, true);
+      }
+
+      await this.db.entered.put({ ticketId: claims.ticketId, at: occurredAt, checkpointId: c.checkpointId });
+      await queue('accepted');
+      return {
+        tone: 'ok',
+        code: 'accepted',
+        title: 'ACCESO PERMITIDO',
+        holder: local?.holderName ?? 'Entrada sin verificar',
+        verifyDocument: c.requireDocumentSectorIds.includes(claims.sectorId) ? (local?.documentLast3 ?? '') : undefined,
+        detail: local ? undefined : 'Auténtica, pero vendida después de la última sincronización',
+        offline: true,
+        unverified: !local,
+      };
+    });
+  }
+
+  /** Ingreso a mano (QR dañado). Solo con conexión: el servidor aplica todas las reglas. */
+  async manual(ticketId: string): Promise<GateResult> {
+    const c = this.c;
+    const scanId = crypto.randomUUID();
+    const r = await this.api.manual({ scanId, ticketId, sessionId: c.sessionId, checkpointId: c.checkpointId });
+    await this.remember(ticketId, r, this.now().toISOString());
+    return this.fromServer(r, false);
+  }
+
+  /** Busca en la copia local por nombre (sin tildes) o por los últimos 3 dígitos del documento. */
+  async search(q: string): Promise<{ ticket: LocalTicket; entered: boolean }[]> {
+    const needle = plain(q.trim());
+    if (needle.length < 2) return [];
+    const hits = await this.db.tickets
+      .filter((t) => t.status === 'issued' && (plain(t.holderName).includes(needle) || t.documentLast3 === needle))
+      .limit(20)
+      .toArray();
+    const entered = new Set((await this.db.entered.bulkGet(hits.map((h) => h.id))).filter(Boolean).map((e) => e?.ticketId));
+    return hits.map((ticket) => ({ ticket, entered: entered.has(ticket.id) }));
+  }
+
+  // ---------- sincronización ----------
+
+  /** Sube lo pendiente y baja los cambios. Seguro de llamar seguido: no se pisa a sí misma. */
+  async sync(): Promise<SyncReport> {
+    const report: SyncReport = { uploaded: 0, alerts: 0, applied: 0 };
+    if (this.syncing) return report;
+    this.syncing = true;
+    try {
+      for (;;) {
+        const batch = (await this.db.outbox.where('status').equals('pending').toArray())
+          .sort((a, b) => a.occurredAt.localeCompare(b.occurredAt))
+          .slice(0, 100);
+        if (batch.length === 0) break;
+        const results = await this.api.syncScans(
+          batch.map((b) => ({
+            scanId: b.scanId,
+            qr: b.qr,
+            sessionId: b.sessionId,
+            checkpointId: b.checkpointId,
+            occurredAt: b.occurredAt,
+            offline: true,
+            // Se informa lo que el celular decidió: un rechazo local no dejó pasar a nadie y el servidor solo lo registra.
+            decision: b.localResult === 'accepted' ? ('accepted' as const) : ('rejected' as const),
+            deviceReason: b.localResult,
+          })),
+        );
+        const byId = new Map(results.map((r) => [r.scanId, r]));
+        for (const item of batch) {
+          report.alerts += await this.settle(item, byId.get(item.scanId));
+          report.uploaded++;
+        }
+      }
+      await this.db.outbox.where('status').equals('sent').delete();
+      report.applied = await this.pull();
+      return report;
+    } finally {
+      this.syncing = false;
+    }
+  }
+
+  /** Marca el escaneo como enviado y avisa si el servidor no coincide con lo que se le mostró al operario. */
+  private async settle(item: OutboxItem, r: Awaited<ReturnType<Api['syncScans']>>[number] | undefined): Promise<number> {
+    if (!r) return 0; // el servidor no lo devolvió: sigue pendiente y se reintenta
+    await this.db.outbox.update(item.scanId, { status: 'sent' });
+    const acceptedHere = item.localResult === 'accepted';
+    let message: string | undefined;
+    if ('error' in r) message = `El servidor no pudo procesar un escaneo: ${r.detail}`;
+    else if (r.result === 'conflict')
+      message = `Ingresó dos veces: ya había entrado a las ${time(r.first.at)} por ${this.where(r.first.checkpointId)}`;
+    else if (r.result === 'rejected' && acceptedHere) message = `Se dejó pasar sin conexión, pero el servidor la rechaza (${r.reason})`;
+    if (!message) return 0;
+    const holder = 'holder' in r && r.holder ? r.holder : 'Entrada desconocida';
+    await this.db.alerts.put({ scanId: item.scanId, at: item.occurredAt, holder, message });
+    return 1;
+  }
+
+  private async pull(): Promise<number> {
+    const c = this.c;
+    const p: SyncPayload = await this.api.changes({ checkpointId: c.checkpointId, sessionId: c.sessionId, since: c.cursor });
+    const have = new Set((await this.db.entered.bulkGet(p.entered)).filter(Boolean).map((e) => e?.ticketId));
+    await this.db.transaction('rw', this.db.tickets, this.db.entered, this.db.meta, async () => {
+      await this.db.tickets.bulkPut(p.tickets);
+      await this.db.entered.bulkPut(p.entered.filter((id) => !have.has(id)).map((ticketId) => ({ ticketId })));
+      this.cfg = { ...c, cursor: p.cursor };
+      await this.db.setMeta('config', this.cfg);
+    });
+    return p.tickets.length + p.entered.length;
+  }
+
+  async stats() {
+    const c = this.c;
+    return {
+      pending: await this.db.outbox.where('status').equals('pending').count(),
+      alerts: await this.db.alerts.count(),
+      enteredHere: await this.db.entered.filter((e) => e.checkpointId === c.checkpointId).count(),
+    };
+  }
+
+  // ---------- internos ----------
+
+  /** Lo que dijo el servidor se guarda para que, si luego se cae la red, el celular no deje pasar de nuevo. */
+  private async remember(ticketId: string, r: ServerResult, occurredAt: string) {
+    if (r.result === 'accepted') await this.db.entered.put({ ticketId, at: occurredAt, checkpointId: this.c.checkpointId });
+    else if (r.result === 'rejected' && r.reason === 'already_used' && r.first)
+      await this.db.entered.put({ ticketId, at: r.first.at, checkpointId: r.first.checkpointId });
+  }
+
+  private where(checkpointId?: string) {
+    return (checkpointId && this.c.checkpointNames[checkpointId]) || 'otra puerta';
+  }
+
+  private bad(code: string, title: string, detail: string | undefined, offline: boolean, tone: Tone = 'bad', holder?: string): GateResult {
+    return { tone, code, title, detail, holder, offline };
+  }
+
+  private alreadyUsed(at: string | undefined, checkpointId: string | undefined, holder: string | undefined, offline: boolean): GateResult {
+    const when = time(at);
+    return this.bad(
+      'already_used',
+      'YA INGRESÓ',
+      when ? `A las ${when} por ${this.where(checkpointId)}` : 'Ya fue usada en otra puerta',
+      offline,
+      'bad',
+      holder,
+    );
+  }
+
+  private fromServer(r: ServerResult, offline: boolean): GateResult {
+    if (r.result === 'accepted')
+      return {
+        tone: 'ok',
+        code: 'accepted',
+        title: 'ACCESO PERMITIDO',
+        holder: r.holder,
+        sector: r.sector,
+        verifyDocument: r.verifyDocument,
+        offline,
+      };
+    if (r.result === 'conflict') return this.alreadyUsed(r.first.at, r.first.checkpointId, r.holder, offline);
+    if (r.reason === 'already_used') return this.alreadyUsed(r.first?.at, r.first?.checkpointId, r.holder, offline);
+    const text: Record<string, [string, string | undefined, Tone]> = {
+      invalid_qr: ['ENTRADA NO VÁLIDA', 'El código no es auténtico', 'bad'],
+      unknown_ticket: ['ENTRADA NO EXISTE', undefined, 'bad'],
+      not_sold: ['NO VENDIDA', 'Esta entrada numerada está impresa pero aún no se vendió', 'bad'],
+      void: ['ENTRADA ANULADA', undefined, 'bad'],
+      replaced: ['QR REEMPLAZADO', 'Pedir la entrada nueva', 'bad'],
+      wrong_session: ['NO VÁLIDA PARA ESTA FECHA', undefined, 'warn'],
+      wrong_sector: ['SECTOR INCORRECTO', 'Esta puerta no acepta ese sector', 'warn'],
+    };
+    const [title, detail, tone] = text[r.reason] ?? ['RECHAZADA', r.reason, 'bad'];
+    return this.bad(r.reason, title, detail, offline, tone, r.holder);
+  }
+}
+
+function fromBase64(b64: string): Uint8Array {
+  const bin = atob(b64);
+  return Uint8Array.from(bin, (ch) => ch.charCodeAt(0));
+}

@@ -1,0 +1,89 @@
+import type { SaleRequest } from '@acceso/contracts';
+
+export type Method = 'cash' | 'pos' | 'transfer' | 'courtesy';
+export interface Person {
+  name: string;
+  document: string;
+}
+export interface Rate {
+  id: string;
+  sectorName: string;
+  stage: string;
+  price: number;
+  available: number;
+}
+export interface SaleDraft {
+  eventId: string;
+  buyer: Person;
+  /** La primera entrada queda a nombre del comprador (lo más común en taquilla). */
+  firstIsBuyer: boolean;
+  /** Cantidad por tarifa. */
+  qty: Record<string, number>;
+  holders: Person[];
+  method: Method;
+  reference: string;
+}
+
+export const emptyDraft = (eventId = ''): SaleDraft => ({
+  eventId,
+  buyer: { name: '', document: '' },
+  firstIsBuyer: true,
+  qty: {},
+  holders: [],
+  method: 'cash',
+  reference: '',
+});
+
+const picked = (d: SaleDraft, rates: Rate[]) => rates.filter((r) => (d.qty[r.id] ?? 0) > 0);
+
+export const ticketCount = (d: SaleDraft, rates: Rate[]) => picked(d, rates).reduce((n, r) => n + (d.qty[r.id] ?? 0), 0);
+export const total = (d: SaleDraft, rates: Rate[]) => picked(d, rates).reduce((sum, r) => sum + r.price * (d.qty[r.id] ?? 0), 0);
+
+/** Un asistente por entrada, en el orden de las tarifas elegidas. El primero puede ser el comprador. */
+export function holdersFor(d: SaleDraft, rates: Rate[]): Person[] {
+  return Array.from({ length: ticketCount(d, rates) }, (_, i) =>
+    i === 0 && d.firstIsBuyer ? d.buyer : (d.holders[i] ?? { name: '', document: '' }),
+  );
+}
+
+/** Devuelve el motivo por el que no se puede cobrar todavía, o null si está listo. */
+export function validate(d: SaleDraft, rates: Rate[]): string | null {
+  if (!d.eventId) return 'Elija un evento';
+  if (ticketCount(d, rates) === 0) return 'Elija al menos una entrada';
+  if (!d.buyer.name.trim() || !d.buyer.document.trim()) return 'Falta nombre o documento del comprador';
+  if (holdersFor(d, rates).some((h) => !h.name.trim() || !h.document.trim())) return 'Cada entrada necesita nombre y documento';
+  if ((d.method === 'pos' || d.method === 'transfer') && !d.reference.trim()) return 'Falta el número de operación';
+  if (d.method === 'courtesy' && total(d, rates) !== 0) return 'La cortesía solo vale para entradas sin costo: elija una tarifa de Gs. 0 (se crea en Eventos)';
+  return null;
+}
+
+export function toRequest(d: SaleDraft, rates: Rate[]): SaleRequest {
+  const all = holdersFor(d, rates);
+  let at = 0;
+  const items = picked(d, rates).map((r) => {
+    const n = d.qty[r.id] ?? 0;
+    const holders = all.slice(at, at + n).map((h) => ({ name: h.name.trim(), document: h.document.trim() }));
+    at += n;
+    return { rateId: r.id, holders };
+  });
+  return {
+    eventId: d.eventId,
+    buyer: { name: d.buyer.name.trim(), document: d.buyer.document.trim() },
+    items,
+    payments: [{ method: d.method, amount: total(d, rates), ...(d.reference.trim() ? { reference: d.reference.trim() } : {}) }],
+  };
+}
+
+/**
+ * Clave de idempotencia = sesión de venta + contenido. Reintentar la MISMA venta (corte de red) reutiliza la clave y
+ * el servidor devuelve la misma orden; cambiar algo genera otra, y tras cada venta exitosa se renueva `nonce`.
+ */
+export async function idempotencyKey(nonce: string, body: unknown): Promise<string> {
+  const bytes = new TextEncoder().encode(JSON.stringify(body));
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  const hex = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+  return `${nonce}:${hex.slice(0, 32)}`;
+}
+
+/** Vuelto a dar en efectivo; null si el recibido no alcanza o no se indicó. */
+export const change = (received: number, due: number) => (Number.isFinite(received) && received >= due ? received - due : null);

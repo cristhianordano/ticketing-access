@@ -1,0 +1,157 @@
+import { z } from 'zod';
+
+// Contratos de la API v1. Los usan el servidor (validación) y las apps (formularios y tipos).
+
+export const uuid = z.string().uuid();
+const text = z.string().trim().min(1).max(200);
+const person = z.object({ name: text, document: text });
+
+export const loginRequest = z.object({
+  organizer: z.string().trim().min(1).max(60),
+  document: text,
+  /** Contraseña (administración, taquilla) o PIN (puerta). */
+  secret: z.string().min(4).max(200),
+});
+
+export const roles = ['admin', 'cashier', 'gate', 'supervisor', 'support', 'auditor', 'external_organizer'] as const;
+export type Role = (typeof roles)[number];
+
+export const openShiftRequest = z.object({ openingAmount: z.number().int().min(0).default(0) });
+export const closeShiftRequest = z.object({ declaredAmount: z.number().int().min(0) });
+
+export const saleRequest = z.object({
+  eventId: uuid,
+  buyer: person,
+  items: z
+    .array(z.object({ rateId: uuid, holders: z.array(person).min(1).max(50) }))
+    .min(1)
+    .max(20),
+  payments: z
+    .array(
+      z.object({
+        method: z.enum(['cash', 'pos', 'transfer', 'courtesy']),
+        amount: z.number().int().min(0),
+        reference: z.string().trim().max(100).optional(),
+      }),
+    )
+    .min(1)
+    .max(10),
+});
+
+export const scanRequest = z.object({
+  /** Lo genera el celular (UUID v7) por escaneo: reenviarlo no duplica. */
+  scanId: uuid,
+  qr: z.string().min(1).max(400),
+  sessionId: uuid,
+  checkpointId: uuid,
+  offline: z.boolean().default(false),
+  occurredAt: z.string().datetime().optional(),
+  /** Solo en la subida de escaneos sin conexión: qué decidió el celular. Un rechazo local no deja pasar a nadie. */
+  decision: z.enum(['accepted', 'rejected']).default('accepted'),
+  /** Motivo del rechazo local (ya_ingresó, anulada…), para el registro. */
+  deviceReason: z.string().max(40).optional(),
+});
+
+export type SaleRequest = z.infer<typeof saleRequest>;
+export type ScanRequest = z.infer<typeof scanRequest>;
+
+const reason = z.string().trim().min(3).max(300);
+
+export const voidTicketRequest = z.object({
+  reason,
+  refund: z.object({ method: z.enum(['cash', 'pos', 'transfer']), reference: z.string().trim().max(100).optional() }).optional(),
+});
+export const reissueTicketRequest = z.object({ holderDocument: text, reason });
+export const renameTicketRequest = z.object({ holder: person, reason });
+
+export const syncQuery = z.object({ checkpointId: uuid, sessionId: uuid });
+export const changesQuery = syncQuery.extend({ since: z.string().datetime() });
+/** Escaneos hechos sin conexión, subidos en lote. Reenviar el mismo lote no duplica nada. */
+export const syncScansRequest = z.object({ scans: z.array(scanRequest).min(1).max(500) });
+
+export const manualScanRequest = z.object({ scanId: uuid, ticketId: uuid, sessionId: uuid, checkpointId: uuid });
+
+// ---------- administración ----------
+const name = z.string().trim().min(1).max(120);
+const isoDate = z.string().datetime();
+const money = z.number().int().min(0).max(2_000_000_000);
+
+export const createVenueRequest = z.object({ name, address: z.string().trim().max(200).optional() });
+export const createSectorRequest = z.object({ name, capacity: z.number().int().min(1).max(500_000) });
+export const checkpointRequest = z.object({ name, sectorIds: z.array(uuid).min(1).max(50) });
+
+const sessionInput = z.object({ startsAt: isoDate, endsAt: isoDate });
+export const createEventRequest = z.object({
+  venueId: uuid,
+  name,
+  maxTicketsPerDocument: z.number().int().min(1).max(500).default(10),
+  sessions: z.array(sessionInput).min(1).max(16),
+});
+export const updateEventRequest = z.object({
+  name: name.optional(),
+  maxTicketsPerDocument: z.number().int().min(1).max(500).optional(),
+  status: z.enum(['on_sale', 'closed']).optional(),
+});
+export const addSessionRequest = sessionInput;
+export const createRateRequest = z.object({
+  sectorId: uuid,
+  stage: name,
+  price: money,
+  quota: z.number().int().min(1).max(500_000),
+  /** Posiciones de las sesiones donde vale (0 = primera). */
+  sessionIdxs: z.array(z.number().int().min(0).max(15)).min(1).max(16),
+  validFrom: isoDate.nullable().optional(),
+  validUntil: isoDate.nullable().optional(),
+});
+export const updateRateRequest = z.object({
+  price: money.optional(),
+  quota: z.number().int().min(1).max(500_000).optional(),
+  validFrom: isoDate.nullable().optional(),
+  validUntil: isoDate.nullable().optional(),
+});
+export const sectorPolicyRequest = z.object({ requireDocument: z.boolean() });
+
+const pin = z.string().regex(/^\d{4,8}$/, 'El PIN debe tener de 4 a 8 números');
+const password = z.string().min(8, 'La contraseña debe tener al menos 8 caracteres').max(200);
+/** La puerta entra con PIN numérico; el resto con contraseña. */
+export const createUserRequest = z
+  .object({ name, document: name, role: z.enum(roles), secret: z.string().max(200), expiresAt: isoDate.nullable().optional() })
+  .superRefine((u, ctx) => {
+    const check = (u.role === 'gate' ? pin : password).safeParse(u.secret);
+    if (!check.success) ctx.addIssue({ code: 'custom', path: ['secret'], message: check.error.issues[0]?.message ?? 'Clave inválida' });
+  });
+export const updateUserRequest = z.object({
+  name: name.optional(),
+  active: z.boolean().optional(),
+  expiresAt: isoDate.nullable().optional(),
+});
+export const resetSecretRequest = z.object({ secret: z.string().max(200) });
+export { password as passwordRule, pin as pinRule };
+
+export const createBatchRequest = z.object({
+  /** Cuántas entradas numeradas entran en el lote: ese número es el stock disponible. */
+  quantity: z.number().int().min(1).max(1000),
+  /** Primer número del lote; si se omite, sigue al último número del evento. */
+  startNumber: z.number().int().min(1).optional(),
+  /** Imprime las etiquetas al registrar el lote. */
+  print: z.boolean().default(true),
+});
+
+// ---------- control de entradas físicas ----------
+const numberList = z.array(z.number().int().min(1)).min(1).max(500);
+export const assignNumbersRequest = z.object({ eventId: uuid, cashierId: uuid, numbers: numberList });
+export const returnNumbersRequest = z.object({ eventId: uuid, numbers: numberList });
+export const voidNumbersRequest = z.object({ eventId: uuid, numbers: numberList, reason: z.string().trim().min(3).max(200) });
+export const physicalSaleRequest = z.object({
+  eventId: uuid,
+  numbers: numberList,
+  payment: z.object({
+    method: z.enum(['cash', 'pos', 'transfer', 'courtesy']),
+    amount: z.number().int().min(0),
+    reference: z.string().trim().max(100).optional(),
+  }),
+  holders: z
+    .array(z.object({ name: z.string().trim().max(120), document: z.string().trim().max(30) }))
+    .max(500)
+    .optional(),
+});

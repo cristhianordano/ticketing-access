@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Acceso · Venta</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;700;800&family=Barlow+Semi+Condensed:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#101418;--bg:#E9EBEC;--g:#1F5FD1;--p:#E8731A;--v:#7A3FD1;--line:#CBD0D3;--mut:#5A646C}
+*{box-sizing:border-box;margin:0}
+html,body{width:1440px;height:900px;overflow:hidden;background:var(--bg);color:var(--ink);font:14px system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.top{height:52px;background:var(--ink);color:#fff;display:flex;align-items:center;padding:0 20px;font-family:Barlow,sans-serif}
+.logo{width:24px;height:24px;border:2px solid #fff;border-radius:3px;position:relative;margin-right:10px;overflow:hidden}
+.logo:after{content:"";position:absolute;left:-4px;top:9px;width:30px;height:2px;background:#fff;transform:rotate(-45deg)}
+.brand{font-weight:800;font-size:18px;margin-right:32px}
+.tabs{display:flex;gap:4px;flex:1}.tabs span{padding:15px 16px;font-weight:700;color:#aeb6bc}.tabs .on{color:#fff;box-shadow:inset 0 -3px #fff}
+.user{font-weight:500;font-size:14px;color:#dfe3e6}
+.state{margin-left:20px;padding:5px 10px;border:1px solid #3b444b;border-radius:4px;font-size:13px;color:#fff}
+.state:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#3ecf6a;margin-right:8px}
+.ev{height:56px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 24px;gap:16px}
+.ev h1{font:800 22px Barlow,sans-serif;flex:1}.ev small{font:500 13px system-ui;color:var(--mut);margin-right:4px}
+.occ{display:flex;align-items:center;gap:6px;font:700 15px "Barlow Semi Condensed",sans-serif;margin-left:6px}
+.pl{display:inline-flex;align-items:center;justify-content:center;color:#fff;font:800 12px "Barlow Semi Condensed",sans-serif;width:20px;height:20px;border-radius:3px}
+.G{background:var(--g)}.P{background:var(--p)}.V{background:var(--v)}
+.cG{color:var(--g)}.cP{color:var(--p)}.cV{color:var(--v)}
+.main{display:flex;height:792px}
+.rail{width:232px;background:#F4F5F6;border-right:1px solid var(--line);padding:20px 12px}
+.rail h3{font:700 11px Barlow,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--mut);padding:0 10px;margin:0 0 6px}
+.rail a{display:block;padding:8px 10px;border-radius:4px;font-weight:500;margin-bottom:2px}
+.rail a.on{background:var(--ink);color:#fff;font-weight:700}.rail div{margin-bottom:22px}
+.work{flex:1;padding:20px 24px;display:flex;flex-direction:column;gap:14px}
+.sec{background:#fff;border:1px solid var(--line);border-radius:6px;padding:14px 18px}
+.sec h2{font:800 17px Barlow,sans-serif;margin-bottom:10px}
+.tar{display:flex;align-items:center;gap:16px;padding:8px 0;border-top:1px solid #E3E6E8}
+.big{width:56px;height:56px;border-radius:6px;color:#fff;font:800 30px "Barlow Semi Condensed",sans-serif;display:flex;align-items:center;justify-content:center}
+.tn{flex:1}.tn b{font:700 20px Barlow,sans-serif;display:block}.tn span{color:var(--mut);font-size:13px}
+.price{font:700 20px "Barlow Semi Condensed",sans-serif;width:130px;text-align:right}
+.warn{display:inline-block;margin-left:8px;padding:1px 7px;border-radius:3px;background:#F3E9FD;color:#5B2AA5;font-weight:700;font-size:12px}
+.step{display:flex;align-items:center}
+.step button{width:36px;height:36px;border:1px solid #9AA3A9;background:#fff;border-radius:4px;font:700 20px system-ui;color:var(--ink)}
+.step b{width:48px;text-align:center;font:800 28px "Barlow Semi Condensed",sans-serif}
+.f{display:flex;gap:16px}.f label{flex:1;font-weight:700;font-size:13px}
+input,select{display:block;width:100%;height:40px;margin-top:5px;border:1px solid #9AA3A9;border-radius:4px;padding:0 12px;font:500 16px system-ui;font-variant-numeric:tabular-nums;background:#fff;color:var(--ink)}
+.row{display:flex;gap:12px;align-items:center;padding:6px 0}
+.row .pl{width:32px;height:32px;font-size:16px;border-radius:5px;flex:none}
+.row input{margin:0;height:36px}.row input:first-of-type{flex:1.4}.row input:last-of-type{flex:1}
+.tag{width:86px;font-weight:700;font-size:12px;text-align:center;background:var(--ink);color:#fff;border-radius:4px;padding:5px 0}.tag.n{background:none;color:var(--mut);font-weight:500}
+.pay{width:376px;background:#fff;border-left:1px solid var(--line);padding:20px;display:flex;flex-direction:column;gap:16px}
+.tot{background:var(--ink);color:#fff;border-radius:6px;padding:18px 20px}
+.tot small{font:700 13px Barlow,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#aeb6bc}
+.tot b{display:block;font:800 60px/1.05 "Barlow Semi Condensed",sans-serif;margin-top:4px}
+.tot span{font:500 13px system-ui;color:#aeb6bc}
+.pay label{font-weight:700;font-size:13px}
+.vuelto{font:700 22px "Barlow Semi Condensed",sans-serif;display:flex;justify-content:space-between;border-top:1px solid var(--line);padding-top:14px}
+.cob{height:64px;border:0;border-radius:4px;background:var(--ink);color:#fff;font:800 24px Barlow,sans-serif;margin-top:auto}
+.hint{text-align:center;color:var(--mut);font-size:13px;margin-top:-6px}
+</style></head><body>
+<div class="top"><div class="logo"></div><div class="brand">Taquilla · Acceso</div>
+<div class="tabs"><span class="on">Operar</span><span>Consultar</span><span>Administrar</span></div>
+<div class="user">Carla Benítez · Cajero</div><div class="state">Turno abierto desde las 18:02</div></div>
+<div class="ev"><h1>Evento de demostración · Sáb 22 nov · 20:30</h1><small>Disponibles</small>
+<span class="occ"><i class="pl G">G</i>1.240</span><span class="occ"><i class="pl P">P</i>312</span><span class="occ"><i class="pl V">V</i>18</span></div>
+<div class="main">
+<nav class="rail">
+<div><h3>Operar</h3><a>Mi puesto</a><a class="on">Venta</a><a>Caja</a><a>Buscar entradas</a></div>
+<div><h3>Consultar</h3><a>Panel en vivo</a><a>Reportes</a></div>
+<div><h3>Administrar</h3><a>Eventos</a><a>Sedes</a><a>Usuarios</a><a>Lotes</a><a>Control físico</a></div>
+</nav>
+<section class="work">
+<div class="sec"><h2>1. Entradas</h2>
+<div class="tar"><div class="big G">G</div><div class="tn"><b>General</b><span>Quedan 1.240</span></div><div class="price">₲ 80.000</div><div class="step"><button>−</button><b class="cG">2</b><button>+</button></div></div>
+<div class="tar"><div class="big P">P</div><div class="tn"><b>Platea</b><span>Quedan 312</span></div><div class="price">₲ 150.000</div><div class="step"><button>−</button><b class="cP">1</b><button>+</button></div></div>
+<div class="tar"><div class="big V">V</div><div class="tn"><b>VIP</b><span>Quedan 18<i class="warn">Quedan pocas</i></span></div><div class="price">₲ 300.000</div><div class="step"><button>−</button><b class="cV">0</b><button>+</button></div></div>
+</div>
+<div class="sec"><h2>2. Comprador</h2><div class="f">
+<label>Nombre y apellido<input value="Marcos Ayala"></label><label>Documento<input value="4.318.275"></label></div></div>
+<div class="sec"><h2>3. A nombre de quién va cada entrada</h2>
+<div class="row"><i class="pl G">G</i><input value="Marcos Ayala"><input value="4.318.275"><span class="tag">Comprador</span></div>
+<div class="row"><i class="pl G">G</i><input value="Lucía Ayala"><input value="5.102.664"><span class="tag n">Entrada 2</span></div>
+<div class="row"><i class="pl P">P</i><input value="Diego Ayala"><input value="6.240.918"><span class="tag n">Entrada 3</span></div>
+</div>
+</section>
+<aside class="pay">
+<div class="tot"><small>Total</small><b>₲ 310.000</b><span>2 General · 1 Platea · 0 VIP</span></div>
+<label>Medio de pago<select><option>Efectivo</option><option>Tarjeta</option><option>Transferencia</option></select></label>
+<label>Recibido ₲<input value="350.000" style="font-size:22px;height:48px;font-weight:700"></label>
+<div class="vuelto"><span>Vuelto:</span><span>₲ 40.000</span></div>
+<button class="cob">Cobrar ₲ 310.000</button><div class="hint">Ctrl + Enter para cobrar</div>
+</aside>
+</div></body></html>

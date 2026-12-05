@@ -1,0 +1,26 @@
+{
+  "name": "@acceso/design",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./styles.css": "./src/styles.css",
+    "./theme": "./src/theme.ts",
+    "./ThemeSwitch": "./src/ThemeSwitch.tsx",
+    "./SectorPlate": "./src/SectorPlate.tsx"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "peerDependencies": {
+    "react": "^19"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.0",
+    "react": "19.3.1"
+  },
+  "dependencies": {
+    "@fontsource/barlow": "^5.3.0",
+    "@fontsource/barlow-semi-condensed": "^5.3.0"
+  }
+}

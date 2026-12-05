@@ -1,0 +1,194 @@
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { Sidebar } from './components/Sidebar';
+import { Skeleton } from './components/Skeleton';
+import { api, type ShiftSummary, setUnauthorizedHandler, type User } from './lib/api';
+import { Login } from './screens/Login';
+import { Puesto } from './screens/Puesto';
+import { Sell } from './screens/Sell';
+import { Shift } from './screens/Shift';
+import { Support } from './screens/Support';
+
+// Las pantallas de administración y consulta se descargan al abrirlas: el cajero no paga por lo que nunca usa.
+const Batches = lazy(() => import('./screens/Batches').then((m) => ({ default: m.Batches })));
+const Control = lazy(() => import('./screens/Control').then((m) => ({ default: m.Control })));
+const Events = lazy(() => import('./screens/Events').then((m) => ({ default: m.Events })));
+const Live = lazy(() => import('./screens/Live').then((m) => ({ default: m.Live })));
+const Reports = lazy(() => import('./screens/Reports').then((m) => ({ default: m.Reports })));
+const Users = lazy(() => import('./screens/Users').then((m) => ({ default: m.Users })));
+const Venues = lazy(() => import('./screens/Venues').then((m) => ({ default: m.Venues })));
+
+type Tab = 'sell' | 'shift' | 'support' | 'live' | 'reports' | 'events' | 'venues' | 'users' | 'batches' | 'puesto' | 'control';
+
+const LABEL: Record<Tab, string> = {
+  sell: 'Venta',
+  shift: 'Caja',
+  support: 'Buscar entradas',
+  live: 'Panel en vivo',
+  reports: 'Reportes',
+  events: 'Eventos',
+  venues: 'Sedes',
+  users: 'Usuarios',
+  batches: 'Lotes',
+  puesto: 'Mi puesto',
+  control: 'Control físico',
+};
+
+/** Qué pantallas ve cada rol. La API vuelve a comprobarlo en cada pedido: esto solo ordena la interfaz. */
+const TABS: Record<string, Tab[]> = {
+  cashier: ['puesto', 'sell', 'shift', 'support'],
+  support: ['support'],
+  supervisor: ['puesto', 'control', 'sell', 'shift', 'support', 'live', 'reports', 'batches'],
+  admin: ['puesto', 'control', 'sell', 'shift', 'support', 'live', 'reports', 'events', 'venues', 'users', 'batches'],
+  auditor: ['live', 'reports'],
+  external_organizer: ['live', 'reports'],
+};
+/** Cómo se agrupa la navegación: lo que se hace a diario, lo que se consulta y lo que se administra. */
+const GROUPS: { name: string; ids: Tab[] }[] = [
+  { name: 'Operar', ids: ['puesto', 'sell', 'shift', 'support'] },
+  { name: 'Consultar', ids: ['live', 'reports'] },
+  { name: 'Administrar', ids: ['control', 'events', 'venues', 'users', 'batches'] },
+];
+const ROLE_NAME: Record<string, string> = {
+  cashier: 'Cajero',
+  supervisor: 'Supervisor',
+  admin: 'Administrador',
+  support: 'Soporte',
+  auditor: 'Contador',
+  external_organizer: 'Organizador',
+};
+const SELLERS = ['cashier', 'supervisor', 'admin'];
+
+export function App() {
+  const [user, setUser] = useState<User | null | undefined>(undefined);
+  const [tab, setTab] = useState<Tab>('sell');
+  // En pantallas chicas el menú es un panel: arranca cerrado y se cierra al elegir una sección o con Escape.
+  const [railOpen, setRailOpen] = useState(() => window.matchMedia('(min-width: 961px)').matches);
+  const narrow = () => window.matchMedia('(max-width: 960px)').matches;
+  const toggleRail = (open: boolean) => {
+    setRailOpen(open);
+    // El botón que se usó desaparece: el foco pasa al que lo reemplaza.
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(open ? '.sb-close' : '.sb-reopen')?.focus());
+  };
+  useEffect(() => {
+    if (!railOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && window.matchMedia('(max-width: 960px)').matches && setRailOpen(false);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [railOpen]);
+  const [shift, setShift] = useState<ShiftSummary | null | undefined>(undefined);
+  // true si no se pudo consultar el turno: no es lo mismo que turno cerrado, y no se debe ofrecer abrir otro.
+  const [shiftUnverified, setShiftUnverified] = useState(false);
+
+  useEffect(() => {
+    setUnauthorizedHandler(() => setUser(null));
+    api<User>('/v1/auth/me').then(setUser, () => setUser(null));
+  }, []);
+
+  const seller = !!user && SELLERS.includes(user.role);
+  // Si no se puede saber, no se deja vender (prudente), pero se avisa que el turno no se pudo verificar.
+  const loadShift = useCallback(async () => {
+    try {
+      setShift((await api<{ shift: ShiftSummary | null }>('/v1/shifts/current')).shift);
+      setShiftUnverified(false);
+    } catch {
+      setShift(null);
+      setShiftUnverified(true);
+    }
+  }, []);
+  useEffect(() => {
+    if (seller) void loadShift();
+    setTab(TABS[user?.role ?? '']?.[0] ?? 'support');
+  }, [user, seller, loadShift]);
+
+  // Los totales de caja cambian desde otras pantallas (por ejemplo, una devolución): se piden de nuevo al abrir Caja.
+  useEffect(() => {
+    if (tab === 'shift' && seller) void loadShift();
+  }, [tab, seller, loadShift]);
+
+  if (user === undefined)
+    return (
+      <main className="center">
+        <Skeleton />
+      </main>
+    );
+  if (!user) return <Login onDone={setUser} />;
+
+  const tabs = TABS[user.role] ?? [];
+  const groups = GROUPS.map((g) => ({ ...g, ids: g.ids.filter((id) => tabs.includes(id)) })).filter((g) => g.ids.length > 0);
+
+  return (
+    <div className="shell">
+      {!railOpen && (
+        <button type="button" className="sb-reopen" aria-label="Mostrar menú" aria-controls="rail" aria-expanded={false} onClick={() => toggleRail(true)}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M9 3v18" /></svg>
+        </button>
+      )}
+      {railOpen && <button type="button" className="sb-backdrop" aria-label="Cerrar menú" tabIndex={-1} onClick={() => setRailOpen(false)} />}
+      <div className={railOpen ? 'body' : 'body rail-closed'}>
+        <Sidebar
+          open={railOpen}
+          onClose={() => toggleRail(false)}
+          shift={
+            seller && (
+              <button
+                type="button"
+                className={`shift-pill ${shift ? 'open' : shiftUnverified ? 'warn' : 'closed'}`}
+                onClick={() => setTab('shift')}
+              >
+                <span className="shift-dot" aria-hidden="true" />
+                {shift
+                  ? `Turno abierto desde las ${new Date(shift.openedAt).toLocaleTimeString('es-PY', { hour: '2-digit', minute: '2-digit' })}`
+                  : shiftUnverified
+                    ? 'Turno sin verificar'
+                    : 'Turno cerrado'}
+              </button>
+            )
+          }
+          groups={groups}
+          active={tab}
+          labels={LABEL}
+          onSelect={(id) => {
+            setTab(id as Tab);
+            if (narrow()) setRailOpen(false);
+          }}
+          userName={user.name}
+          roleName={ROLE_NAME[user.role] ?? user.role}
+          hints={{ shift: shiftUnverified ? 'turno sin verificar' : shift === null ? 'turno cerrado' : undefined }}
+          onLogout={async () => {
+            await api('/v1/auth/logout', { method: 'POST' });
+            setUser(null);
+          }}
+        />
+        <main className="page">
+          {tabs.includes(tab) && tab !== 'sell' && <h1 className="page-title">{LABEL[tab]}</h1>}
+          <Suspense fallback={<Skeleton />}>
+            {tabs.length === 0 && <p className="panel">
+                Este usuario no tiene pantallas disponibles en este panel. Si es de puerta, use la <a href="/puerta/">app de puerta</a>.
+              </p>}
+            {tab === 'sell' && seller && (
+              <Sell
+                canCourtesy={user.role !== 'cashier'}
+                shiftOpen={!!shift}
+                shiftUnverified={shiftUnverified}
+                onGoShift={() => setTab('shift')}
+                onSold={loadShift}
+              />
+            )}
+            {tab === 'shift' && seller && <Shift shift={shift} unverified={shiftUnverified} onChange={loadShift} />}
+            {tab === 'support' && tabs.includes('support') && <Support role={user.role} />}
+            {tab === 'live' && tabs.includes('live') && <Live />}
+            {tab === 'reports' && tabs.includes('reports') && <Reports role={user.role} />}
+            {tab === 'events' && user.role === 'admin' && <Events />}
+            {tab === 'venues' && user.role === 'admin' && <Venues />}
+            {tab === 'users' && user.role === 'admin' && <Users selfId={user.userId} />}
+            {tab === 'batches' && (user.role === 'admin' || user.role === 'supervisor') && <Batches />}
+            {tab === 'puesto' && (user.role === 'cashier' || user.role === 'supervisor' || user.role === 'admin') && (
+              <Puesto role={user.role} />
+            )}
+            {tab === 'control' && (user.role === 'admin' || user.role === 'supervisor') && <Control role={user.role} />}
+          </Suspense>
+        </main>
+      </div>
+    </div>
+  );
+}

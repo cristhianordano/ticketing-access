@@ -1,0 +1,21 @@
+// Carga una URL, ejecuta un script de página y captura. Uso: node inject.mjs <url> <salida.png> <ancho> <alto> <claro|oscuro> <archivoJs>
+import { readFileSync, writeFileSync } from 'node:fs';
+const [url, out, w, h, scheme, js] = process.argv.slice(2);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const tgt = await (await fetch('http://127.0.0.1:9333/json/new?about:blank', { method: 'PUT' })).json();
+const ws = new WebSocket(tgt.webSocketDebuggerUrl);
+await new Promise((r) => (ws.onopen = r));
+let id = 0; const pending = new Map();
+ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pending.has(d.id)) pending.get(d.id)(d); };
+const send = (method, params = {}) => new Promise((res) => { const i = ++id; pending.set(i, res); ws.send(JSON.stringify({ id: i, method, params })); });
+await send('Page.enable');
+await send('Emulation.setDeviceMetricsOverride', { width: +w, height: +h, deviceScaleFactor: 1, mobile: +w < 700 });
+await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme === 'oscuro' ? 'dark' : 'light' }] });
+await send('Page.navigate', { url });
+await sleep(2000);
+await send('Runtime.evaluate', { expression: readFileSync(js, 'utf8'), awaitPromise: true });
+await sleep(600);
+const r = await send('Page.captureScreenshot', { format: 'png' });
+writeFileSync(out, Buffer.from(r.result.data, 'base64'));
+await fetch(`http://127.0.0.1:9333/json/close/${tgt.id}`).catch(() => {});
+ws.close(); console.log('ok');
