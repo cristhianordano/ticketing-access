@@ -66,8 +66,8 @@ export function App() {
   const narrow = () => window.matchMedia('(max-width: 960px)').matches;
   const toggleRail = (open: boolean) => {
     setRailOpen(open);
-    // El botón que se usó desaparece: el foco pasa al que lo reemplaza.
-    requestAnimationFrame(() => document.querySelector<HTMLElement>(open ? '.sb-close' : '.sb-reopen')?.focus());
+    // El botón es el mismo en ambos estados: conserva el foco.
+    requestAnimationFrame(() => document.querySelector<HTMLElement>('.sb-toggle')?.focus());
   };
   useEffect(() => {
     if (!railOpen) return;
@@ -118,38 +118,35 @@ export function App() {
 
   return (
     <div className="shell">
-      {!railOpen && (
-        <button
-          type="button"
-          className="sb-reopen"
-          aria-label="Mostrar menú"
-          aria-controls="rail"
-          aria-expanded={false}
-          onClick={() => toggleRail(true)}
+      <button
+        type="button"
+        className="sb-toggle"
+        aria-label={railOpen ? 'Ocultar menú' : 'Mostrar menú'}
+        aria-controls="rail"
+        aria-expanded={railOpen}
+        onClick={() => toggleRail(!railOpen)}
+      >
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
         >
-          <svg
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <rect x="3" y="3" width="18" height="18" rx="2" />
-            <path d="M9 3v18" />
-          </svg>
-        </button>
-      )}
+          <rect x="3" y="3" width="18" height="18" rx="2" />
+          <path d="M9 3v18" />
+        </svg>
+      </button>
       {railOpen && (
         <button type="button" className="sb-backdrop" aria-label="Cerrar menú" tabIndex={-1} onClick={() => setRailOpen(false)} />
       )}
       <div className={railOpen ? 'body' : 'body rail-closed'}>
         <Sidebar
           open={railOpen}
-          onClose={() => toggleRail(false)}
           shift={
             seller && (
               <button

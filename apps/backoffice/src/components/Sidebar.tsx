@@ -1,5 +1,5 @@
 import { ThemeSwitch } from '@acceso/design/ThemeSwitch';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 // Íconos con el trazo de lucide, en línea para no sumar una dependencia.
 const P: Record<string, ReactNode> = {
@@ -82,7 +82,6 @@ export type SidebarGroup = { name: string; ids: string[] };
 
 export function Sidebar({
   open,
-  onClose,
   shift,
   groups,
   active,
@@ -94,7 +93,6 @@ export function Sidebar({
   hints,
 }: {
   open: boolean;
-  onClose: () => void;
   shift: ReactNode;
   groups: SidebarGroup[];
   active: string;
@@ -107,6 +105,23 @@ export function Sidebar({
   hints: Record<string, string | undefined>;
 }) {
   const [folded, setFolded] = useState<Record<string, boolean>>({});
+  const [menuOpen, setMenuOpen] = useState(false);
+  const meRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const away = (e: Event) => !meRef.current?.contains(e.target as Node) && setMenuOpen(false);
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setMenuOpen(false);
+      meRef.current?.querySelector<HTMLElement>('.sb-avatar')?.focus();
+    };
+    document.addEventListener('pointerdown', away);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('pointerdown', away);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [menuOpen]);
   return (
     <div className={open ? 'sb' : 'sb sb-closed'} id="rail">
       <div className="sb-inner">
@@ -116,32 +131,6 @@ export function Sidebar({
             <path d="M0 28 L28 0" stroke="currentColor" strokeWidth="3" />
           </svg>
           <span className="sb-brand-name">Taquilla · Acceso</span>
-          <button type="button" className="sb-close" aria-label="Ocultar menú" aria-expanded onClick={onClose}>
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <rect x="3" y="3" width="18" height="18" rx="2" />
-              <path d="M9 3v18" />
-            </svg>
-          </button>
-        </div>
-
-        <div className="sb-user">
-          <span className="sb-avatar" aria-hidden="true">
-            {userName.charAt(0).toUpperCase()}
-          </span>
-          <span className="sb-user-text">
-            <span className="sb-user-name">{userName}</span>
-            <span className="sb-user-role">{roleName}</span>
-          </span>
         </div>
 
         {shift && <div className="sb-shift">{shift}</div>}
@@ -186,11 +175,33 @@ export function Sidebar({
         </nav>
 
         <div className="sb-foot">
-          <ThemeSwitch />
-          <button type="button" className="sb-item" onClick={onLogout}>
-            <Icon name="logout" />
-            <span className="sb-label">Salir</span>
-          </button>
+          <div className="sb-me" ref={meRef}>
+            {menuOpen && (
+              <div className="sb-menu" id="sb-user-menu">
+                <p className="sb-menu-who">
+                  <strong>{userName}</strong>
+                  <span>{roleName}</span>
+                </p>
+                <ThemeSwitch />
+              </div>
+            )}
+            <button
+              type="button"
+              className="sb-avatar"
+              aria-label={`${userName}, ${roleName}. Opciones de tema`}
+              title={`${userName} · ${roleName}`}
+              aria-haspopup="true"
+              aria-expanded={menuOpen}
+              aria-controls="sb-user-menu"
+              onClick={() => setMenuOpen(!menuOpen)}
+            >
+              {userName.charAt(0).toUpperCase()}
+            </button>
+            <button type="button" className="sb-item" onClick={onLogout}>
+              <Icon name="logout" />
+              <span className="sb-label">Salir</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>

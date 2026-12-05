@@ -598,16 +598,47 @@ a.btn:hover {
   height: 100%;
   padding: var(--s3);
 }
-.sb-user {
+.sb-me {
+  position: relative;
   display: flex;
   align-items: center;
+  gap: var(--s2);
+}
+.sb-menu {
+  position: absolute;
+  bottom: calc(100% + var(--s2));
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
   gap: var(--s3);
-  padding: var(--s2);
-  margin-bottom: var(--s4);
+  padding: var(--s3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
   border-radius: var(--radius-plate);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--color-ink) 22%, transparent);
+}
+.sb-menu-who {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  min-width: 0;
+  font-size: var(--fs-sm);
+  color: var(--color-ink);
+}
+.sb-menu-who span {
+  font-size: var(--fs-xs);
+  color: var(--color-ink-3);
+}
+.sb-me .sb-item {
+  flex: 1;
 }
 .sb-avatar {
   flex: 0 0 auto;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
   display: grid;
   place-items: center;
   width: 32px;
@@ -617,26 +648,6 @@ a.btn:hover {
   color: var(--color-bg);
   font-weight: 700;
   font-size: var(--fs-sm);
-}
-.sb-user-text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  gap: 3px;
-}
-.sb-user-name {
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  line-height: 1;
-  color: var(--color-ink);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.sb-user-role {
-  font-size: var(--fs-xs);
-  line-height: 1;
-  color: var(--color-ink-3);
 }
 .sb-scroll {
   flex: 1;
@@ -748,8 +759,10 @@ a.btn:hover {
   display: flex;
   align-items: center;
   gap: var(--s2);
-  padding: var(--s2);
-  margin-bottom: var(--s2);
+  min-height: var(--sb-hit);
+  /* El botón de menú (fijo, siempre en el mismo sitio) ocupa el extremo izquierdo. */
+  padding: 0 0 0 calc(var(--sb-hit) + var(--s2));
+  margin-bottom: var(--s4);
   font-family: var(--font-display);
   font-size: var(--fs-md);
   font-weight: 800;
@@ -762,8 +775,7 @@ a.btn:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.sb-close,
-.sb-reopen {
+.sb-toggle {
   display: grid;
   place-items: center;
   min-width: var(--sb-hit);
@@ -774,16 +786,17 @@ a.btn:hover {
   background: transparent;
   color: var(--color-ink-3);
 }
-.sb-close:hover:not(:disabled),
-.sb-reopen:hover:not(:disabled) {
+.sb-toggle:hover:not(:disabled) {
   background: color-mix(in srgb, var(--color-ink) 6%, transparent);
   color: var(--color-ink);
 }
-.sb-reopen {
+.sb-toggle {
   position: fixed;
   top: var(--s3);
   left: var(--s3);
-  z-index: 20;
+  z-index: 31;
+}
+.sb-toggle[aria-expanded="false"] {
   background: var(--color-surface);
   border: 1px solid var(--color-line);
 }
