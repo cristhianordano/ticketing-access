@@ -1,6 +1,6 @@
 # Plan de mejoras: afinar el stack y llevarlo a Kubernetes con autoescalado
 
-Estado: **propuesta para aprobar**. Este documento no cambia código. Resume lo que se probó, lo que se encontró y el orden en que
+Estado: **decisiones principales tomadas** (AWS, Redis, RPO 1 h, RTO 5 min, impresión con equipo local en taquilla). Este documento no cambia código. Resume lo que se probó, lo que se encontró y el orden en que
 conviene corregirlo. Cada hallazgo tiene un identificador (`H01`, `H02`…) que el plan paso a paso referencia.
 
 ## 1. Resumen
@@ -152,7 +152,7 @@ Decisiones de diseño:
 | Despliegues | `RollingUpdate` con `maxUnavailable: 0`, `PodDisruptionBudget`, `preStop` y `terminationGracePeriodSeconds` | Un despliegue no corta escaneos (H05) |
 | Migraciones | Job previo al despliegue, con esquema compatible hacia atrás (agregar, migrar, quitar en pasos separados) | Dos versiones de la API conviven durante el despliegue |
 | Reportes | Lecturas desde réplica de lectura, con caché compartida de 2–3 s | La carga deja de crecer con los paneles abiertos (H18) |
-| Impresión | Agente en la sede que se conecta hacia afuera, toma trabajos de una cola y los manda a la impresora local | La nube no necesita alcanzar la LAN (H02) |
+| Impresión | La taquilla tendrá un equipo local. Un agente corre ahí, se conecta hacia afuera, toma trabajos de una cola y los manda a la impresora por la red local | La nube no necesita alcanzar la LAN (H02) |
 | Secretos | External Secrets Operator contra el gestor de la nube. Claves privadas en memoria, con caché | Sin archivos de claves en discos (H08) |
 | Red | `NetworkPolicy` por defecto en denegación, Pod Security `restricted`, usuario no root, sistema de archivos de solo lectura | Reduce el alcance de un compromiso |
 
@@ -163,7 +163,68 @@ Dimensionamiento inicial (a validar con la prueba de la fase 7, no son promesas)
 - Punto de partida: 3 réplicas de API con 500 m de CPU y 1 GiB de memoria cada una, máximo 20. PostgreSQL con 4 vCPU y 16 GiB, con PgBouncer.
 - Si la prueba muestra que la base satura antes que la API, se vuelve prioritario H15 (menos viajes por escaneo) antes que sumar réplicas.
 
-## 5. Plan paso a paso
+## 5. Servicios en AWS y crecimiento por etapas
+
+Decisión tomada: **AWS**. Se empieza pequeño y se crece por etapas, sin cambiar la arquitectura: solo el tamaño de cada pieza.
+
+### 5.1 Mapa de servicios
+
+| Pieza de la arquitectura | Servicio AWS |
+|---|---|
+| Clúster | Amazon EKS con nodos gestionados y Karpenter (o EKS Auto Mode) para sumar y quitar nodos según demanda |
+| Imágenes | Amazon ECR, con escaneo al subir |
+| Balanceo y TLS | AWS Load Balancer Controller (ALB) con certificados de ACM |
+| Estáticos (panel y puerta) | S3 + CloudFront |
+| Base | Amazon RDS for PostgreSQL 16 o superior, con backups automáticos y recuperación a un punto en el tiempo |
+| Redis | Amazon ElastiCache for Redis (o Valkey) |
+| Secretos y claves de firma | AWS Secrets Manager + KMS, entregados con External Secrets Operator |
+| Observabilidad | Amazon Managed Prometheus y Managed Grafana (o Prometheus dentro del clúster al inicio) |
+| Infraestructura como código | Terraform |
+
+### 5.2 Escalera de crecimiento
+
+| Etapa | Para qué | API | Base | Redis | Notas |
+|---|---|---|---|---|---|
+| 0. Pruebas | Desarrollar y validar el plan | 1 réplica | RDS pequeña, una sola zona | Instancia mínima, un nodo | Se apaga fuera de horario. Puede correr en un clúster local (kind o k3s) mientras no se necesite la nube, porque el mismo chart sirve |
+| 1. Piloto y primeros eventos | Eventos pequeños, con celulares reales | 2 a 3 réplicas en 2 zonas | RDS mediana, **Multi-AZ** | Un nodo con réplica | Primer entorno donde se cumplen RPO y RTO |
+| 2. Evento grande | 10.000 a 50.000 personas | 3 a 20 réplicas con HPA y KEDA | RDS más grande, Multi-AZ, réplica de lectura para reportes | Con réplica y conmutación automática | Subida programada antes de abrir puertas |
+
+Cada etapa se activa cuando la anterior pasó su prueba. **No hay que decidir hoy** cuántos eventos simultáneos habrá: el autoescalado
+cubre la API, y la base se sube de tamaño entre eventos con una ventana corta de mantenimiento.
+
+### 5.3 Costos orientativos
+
+No tengo los datos de eventos simultáneos, así que son órdenes de magnitud mensuales en dólares, para una sola región. **Hay que
+confirmarlos con la calculadora de AWS** antes de comprometer presupuesto: los precios cambian y dependen de la región y del uso real.
+
+| Concepto | Etapa 0 | Etapa 1 | Etapa 2 (mes con eventos grandes) |
+|---|---|---|---|
+| EKS (plano de control) | ≈ 73 | ≈ 73 | ≈ 73 |
+| Nodos de cómputo | 20–40 | 60–150 | 200–600, según horas de pico |
+| RDS PostgreSQL | 15–30 | 100–250 | 300–900 |
+| ElastiCache | 12–15 | 30–60 | 100–250 |
+| NAT, balanceador, CloudFront, S3, registros | 60–100 | 80–150 | 150–400 |
+| **Total aproximado** | **≈ 180–260** | **≈ 350–700** | **≈ 800–2.300** |
+
+Formas de bajarlo en la etapa 0: no pagar EKS y usar un clúster local mientras se prueban cambios, apagar el entorno de pruebas fuera de
+horario y usar una sola zona. En la etapa 2 el costo depende sobre todo de cuántas horas se mantenga el pico, porque Karpenter quita
+nodos al bajar la demanda.
+
+### 5.4 RPO de 1 hora y RTO de 5 minutos
+
+| Escenario | Qué lo cubre | Resultado esperado |
+|---|---|---|
+| Falla un pod o un nodo | Varias réplicas en distintas zonas y `PodDisruptionBudget` | Sin corte visible |
+| Falla una zona de AWS | Pods en 2 o 3 zonas y RDS Multi-AZ | La conmutación de RDS suele tardar 1 a 2 minutos. **Dentro del RTO** |
+| Falla Redis | La API degrada: sin caché de sesión ni límite compartido, pero sigue validando | Sin corte. Se prueba en el paso 7.3 |
+| Corrupción o borrado de datos | Backups automáticos de RDS con recuperación a un punto en el tiempo (granularidad de minutos) | **Dentro del RPO de 1 hora**. Restaurar a una instancia nueva puede tardar más de 5 minutos: es el caso que exige un manual practicado (6.4) |
+| Falla de una región completa | Copia de backups a otra región | Fuera del RTO de 5 minutos. Se acepta o se decide más adelante |
+
+Un punto a favor de la arquitectura: **la puerta funciona sin conexión**. Si la API o la base caen durante un evento, los celulares
+siguen validando con su copia local y suben los escaneos al volver. El RTO de 5 minutos protege sobre todo la venta en taquilla y la
+sincronización, no el acceso.
+
+## 6. Plan paso a paso
 
 Cada paso termina con un criterio de aceptación comprobable. El orden evita trabajar sobre una base que luego cambia.
 
@@ -217,7 +278,7 @@ Cada paso termina con un criterio de aceptación comprobable. El orden evita tra
 
 | # | Paso | Hallazgos | Aceptación |
 |---|---|---|---|
-| 4.1 | Infraestructura como código (Terraform): red, clúster, base HA con réplica y PITR, Redis, bucket y CDN, gestor de secretos | H23 | `terraform apply` crea un entorno de pruebas completo desde cero |
+| 4.1 | Infraestructura como código (Terraform) en AWS: VPC, EKS, RDS Multi-AZ con réplica y recuperación a un punto en el tiempo, ElastiCache, S3 y CloudFront, Secrets Manager. Empezar por la etapa 0 de la sección 5.2 | H23 | `terraform apply` crea un entorno de pruebas completo desde cero |
 | 4.2 | Chart de Helm de la API: `Deployment`, `Service`, `Ingress`, `PodDisruptionBudget`, `NetworkPolicy`, sondas, `preStop`, límites de recursos, anti-afinidad entre zonas | H04, H05 | `helm install` levanta la API sana en 3 zonas |
 | 4.3 | PgBouncer como `Deployment` y la API apuntando a él con pool corto | H03 | Con 20 réplicas, las conexiones a PostgreSQL se mantienen bajo el límite |
 | 4.4 | Job de migración como hook previo, con esquema compatible hacia atrás | H06 | Un despliegue con migración no genera errores en las versiones que conviven |
@@ -226,14 +287,17 @@ Cada paso termina con un criterio de aceptación comprobable. El orden evita tra
 | 4.7 | External Secrets Operator para claves de firma y credenciales de base | H08 | Sin secretos en imágenes ni en el repositorio |
 | 4.8 | CI/CD: construir imagen, escanear (Trivy), firmar (cosign), publicar y desplegar a un entorno de pruebas con aprobación a producción | H21 | Un merge a `main` termina en el entorno de pruebas sin pasos manuales |
 
-### Fase 5. Impresión desde la nube
+### Fase 5. Impresión con equipo local en la taquilla
+
+Como cada taquilla tiene un equipo local, la API en AWS no necesita alcanzar la impresora: el equipo local se conecta hacia afuera.
 
 | # | Paso | Hallazgos | Aceptación |
 |---|---|---|---|
-| 5.1 | Cola de trabajos de impresión en la base (`print_job` con estado) | H02 | Imprimir deja un trabajo pendiente y devuelve de inmediato |
-| 5.2 | Agente de impresión para la sede: contenedor o binario pequeño que **sale** hacia la API, toma trabajos de su taquilla y los manda a la impresora por TCP local | H02 | Con la API en la nube, una entrada sale impresa en la sede |
-| 5.3 | Autenticación del agente por impresora y estado visible en el panel (en línea, último trabajo, error) | H02 | El cajero ve si la impresora está conectada. Un trabajo fallido se reintenta o avisa |
-| 5.4 | Mantener la reimpresión inmediata desde la orden (se conserva el requisito V12 del plan) | H02 | Reimprimir una orden no depende de la cola anterior |
+| 5.1 | Cola de trabajos de impresión en la base (`print_job` con estado y reintentos) | H02 | Imprimir deja un trabajo pendiente y responde de inmediato |
+| 5.2 | Agente de impresión para el equipo de la taquilla: un proceso pequeño que sale hacia la API, toma sus trabajos y los envía a la impresora por la red local | H02 | Con la API en AWS, una entrada sale impresa en la taquilla |
+| 5.3 | Autenticación del agente por taquilla y estado visible en el panel (en línea, último trabajo, error) | H02 | El cajero ve si la impresora está conectada. Un trabajo fallido se reintenta o avisa |
+| 5.4 | Reimpresión inmediata desde la orden aunque el agente esté desconectado (impresión desde el navegador como respaldo) | H02 | Reimprimir una orden funciona sin la cola (requisito V12 del plan) |
+| 5.5 | Probar con la impresora real, con la red de la taquilla saturada y con el equipo local reiniciado | H02 | Informe con los tiempos y fallos encontrados |
 
 ### Fase 6. Observabilidad y operación
 
@@ -255,7 +319,7 @@ Cada paso termina con un criterio de aceptación comprobable. El orden evita tra
 | 7.4 | Prueba de despliegue durante el evento simulado | Cero escaneos perdidos |
 | 7.5 | Piloto con celulares reales, siguiendo [PILOTO.md](PILOTO.md) | Informe del piloto y ajustes |
 
-## 6. Orden recomendado y esfuerzo estimado
+## 7. Orden recomendado y esfuerzo estimado
 
 | Orden | Fase | Esfuerzo orientativo | Por qué en este orden |
 |---|---|---|---|
@@ -268,22 +332,35 @@ Cada paso termina con un criterio de aceptación comprobable. El orden evita tra
 | 7 | 6. Observabilidad | 1–2 semanas | Empieza en la fase 2 y se completa aquí |
 | 8 | 7. Validación | 1–2 semanas | Cierre y decisión de salida a producción |
 
-Total orientativo: **12 a 16 semanas** con una persona, menos si se paraleliza las fases 4, 5 y 6. Son estimaciones sin medir el equipo ni
+Los costos por etapa están en la sección 5.3. Total orientativo: **12 a 16 semanas** con una persona, menos si se paraleliza las fases 4, 5 y 6. Son estimaciones sin medir el equipo ni
 el proveedor de nube, y cambian cuando se elija proveedor.
 
-## 7. Decisiones que necesito de ti
+## 8. Decisiones
 
-1. **Proveedor de nube** (AWS, GCP, Azure u otro). Cambia los servicios gestionados, no la arquitectura.
-2. **Impresión:** ¿hay que imprimir desde la nube sí o sí, o la taquilla tendrá un equipo local? Si hay equipo local, el agente de la
-   fase 5 puede vivir allí.
-3. **Eventos:** ¿cuántos eventos simultáneos y de qué tamaño? Define el mínimo de réplicas y el costo base.
-4. **Objetivos de recuperación:** cuánto dato se puede perder (RPO) y cuánto tiempo puede estar caído el servicio (RTO) durante un evento.
-5. **Redis:** ¿se acepta sumarlo como dependencia? Evita estado en los pods, pero es un servicio más que operar.
+**Tomadas**
 
-## 8. Qué no se verificó
+| Tema | Decisión |
+|---|---|
+| Nube | AWS |
+| Redis | Se agrega (ElastiCache). Aporta límite de intentos compartido, caché de sesión, caché de snapshot y avisos entre réplicas |
+| Impresión | La taquilla tendrá un equipo local. El agente de la fase 5 corre ahí |
+| Crecimiento | Empezar pequeño (etapa 0) y subir por etapas según la demanda real |
+| RPO | 1 hora como máximo |
+| RTO | 5 minutos |
+
+**Pendientes** (no bloquean empezar)
+
+1. Región de AWS. Conviene la más cercana a Paraguay con los servicios necesarios; hay que comparar latencia y precio.
+2. Cuándo se espera el primer evento real, para fijar el cierre de la etapa 1.
+3. Si la copia de backups a otra región es un requisito o basta con una sola.
+4. Presupuesto mensual máximo por etapa, para ajustar la tabla 5.3.
+
+## 9. Qué no se verificó
 
 - No se ejecutó la prueba de carga ni pruebas de caos: no hay clúster. Los números de dimensionamiento son un punto de partida.
 - Los índices de H19 son hipótesis hasta correr `EXPLAIN` (paso 0.3).
 - No se probó el flujo de impresión contra una impresora real ni la cámara en celulares reales.
 - No se revisó el código de las pantallas más allá de lo necesario para este plan.
 - La revisión de código fue dirigida (seguridad, concurrencia, escalado), no una auditoría línea por línea de todo el backend.
+- Los costos de la sección 5.3 son órdenes de magnitud de memoria, sin consultar la calculadora de AWS ni una región concreta.
+- Los tiempos de conmutación de RDS (1 a 2 minutos) son típicos, no garantizados; se miden en el paso 7.3.
