@@ -116,7 +116,7 @@ flowchart TB
   end
 
   subgraph Datos["Servicios gestionados"]
-    PG[("PostgreSQL HA<br/>primaria + réplica de lectura<br/>backups y PITR")]
+    PG[("PostgreSQL gestionado<br/>una zona al inicio<br/>backups y PITR")]
     SEC["Gestor de secretos / KMS<br/>claves de firma"]
   end
 
@@ -146,12 +146,12 @@ Decisiones de diseño:
 | Pods de API | Sin estado. Todo lo compartido va a Redis o a la base | Cualquier réplica puede morir sin perder nada (H01, H07) |
 | Conexiones | PgBouncer en modo transacción delante de la base, con pool corto por pod (≈ 5–8) | Evita agotar `max_connections` al escalar (H03). `SET LOCAL` es compatible con este modo |
 | Rol de base | La API se conecta directamente como `acceso_app`. El dueño solo lo usa el Job de migración | Cierra la salida del aislamiento (H10) |
-| Autoescalado | HPA por CPU (≈ 60 %) **más** una métrica de caudal (peticiones en vuelo o escaneos/s) con KEDA. Mínimo 3 réplicas, en 3 zonas | Alta disponibilidad desde el inicio |
+| Autoescalado | HPA por CPU (≈ 60 %) **más** una métrica de caudal (peticiones en vuelo o escaneos/s) con KEDA. Mínimo 2 réplicas (1 en la etapa 0), repartidas entre nodos | Sobrevive a la caída de un pod o un nodo sin exigir varias zonas |
 | Picos previsibles | KEDA con calendario: subir réplicas antes de que abran las puertas | El HPA reacciona en minutos y la apertura de puertas es un pico de segundos |
 | Estáticos | Panel y app de puerta salen de CDN, no de pods | La API solo sirve `/v1`. Menos pods y mejor caché |
 | Despliegues | `RollingUpdate` con `maxUnavailable: 0`, `PodDisruptionBudget`, `preStop` y `terminationGracePeriodSeconds` | Un despliegue no corta escaneos (H05) |
 | Migraciones | Job previo al despliegue, con esquema compatible hacia atrás (agregar, migrar, quitar en pasos separados) | Dos versiones de la API conviven durante el despliegue |
-| Reportes | Lecturas desde réplica de lectura, con caché compartida de 2–3 s | La carga deja de crecer con los paneles abiertos (H18) |
+| Reportes | Caché compartida de 2–3 s. Réplica de lectura solo si la medición lo exige | La carga deja de crecer con los paneles abiertos (H18) |
 | Impresión | La taquilla tendrá un equipo local. Un agente corre ahí, se conecta hacia afuera, toma trabajos de una cola y los manda a la impresora por la red local | La nube no necesita alcanzar la LAN (H02) |
 | Secretos | External Secrets Operator contra el gestor de la nube. Claves privadas en memoria, con caché | Sin archivos de claves en discos (H08) |
 | Red | `NetworkPolicy` por defecto en denegación, Pod Security `restricted`, usuario no root, sistema de archivos de solo lectura | Reduce el alcance de un compromiso |
@@ -160,7 +160,7 @@ Dimensionamiento inicial (a validar con la prueba de la fase 7, no son promesas)
 
 - Un proceso midió ≈ 280 escaneos/s con la base compartiendo la máquina. Para un evento de 50.000 personas el promedio es ≈ 9/s y el pico
   esperable de 30–60/s. **La meta realista de escalado no es la API, es la base.**
-- Punto de partida: 3 réplicas de API con 500 m de CPU y 1 GiB de memoria cada una, máximo 20. PostgreSQL con 4 vCPU y 16 GiB, con PgBouncer.
+- Punto de partida: 2 réplicas de API con 250 m de CPU y 512 MiB cada una, máximo 20. PostgreSQL pequeña (2 vCPU) con PgBouncer, que se sube de tamaño entre eventos solo si la medición lo pide.
 - Si la prueba muestra que la base satura antes que la API, se vuelve prioritario H15 (menos viajes por escaneo) antes que sumar réplicas.
 
 ## 5. Servicios en AWS y crecimiento por etapas
@@ -183,46 +183,54 @@ Decisión tomada: **AWS**. Se empieza pequeño y se crece por etapas, sin cambia
 
 ### 5.2 Escalera de crecimiento
 
+Regla de costo: **una sola zona, sin réplicas y sin Multi-AZ al inicio.** Lo que sube de nivel es el tamaño, y solo cuando una medición lo pide.
+
 | Etapa | Para qué | API | Base | Redis | Notas |
 |---|---|---|---|---|---|
-| 0. Pruebas | Desarrollar y validar el plan | 1 réplica | RDS pequeña, una sola zona | Instancia mínima, un nodo | Se apaga fuera de horario. Puede correr en un clúster local (kind o k3s) mientras no se necesite la nube, porque el mismo chart sirve |
-| 1. Piloto y primeros eventos | Eventos pequeños, con celulares reales | 2 a 3 réplicas en 2 zonas | RDS mediana, **Multi-AZ** | Un nodo con réplica | Primer entorno donde se cumplen RPO y RTO |
-| 2. Evento grande | 10.000 a 50.000 personas | 3 a 20 réplicas con HPA y KEDA | RDS más grande, Multi-AZ, réplica de lectura para reportes | Con réplica y conmutación automática | Subida programada antes de abrir puertas |
+| 0. Pruebas | Desarrollar y validar el plan | 1 réplica | RDS pequeña, una zona | Un nodo mínimo | Puede correr en un clúster local (kind o k3s) y no pagar nada en AWS. El mismo chart sirve |
+| 1. Piloto y primeros eventos | Eventos pequeños, celulares reales | 2 réplicas en 2 nodos pequeños | RDS pequeña, una zona, con backups y recuperación a un punto en el tiempo | Un nodo | Nodos Spot cuando sea posible. Sin Multi-AZ |
+| 2. Evento grande | 10.000 a 50.000 personas | 2 a 20 réplicas con HPA y KEDA | La misma base, **subida de tamaño solo los días del evento** | Un nodo | Subida programada de réplicas antes de abrir puertas. Karpenter quita nodos al bajar |
 
-Cada etapa se activa cuando la anterior pasó su prueba. **No hay que decidir hoy** cuántos eventos simultáneos habrá: el autoescalado
-cubre la API, y la base se sube de tamaño entre eventos con una ventana corta de mantenimiento.
+Cada etapa se activa cuando la anterior pasó su prueba. No hace falta decidir hoy cuántos eventos simultáneos habrá: el autoescalado cubre
+la API, y el tamaño de la base se ajusta entre eventos.
 
 ### 5.3 Costos orientativos
 
-No tengo los datos de eventos simultáneos, así que son órdenes de magnitud mensuales en dólares, para una sola región. **Hay que
-confirmarlos con la calculadora de AWS** antes de comprometer presupuesto: los precios cambian y dependen de la región y del uso real.
+Órdenes de magnitud mensuales en dólares, para una sola región, **sin Multi-AZ ni réplicas**. Son estimaciones de memoria: hay que
+confirmarlas con la calculadora de AWS, porque los precios cambian y dependen de la región y del uso real.
 
-| Concepto | Etapa 0 | Etapa 1 | Etapa 2 (mes con eventos grandes) |
+| Concepto | Etapa 0 | Etapa 1 | Etapa 2 (mes con evento grande) |
 |---|---|---|---|
-| EKS (plano de control) | ≈ 73 | ≈ 73 | ≈ 73 |
-| Nodos de cómputo | 20–40 | 60–150 | 200–600, según horas de pico |
-| RDS PostgreSQL | 15–30 | 100–250 | 300–900 |
-| ElastiCache | 12–15 | 30–60 | 100–250 |
-| NAT, balanceador, CloudFront, S3, registros | 60–100 | 80–150 | 150–400 |
-| **Total aproximado** | **≈ 180–260** | **≈ 350–700** | **≈ 800–2.300** |
+| EKS (plano de control, tarifa fija) | 0 si es local · ≈ 73 en AWS | ≈ 73 | ≈ 73 |
+| Nodos de cómputo | 0–25 | 35–70 (Spot) | 80–250, según horas de pico |
+| RDS PostgreSQL, una zona | 15–25 | 25–45 | 60–200 (solo los días del evento) |
+| ElastiCache, un nodo | 12 | 12 | 12–25 |
+| Balanceador, red, CloudFront, S3, registros | 0–30 | 50–90 | 70–150 |
+| **Total aproximado** | **≈ 30–100** (local) · **≈ 120–170** (AWS) | **≈ 200–290** | **≈ 300–700** |
 
-Formas de bajarlo en la etapa 0: no pagar EKS y usar un clúster local mientras se prueban cambios, apagar el entorno de pruebas fuera de
-horario y usar una sola zona. En la etapa 2 el costo depende sobre todo de cuántas horas se mantenga el pico, porque Karpenter quita
-nodos al bajar la demanda.
+Para bajarlo más en la etapa 1: evitar la puerta de salida NAT usando subredes públicas para los nodos con reglas de seguridad estrictas,
+apagar el entorno de pruebas fuera de horario y usar Spot. En la etapa 2 el costo depende de cuántas horas dura el pico.
 
-### 5.4 RPO de 1 hora y RTO de 5 minutos
+### 5.4 RPO de 1 hora y RTO de 5 minutos, sin Multi-AZ
 
 | Escenario | Qué lo cubre | Resultado esperado |
 |---|---|---|
-| Falla un pod o un nodo | Varias réplicas en distintas zonas y `PodDisruptionBudget` | Sin corte visible |
-| Falla una zona de AWS | Pods en 2 o 3 zonas y RDS Multi-AZ | La conmutación de RDS suele tardar 1 a 2 minutos. **Dentro del RTO** |
-| Falla Redis | La API degrada: sin caché de sesión ni límite compartido, pero sigue validando | Sin corte. Se prueba en el paso 7.3 |
-| Corrupción o borrado de datos | Backups automáticos de RDS con recuperación a un punto en el tiempo (granularidad de minutos) | **Dentro del RPO de 1 hora**. Restaurar a una instancia nueva puede tardar más de 5 minutos: es el caso que exige un manual practicado (6.4) |
-| Falla de una región completa | Copia de backups a otra región | Fuera del RTO de 5 minutos. Se acepta o se decide más adelante |
+| Falla un pod o un nodo | 2 réplicas en nodos distintos y `PodDisruptionBudget` | Sin corte visible |
+| Falla Redis | La API degrada (sin caché de sesión ni límite compartido) pero sigue validando | Sin corte. Se prueba en el paso 7.3 |
+| Corrupción o borrado de datos | Backups automáticos de RDS con recuperación a un punto en el tiempo, de granularidad de minutos | **Dentro del RPO de 1 hora.** La restauración tarda más de 5 minutos: exige un manual practicado (6.5) |
+| Falla el servidor de la base | RDS reemplaza la instancia sola | **El RTO de 5 minutos no está garantizado.** Suele tardar más. Ver las opciones de abajo |
+| Falla una zona de AWS | Nada en una sola zona | Corte hasta que AWS recupere la zona o se restaure en otra. Se acepta en las etapas 0 y 1 |
 
-Un punto a favor de la arquitectura: **la puerta funciona sin conexión**. Si la API o la base caen durante un evento, los celulares
-siguen validando con su copia local y suben los escaneos al volver. El RTO de 5 minutos protege sobre todo la venta en taquilla y la
-sincronización, no el acceso.
+**El RPO de 1 hora se cumple sin costo extra.** El RTO de 5 minutos para una falla de la base **no** se cumple sin Multi-AZ. Opciones, de
+menor a mayor costo:
+
+1. **Aceptarlo y apoyarse en la puerta sin conexión.** Si la API o la base caen en pleno evento, los celulares siguen validando con su copia
+   local y suben los escaneos al volver. El RTO de 5 minutos queda como meta para la venta en taquilla.
+2. **Multi-AZ solo en días de evento.** Se activa unas horas antes y se desactiva después. La base cuesta el doble solo esos días, y la
+   conmutación tarda de 1 a 2 minutos. Es la opción recomendada cuando el primer evento sea grande.
+3. **Multi-AZ permanente.** Solo si el negocio lo justifica: duplica el costo de la base todo el mes.
+
+Está documentado para decidirlo con datos reales; no se activa por defecto.
 
 ## 6. Plan paso a paso
 
@@ -278,8 +286,8 @@ Cada paso termina con un criterio de aceptación comprobable. El orden evita tra
 
 | # | Paso | Hallazgos | Aceptación |
 |---|---|---|---|
-| 4.1 | Infraestructura como código (Terraform) en AWS: VPC, EKS, RDS Multi-AZ con réplica y recuperación a un punto en el tiempo, ElastiCache, S3 y CloudFront, Secrets Manager. Empezar por la etapa 0 de la sección 5.2 | H23 | `terraform apply` crea un entorno de pruebas completo desde cero |
-| 4.2 | Chart de Helm de la API: `Deployment`, `Service`, `Ingress`, `PodDisruptionBudget`, `NetworkPolicy`, sondas, `preStop`, límites de recursos, anti-afinidad entre zonas | H04, H05 | `helm install` levanta la API sana en 3 zonas |
+| 4.1 | Infraestructura como código (Terraform) en AWS: VPC, EKS, RDS en una sola zona con backups y recuperación a un punto en el tiempo (Multi-AZ y réplicas son opcionales, ver 5.4), ElastiCache, S3 y CloudFront, Secrets Manager. Empezar por la etapa 0 de la sección 5.2 | H23 | `terraform apply` crea un entorno de pruebas completo desde cero |
+| 4.2 | Chart de Helm de la API: `Deployment`, `Service`, `Ingress`, `PodDisruptionBudget`, `NetworkPolicy`, sondas, `preStop`, límites de recursos, anti-afinidad entre nodos | H04, H05 | `helm install` levanta la API sana con 2 réplicas |
 | 4.3 | PgBouncer como `Deployment` y la API apuntando a él con pool corto | H03 | Con 20 réplicas, las conexiones a PostgreSQL se mantienen bajo el límite |
 | 4.4 | Job de migración como hook previo, con esquema compatible hacia atrás | H06 | Un despliegue con migración no genera errores en las versiones que conviven |
 | 4.5 | HPA por CPU y métrica de caudal con KEDA, más un calendario para subir réplicas antes de abrir puertas | H20 | Se prueba con carga: escala sin errores y baja sin cortar peticiones |
@@ -315,7 +323,7 @@ Como cada taquilla tiene un equipo local, la API en AWS no necesita alcanzar la 
 |---|---|---|
 | 7.1 | Prueba de carga en el clúster con 50.000 entradas y 100 puertas, repitiendo el escenario mixto de CARGA.md | Caudal y latencia iguales o mejores que la línea base de 0.1, con autoescalado activo |
 | 7.2 | Prueba de apertura de puertas: pico de escaneos en segundos desde el mínimo de réplicas | Sin errores 5xx. p95 dentro del objetivo (< 1 s por persona) |
-| 7.3 | Pruebas de caos: matar pods, matar la primaria de la base, perder una zona, cortar Redis | El sistema sigue validando entradas. Redis caído degrada con elegancia (sin tumbar la API) |
+| 7.3 | Pruebas de caos: matar pods y nodos, reiniciar la base y medir cuánto tarda en volver, cortar Redis (y perder una zona solo si se activa Multi-AZ) | El sistema sigue validando entradas. Redis caído degrada con elegancia (sin tumbar la API) |
 | 7.4 | Prueba de despliegue durante el evento simulado | Cero escaneos perdidos |
 | 7.5 | Piloto con celulares reales, siguiendo [PILOTO.md](PILOTO.md) | Informe del piloto y ajustes |
 
@@ -345,6 +353,7 @@ el proveedor de nube, y cambian cuando se elija proveedor.
 | Redis | Se agrega (ElastiCache). Aporta límite de intentos compartido, caché de sesión, caché de snapshot y avisos entre réplicas |
 | Impresión | La taquilla tendrá un equipo local. El agente de la fase 5 corre ahí |
 | Crecimiento | Empezar pequeño (etapa 0) y subir por etapas según la demanda real |
+| Costo | Una sola zona, sin Multi-AZ ni réplicas al inicio. Multi-AZ queda documentado como opción (5.4) |
 | RPO | 1 hora como máximo |
 | RTO | 5 minutos |
 
@@ -363,4 +372,4 @@ el proveedor de nube, y cambian cuando se elija proveedor.
 - No se revisó el código de las pantallas más allá de lo necesario para este plan.
 - La revisión de código fue dirigida (seguridad, concurrencia, escalado), no una auditoría línea por línea de todo el backend.
 - Los costos de la sección 5.3 son órdenes de magnitud de memoria, sin consultar la calculadora de AWS ni una región concreta.
-- Los tiempos de conmutación de RDS (1 a 2 minutos) son típicos, no garantizados; se miden en el paso 7.3.
+- Los tiempos de conmutación de RDS Multi-AZ (1 a 2 minutos) son típicos, no garantizados; los tiempos de recuperación de una instancia en una sola zona no los medí. Ambos se miden en el paso 7.3.
