@@ -435,6 +435,19 @@ kubectl -n projectcontour port-forward svc/envoy 9443:443
 Deja el último comando corriendo y abre **https://acceso.localhost:9443/** (acepta la advertencia del certificado). Chrome y Edge resuelven `*.localhost` solos.
 Sigue habiendo un túnel, porque kind no publica puertos sin `extraPortMappings` al crear el clúster. `ingress.yaml` reescribe el `Host` a `localhost` porque Caddy solo atiende ese nombre.
 
+### C.6c Abrirlo desde otros equipos de la red local
+
+El `port-forward` solo escucha en `127.0.0.1`. Para la red local:
+
+```bash
+kubectl -n acceso set env deploy/web HOST=<IP de esta PC>      # Caddy incluye la IP en su certificado
+kubectl -n acceso port-forward --address 0.0.0.0 svc/web 8443:8443
+```
+
+Desde otro equipo o celular: `https://<IP de esta PC>:8443/` (panel) y `https://<IP de esta PC>:8443/puerta/`. Usa la **IP**, no `localhost`: Caddy solo responde a esos dos nombres.
+En Windows con WSL2, Windows reenvía el puerto a WSL por sí solo, pero el Firewall de Windows debe permitir **TCP 8443** de entrada (ver paso B.4). Si el celular debe trabajar sin conexión, instala el certificado de Caddy en `https://<IP>:8443/caddy-root.crt`, como en Compose.
+No pasa por Contour: el ingress de C.6b usa un certificado propio que los celulares no tendrían como confiable.
+
 ### C.7 Instalar metrics-server (CPU y memoria por pod)
 
 Sin esto, `kubectl top` y las columnas de CPU y memoria de Lens salen `N/A`. En `kind` hace falta agregar `--kubelet-insecure-tls`:
