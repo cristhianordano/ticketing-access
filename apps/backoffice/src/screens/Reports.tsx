@@ -99,33 +99,33 @@ export function Reports({ role }: { role: string }) {
       {report && (
         <>
           <div className="two-col">
-          <article className="panel">
-            <h2>Asistencia por fecha</h2>
-            <TableScroll label="Asistencia por fecha">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>Fecha</th>
-                    <th>Vendidas</th>
-                    <th>Ingresaron</th>
-                    <th>No vinieron</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {report.sessions.map((s) => (
-                    <tr key={s.id}>
-                      <td>
-                        {s.idx + 1}. {dateTime(s.startsAt)}
-                      </td>
-                      <td>{n(s.issued)}</td>
-                      <td>{n(s.entered)}</td>
-                      <td>{n(s.absent)}</td>
+            <article className="panel">
+              <h2>Asistencia por fecha</h2>
+              <TableScroll label="Asistencia por fecha">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Fecha</th>
+                      <th>Vendidas</th>
+                      <th>Ingresaron</th>
+                      <th>No vinieron</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </TableScroll>
-          </article>
+                  </thead>
+                  <tbody>
+                    {report.sessions.map((s) => (
+                      <tr key={s.id}>
+                        <td>
+                          {s.idx + 1}. {dateTime(s.startsAt)}
+                        </td>
+                        <td>{n(s.issued)}</td>
+                        <td>{n(s.entered)}</td>
+                        <td>{n(s.absent)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </TableScroll>
+            </article>
 
             <article className="panel">
               <h2>Por sector</h2>
@@ -184,22 +184,22 @@ export function Reports({ role }: { role: string }) {
                 </div>
               </dl>
             </article>
-          <article className="panel">
-            <h2>En las puertas</h2>
-            <ul className="chips">
-              <li>
-                Conflictos sin conexión: <strong>{report.access.conflicts}</strong>
-              </li>
-              <li>
-                Ingresos manuales: <strong>{report.access.manual}</strong>
-              </li>
-              {Object.entries(report.access.rejectedByReason).map(([k, v]) => (
-                <li key={k}>
-                  {REASON[k] ?? (k.startsWith('invalid_qr') ? 'QR falso' : k)}: <strong>{v}</strong>
+            <article className="panel">
+              <h2>En las puertas</h2>
+              <ul className="chips">
+                <li>
+                  Conflictos sin conexión: <strong>{report.access.conflicts}</strong>
                 </li>
-              ))}
-            </ul>
-          </article>
+                <li>
+                  Ingresos manuales: <strong>{report.access.manual}</strong>
+                </li>
+                {Object.entries(report.access.rejectedByReason).map(([k, v]) => (
+                  <li key={k}>
+                    {REASON[k] ?? (k.startsWith('invalid_qr') ? 'QR falso' : k)}: <strong>{v}</strong>
+                  </li>
+                ))}
+              </ul>
+            </article>
           </div>
         </>
       )}

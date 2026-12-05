@@ -10,4 +10,8 @@ if (fresh) await pg.initialise();
 await pg.start();
 if (fresh) await pg.createDatabase('acceso');
 console.log('PostgreSQL listo en :5432');
-for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, async () => { await pg.stop(); process.exit(0); });
+for (const sig of ['SIGINT', 'SIGTERM'] as const)
+  process.on(sig, async () => {
+    await pg.stop();
+    process.exit(0);
+  });

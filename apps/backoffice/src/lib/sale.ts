@@ -53,7 +53,8 @@ export function validate(d: SaleDraft, rates: Rate[]): string | null {
   if (!d.buyer.name.trim() || !d.buyer.document.trim()) return 'Falta nombre o documento del comprador';
   if (holdersFor(d, rates).some((h) => !h.name.trim() || !h.document.trim())) return 'Cada entrada necesita nombre y documento';
   if ((d.method === 'pos' || d.method === 'transfer') && !d.reference.trim()) return 'Falta el número de operación';
-  if (d.method === 'courtesy' && total(d, rates) !== 0) return 'La cortesía solo vale para entradas sin costo: elija una tarifa de Gs. 0 (se crea en Eventos)';
+  if (d.method === 'courtesy' && total(d, rates) !== 0)
+    return 'La cortesía solo vale para entradas sin costo: elija una tarifa de Gs. 0 (se crea en Eventos)';
   return null;
 }
 

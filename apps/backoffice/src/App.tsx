@@ -119,11 +119,33 @@ export function App() {
   return (
     <div className="shell">
       {!railOpen && (
-        <button type="button" className="sb-reopen" aria-label="Mostrar menú" aria-controls="rail" aria-expanded={false} onClick={() => toggleRail(true)}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M9 3v18" /></svg>
+        <button
+          type="button"
+          className="sb-reopen"
+          aria-label="Mostrar menú"
+          aria-controls="rail"
+          aria-expanded={false}
+          onClick={() => toggleRail(true)}
+        >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <rect x="3" y="3" width="18" height="18" rx="2" />
+            <path d="M9 3v18" />
+          </svg>
         </button>
       )}
-      {railOpen && <button type="button" className="sb-backdrop" aria-label="Cerrar menú" tabIndex={-1} onClick={() => setRailOpen(false)} />}
+      {railOpen && (
+        <button type="button" className="sb-backdrop" aria-label="Cerrar menú" tabIndex={-1} onClick={() => setRailOpen(false)} />
+      )}
       <div className={railOpen ? 'body' : 'body rail-closed'}>
         <Sidebar
           open={railOpen}
@@ -162,9 +184,11 @@ export function App() {
         <main className="page">
           {tabs.includes(tab) && tab !== 'sell' && <h1 className="page-title">{LABEL[tab]}</h1>}
           <Suspense fallback={<Skeleton />}>
-            {tabs.length === 0 && <p className="panel">
+            {tabs.length === 0 && (
+              <p className="panel">
                 Este usuario no tiene pantallas disponibles en este panel. Si es de puerta, use la <a href="/puerta/">app de puerta</a>.
-              </p>}
+              </p>
+            )}
             {tab === 'sell' && seller && (
               <Sell
                 canCourtesy={user.role !== 'cashier'}

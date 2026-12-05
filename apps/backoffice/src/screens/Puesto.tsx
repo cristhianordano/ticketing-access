@@ -226,110 +226,110 @@ export function Puesto({ role }: { role: string }) {
       )}
 
       <div className="puesto-grid">
-      <article className="panel">
-        <h2>Registrar venta</h2>
-        <p className="muted">Indique los números que vendió del papel. Use rangos: 1-5, 8, 10-12.</p>
-        <div className="sale-grid">
-          <div className="stack">
-            <div className="two">
-              <label>
-                Tarifa
-                <select value={rateId} onChange={(e) => setRateId(e.target.value)}>
-                  {event?.rates.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.sectorName} · {r.stage} · {gs(r.price)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Números vendidos
-                <input value={numbersText} onChange={(e) => setNumbersText(e.target.value)} placeholder="1-5, 8" inputMode="numeric" />
-              </label>
-            </div>
-            {!('numbers' in parsed) && (
-              <p className="error" role="status">
-                {parsed.error}
-              </p>
-            )}
-            <div className="two">
-              <label>
-                Medio de pago
-                <select value={method} onChange={(e) => setMethod(e.target.value as typeof method)}>
-                  {METHODS.map(([v, l]) => (
-                    <option key={v} value={v}>
-                      {l}
-                    </option>
-                  ))}
-                  {canCourtesy && <option value="courtesy">Cortesía (sin costo)</option>}
-                </select>
-              </label>
-              {(method === 'pos' || method === 'transfer') && (
+        <article className="panel">
+          <h2>Registrar venta</h2>
+          <p className="muted">Indique los números que vendió del papel. Use rangos: 1-5, 8, 10-12.</p>
+          <div className="sale-grid">
+            <div className="stack">
+              <div className="two">
                 <label>
-                  N.º de operación
-                  <input value={reference} onChange={(e) => setReference(e.target.value)} />
+                  Tarifa
+                  <select value={rateId} onChange={(e) => setRateId(e.target.value)}>
+                    {event?.rates.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.sectorName} · {r.stage} · {gs(r.price)}
+                      </option>
+                    ))}
+                  </select>
                 </label>
+                <label>
+                  Números vendidos
+                  <input value={numbersText} onChange={(e) => setNumbersText(e.target.value)} placeholder="1-5, 8" inputMode="numeric" />
+                </label>
+              </div>
+              {!('numbers' in parsed) && (
+                <p className="error" role="status">
+                  {parsed.error}
+                </p>
               )}
-            </div>
-            <label>
-              Titulares (opcional, una línea por número en orden: nombre; documento)
-              <textarea
-                rows={3}
-                value={namesText}
-                onChange={(e) => setNamesText(e.target.value)}
-                placeholder={'Ana Gómez; 1234567\nLuis Pérez; 7654321'}
-              />
-            </label>
-          </div>
-          <aside className="sale-total">
-            <section className="total-plate" aria-label="Resumen de la venta">
-              <p className="total-label">Total de la venta</p>
-              <p className="total" aria-live="polite">
-                {gs(total)}
-              </p>
-              <p className="total-meta">
-                {rate ? (
-                  <span className="with-plate">
-                    <SectorPlate name={rate.sectorName} size="sm" />
-                    {count} {rate.sectorName}
-                  </span>
-                ) : (
-                  'Elija una tarifa'
+              <div className="two">
+                <label>
+                  Medio de pago
+                  <select value={method} onChange={(e) => setMethod(e.target.value as typeof method)}>
+                    {METHODS.map(([v, l]) => (
+                      <option key={v} value={v}>
+                        {l}
+                      </option>
+                    ))}
+                    {canCourtesy && <option value="courtesy">Cortesía (sin costo)</option>}
+                  </select>
+                </label>
+                {(method === 'pos' || method === 'transfer') && (
+                  <label>
+                    N.º de operación
+                    <input value={reference} onChange={(e) => setReference(e.target.value)} />
+                  </label>
                 )}
-              </p>
-            </section>
-            <button type="button" className="primary big" disabled={busy || !('numbers' in parsed) || !rate} onClick={sell}>
-              Registrar venta de {count || '…'} entrada{count === 1 ? '' : 's'}
-            </button>
-          </aside>
-        </div>
-      </article>
+              </div>
+              <label>
+                Titulares (opcional, una línea por número en orden: nombre; documento)
+                <textarea
+                  rows={3}
+                  value={namesText}
+                  onChange={(e) => setNamesText(e.target.value)}
+                  placeholder={'Ana Gómez; 1234567\nLuis Pérez; 7654321'}
+                />
+              </label>
+            </div>
+            <aside className="sale-total">
+              <section className="total-plate" aria-label="Resumen de la venta">
+                <p className="total-label">Total de la venta</p>
+                <p className="total" aria-live="polite">
+                  {gs(total)}
+                </p>
+                <p className="total-meta">
+                  {rate ? (
+                    <span className="with-plate">
+                      <SectorPlate name={rate.sectorName} size="sm" />
+                      {count} {rate.sectorName}
+                    </span>
+                  ) : (
+                    'Elija una tarifa'
+                  )}
+                </p>
+              </section>
+              <button type="button" className="primary big" disabled={busy || !('numbers' in parsed) || !rate} onClick={sell}>
+                Registrar venta de {count || '…'} entrada{count === 1 ? '' : 's'}
+              </button>
+            </aside>
+          </div>
+        </article>
 
-      <article className="panel">
-        <h2>Devolver o anular</h2>
-        <p className="muted">Lo no vendido vuelve a bodega. Lo dañado se anula con su motivo y no vuelve a venderse.</p>
-        <label>
-          Números
-          <input value={voidText} onChange={(e) => setVoidText(e.target.value)} placeholder="9-10" />
-        </label>
-        <label>
-          Motivo, si se anula
-          <input value={voidReason} onChange={(e) => setVoidReason(e.target.value)} placeholder="Papel dañado, error de impresión…" />
-        </label>
-        <div className="row">
-          <button type="button" disabled={busy || !voidText.trim()} onClick={() => ask('return')}>
-            Devolver a bodega
-          </button>
-          <button
-            type="button"
-            className="danger"
-            disabled={busy || !voidText.trim() || voidReason.trim().length < 3}
-            onClick={() => ask('void')}
-          >
-            Anular
-          </button>
-        </div>
-      </article>
+        <article className="panel">
+          <h2>Devolver o anular</h2>
+          <p className="muted">Lo no vendido vuelve a bodega. Lo dañado se anula con su motivo y no vuelve a venderse.</p>
+          <label>
+            Números
+            <input value={voidText} onChange={(e) => setVoidText(e.target.value)} placeholder="9-10" />
+          </label>
+          <label>
+            Motivo, si se anula
+            <input value={voidReason} onChange={(e) => setVoidReason(e.target.value)} placeholder="Papel dañado, error de impresión…" />
+          </label>
+          <div className="row">
+            <button type="button" disabled={busy || !voidText.trim()} onClick={() => ask('return')}>
+              Devolver a bodega
+            </button>
+            <button
+              type="button"
+              className="danger"
+              disabled={busy || !voidText.trim() || voidReason.trim().length < 3}
+              onClick={() => ask('void')}
+            >
+              Anular
+            </button>
+          </div>
+        </article>
       </div>
       {confirm && <Confirm spec={confirm} onClose={() => setConfirm(undefined)} />}
     </section>
