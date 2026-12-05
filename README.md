@@ -3,6 +3,7 @@
 Plan completo en [PLAN.md](PLAN.md). Decisiones de arquitectura en [docs/adr](docs/adr).
 
 - **Para probar con celulares reales: [docs/PILOTO.md](docs/PILOTO.md)** (pasos, guion del ensayo y qué anotar).
+- **Para entender el proyecto desde cero: [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md)** (componentes, modelo de datos y flujos con diagramas).
 - Resultados de rendimiento: [docs/CARGA.md](docs/CARGA.md).
 
 ## Estructura
