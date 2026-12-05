@@ -1,0 +1,22 @@
+# Entorno de pruebas en Kubernetes (kind)
+
+Levanta el sistema completo en un clúster `kind` local: base, migración, API (2 réplicas) y panel + puerta tras Caddy.
+
+```bash
+export PATH=$HOME/.local/bin:$PATH
+kind create cluster --name acceso
+docker build -f apps/api/Dockerfile -t acceso-api:dev . && docker build -f infra/docker/web.Dockerfile -t acceso-web:dev .
+kind load docker-image acceso-api:dev acceso-web:dev --name acceso
+kubectl apply -f infra/k8s/dev/acceso.yaml   # la API espera el secreto; ver abajo
+```
+
+El secreto de claves de firma sale del seed y no se versiona (`.dev/` está ignorado):
+
+```bash
+kubectl -n acceso port-forward svc/db 5433:5432 &
+DATABASE_URL=postgres://acceso:acceso_dev@localhost:5433/acceso SIGNING_KEYS_FILE=$PWD/.dev/k8s-keys.json pnpm --filter @acceso/api seed:dev
+kubectl -n acceso create secret generic signing-keys --from-file=signing-keys.json=.dev/k8s-keys.json
+```
+
+Ver el sistema: `kubectl -n acceso port-forward svc/web 8443:8443` y abrir https://localhost:8443/ (o `k9s -n acceso`).
+Borrar todo: `kind delete cluster --name acceso`.
