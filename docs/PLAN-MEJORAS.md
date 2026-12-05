@@ -103,7 +103,7 @@ flowchart TB
   end
 
   CDN["CDN + almacenamiento de objetos<br/>panel y app de puerta estáticos"]
-  ING["Ingress + cert-manager<br/>TLS, cabeceras, límites"]
+  ING["ALB (AWS Load Balancer Controller)<br/>TLS con ACM, cabeceras, límites"]
 
   subgraph K8s["Clúster Kubernetes"]
     direction TB
@@ -287,7 +287,7 @@ Cada paso termina con un criterio de aceptación comprobable. El orden evita tra
 | # | Paso | Hallazgos | Aceptación |
 |---|---|---|---|
 | 4.1 | Infraestructura como código (Terraform) en AWS: VPC, EKS, RDS en una sola zona con backups y recuperación a un punto en el tiempo (Multi-AZ y réplicas son opcionales, ver 5.4), ElastiCache, S3 y CloudFront, Secrets Manager. Empezar por la etapa 0 de la sección 5.2 | H23 | `terraform apply` crea un entorno de pruebas completo desde cero |
-| 4.2 | Chart de Helm de la API: `Deployment`, `Service`, `Ingress`, `PodDisruptionBudget`, `NetworkPolicy`, sondas, `preStop`, límites de recursos, anti-afinidad entre nodos | H04, H05 | `helm install` levanta la API sana con 2 réplicas |
+| 4.2 | Chart de Helm de la API: `Deployment`, `Service`, `Ingress` con `ingressClassName: alb` (no ingress-nginx, retirado en marzo de 2026), `PodDisruptionBudget`, `NetworkPolicy`, sondas, `preStop`, límites de recursos, anti-afinidad entre nodos | H04, H05 | `helm install` levanta la API sana con 2 réplicas |
 | 4.3 | PgBouncer como `Deployment` y la API apuntando a él con pool corto | H03 | Con 20 réplicas, las conexiones a PostgreSQL se mantienen bajo el límite |
 | 4.4 | Job de migración como hook previo, con esquema compatible hacia atrás | H06 | Un despliegue con migración no genera errores en las versiones que conviven |
 | 4.5 | HPA por CPU y métrica de caudal con KEDA, más un calendario para subir réplicas antes de abrir puertas | H20 | Se prueba con carga: escala sin errores y baja sin cortar peticiones |
