@@ -1,5 +1,7 @@
 # Entorno de pruebas en Kubernetes (kind)
 
+Guía completa y detallada: [docs/INSTALACION.md](../../../docs/INSTALACION.md), parte C. Las herramientas se instalan con `bash infra/k8s/dev/install-tools.sh`.
+
 Levanta el sistema completo en un clúster `kind` local: base, migración, API (2 réplicas) y panel + puerta tras Caddy.
 
 ```bash
