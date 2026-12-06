@@ -611,25 +611,62 @@ a.btn:hover {
   right: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--s3);
-  padding: var(--s3);
-  background: var(--color-surface);
+  gap: 2px;
+  padding: 6px;
+  /* Vidrio: el fondo del tema, translúcido, con lo de atrás difuminado. */
+  background: color-mix(in srgb, var(--color-surface) 78%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  backdrop-filter: blur(16px) saturate(180%);
   border: 1px solid var(--color-line);
-  border-radius: var(--radius-plate);
-  box-shadow: 0 4px 16px color-mix(in srgb, var(--color-ink) 22%, transparent);
+  border-radius: 14px;
+  box-shadow: var(--shadow-pop);
+  transform-origin: bottom left;
 }
-.sb-menu-who {
+.sb-menu[inert] {
+  opacity: 0;
+  visibility: hidden;
+  transform: scale(0.95) translateY(6px);
+  pointer-events: none;
+}
+.sb-menu-who,
+.sb-menu-row {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 6px;
   margin: 0;
   min-width: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
   font-size: var(--fs-sm);
   color: var(--color-ink);
 }
-.sb-menu-who span {
+.sb-menu-who {
+  gap: 3px;
+}
+.sb-menu-who span,
+.sb-menu-label {
   font-size: var(--fs-xs);
   color: var(--color-ink-3);
+}
+.sb-menu-row:hover {
+  background: color-mix(in srgb, var(--color-ink) 6%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sb-menu {
+    transition:
+      opacity 220ms cubic-bezier(0.16, 1, 0.3, 1),
+      transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
+      visibility 0s;
+  }
+  .sb-menu[inert] {
+    transition:
+      opacity 160ms ease,
+      transform 160ms ease,
+      visibility 0s linear 160ms;
+  }
+  .sb-menu-row {
+    transition: background-color 150ms ease;
+  }
 }
 .sb-me .sb-item {
   flex: 1;
@@ -816,36 +853,39 @@ a.btn:hover {
 .sb-shift .shift-pill:hover:not(:disabled) {
   background: color-mix(in srgb, var(--color-ink) 6%, transparent);
 }
-.sb-foot .segmented {
+.sb-menu .segmented {
   display: flex;
   border: 0;
-  border-radius: var(--radius-plate);
+  border-radius: 8px;
   padding: 2px;
-  gap: 2px;
-  background: color-mix(in srgb, var(--color-ink) 6%, transparent);
+  background: color-mix(in srgb, var(--color-ink) 8%, transparent);
 }
-.sb-foot .segmented button {
-  flex: 1;
+.sb-menu .segmented button {
   min-height: var(--sb-hit);
   padding: 0 8px;
   border: 0;
   border-radius: 6px;
-  font-family: var(--font-text);
+  background: transparent;
+  color: var(--color-ink-2);
   font-size: var(--fs-xs);
-  font-weight: 500;
-  color: var(--color-ink-3);
 }
-.sb-foot .segmented button + button {
+.sb-menu .segmented button + button {
   border-left: 0;
 }
-.sb-foot .segmented button:hover:not(:disabled) {
+.sb-menu .segmented button:hover:not(:disabled) {
   background: transparent;
   color: var(--color-ink);
 }
-.sb-foot .segmented button[aria-pressed="true"] {
-  background: var(--color-surface);
+.sb-menu .segmented button[aria-pressed="true"] {
+  background: transparent;
   color: var(--color-ink);
   font-weight: 600;
+}
+.sb-menu .segmented-thumb {
+  inset: 2px auto 2px 2px;
+  width: calc((100% - 4px) / 3);
+  border-radius: 6px;
+  background: var(--color-surface);
   box-shadow: 0 1px 2px color-mix(in srgb, var(--color-ink) 18%, transparent);
 }
 .rail-toggle {

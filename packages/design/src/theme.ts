@@ -13,8 +13,16 @@ export function readTheme(): ThemeChoice {
   }
 }
 
-export function applyTheme(choice: ThemeChoice): void {
+let animTimer: number | undefined;
+
+/** `animate`: transición suave y simultánea de todos los colores; solo al cambiar el tema a mano, no al arrancar. */
+export function applyTheme(choice: ThemeChoice, animate = false): void {
   const root = document.documentElement;
+  if (animate) {
+    root.classList.add('theme-anim');
+    window.clearTimeout(animTimer);
+    animTimer = window.setTimeout(() => root.classList.remove('theme-anim'), 450);
+  }
   if (choice === 'system') root.removeAttribute('data-theme');
   else root.setAttribute('data-theme', choice);
   try {

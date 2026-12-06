@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type CSSProperties, useState } from 'react';
 import { applyTheme, readTheme, type ThemeChoice } from './theme';
 
 const OPTIONS: [ThemeChoice, string][] = [
@@ -13,13 +13,14 @@ export function ThemeSwitch({ className = '' }: { className?: string }) {
   return (
     <fieldset className={`segmented ${className}`.trim()}>
       <legend className="sr-only">Tema de color</legend>
+      <span className="segmented-thumb" aria-hidden="true" style={{ '--i': OPTIONS.findIndex(([v]) => v === choice) } as CSSProperties} />
       {OPTIONS.map(([value, label]) => (
         <button
           key={value}
           type="button"
           aria-pressed={choice === value}
           onClick={() => {
-            applyTheme(value);
+            applyTheme(value, true);
             setChoice(value);
           }}
         >

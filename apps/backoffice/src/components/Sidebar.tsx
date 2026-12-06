@@ -176,15 +176,16 @@ export function Sidebar({
 
         <div className="sb-foot">
           <div className="sb-me" ref={meRef}>
-            {menuOpen && (
-              <div className="sb-menu" id="sb-user-menu">
-                <p className="sb-menu-who">
-                  <strong>{userName}</strong>
-                  <span>{roleName}</span>
-                </p>
+            <div className="sb-menu" id="sb-user-menu" inert={!menuOpen}>
+              <p className="sb-menu-who">
+                <strong>{userName}</strong>
+                <span>{roleName}</span>
+              </p>
+              <div className="sb-menu-row">
+                <span className="sb-menu-label">Apariencia</span>
                 <ThemeSwitch />
               </div>
-            )}
+            </div>
             <button
               type="button"
               className="sb-avatar"

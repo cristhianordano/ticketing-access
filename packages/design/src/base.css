@@ -458,7 +458,13 @@ legend {
   border-radius: var(--radius);
   overflow: hidden;
 }
+.segmented {
+  position: relative;
+}
 .segmented button {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 0;
   min-height: var(--touch);
   border: 0;
   border-radius: 0;
@@ -472,9 +478,34 @@ legend {
   border-left: 1px solid var(--color-field);
 }
 .segmented button[aria-pressed="true"] {
-  background: var(--color-ink);
   color: var(--color-bg);
   font-weight: 700;
+}
+/* Indicador activo: una sola pieza que se desliza entre opciones (tres, a partes iguales). */
+.segmented-thumb {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(100% / 3);
+  background: var(--color-ink);
+  transform: translateX(calc(var(--i, 0) * 100%));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .segmented-thumb {
+    transition: transform 250ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  /* Cambio de tema: todo transiciona a la vez, sin saltos. La clase dura solo el cambio (ver theme.ts). */
+  :root.theme-anim,
+  :root.theme-anim *:not(.segmented-thumb),
+  :root.theme-anim *::before,
+  :root.theme-anim *::after {
+    transition:
+      background-color 300ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 300ms cubic-bezier(0.22, 1, 0.36, 1),
+      color 250ms ease,
+      box-shadow 300ms ease,
+      fill 250ms ease,
+      stroke 250ms ease !important;
+  }
 }
 
 /* Placa de sector: la firma del sistema. Cuadrada, con la letra del sector sobre su color. */
