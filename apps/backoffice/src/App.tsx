@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
-import { Sidebar } from './components/Sidebar';
+import { Icon, Sidebar } from './components/Sidebar';
 import { Skeleton } from './components/Skeleton';
 import { api, type ShiftSummary, setUnauthorizedHandler, type User } from './lib/api';
 import { Login } from './screens/Login';
@@ -48,6 +48,8 @@ const GROUPS: { name: string; ids: Tab[] }[] = [
   { name: 'Consultar', ids: ['live', 'reports'] },
   { name: 'Administrar', ids: ['control', 'events', 'venues', 'users', 'batches'] },
 ];
+/** Rótulos cortos para la barra inferior, donde cada botón es angosto. */
+const QUICK_LABEL: Record<string, string> = { support: 'Buscar' };
 const ROLE_NAME: Record<string, string> = {
   cashier: 'Cajero',
   supervisor: 'Supervisor',
@@ -114,10 +116,13 @@ export function App() {
   if (!user) return <Login onDone={setUser} />;
 
   const tabs = TABS[user.role] ?? [];
+  // Acceso rápido en celular: lo que se hace a diario, a un toque. En Venta lo reemplaza la barra de cobro.
+  const quickNav = (GROUPS[0]?.ids ?? []).filter((id) => tabs.includes(id)).slice(0, 4);
+  const showQuickNav = quickNav.length > 1 && tab !== 'sell';
   const groups = GROUPS.map((g) => ({ ...g, ids: g.ids.filter((id) => tabs.includes(id)) })).filter((g) => g.ids.length > 0);
 
   return (
-    <div className="shell">
+    <div className={showQuickNav ? 'shell with-bottomnav' : 'shell'}>
       <button
         type="button"
         className="sb-toggle"
@@ -144,6 +149,9 @@ export function App() {
       {railOpen && (
         <button type="button" className="sb-backdrop" aria-label="Cerrar menú" tabIndex={-1} onClick={() => setRailOpen(false)} />
       )}
+      <div className="topbar" aria-hidden="true">
+        <span className="topbar-title">{LABEL[tab] ?? ''}</span>
+      </div>
       <div className={railOpen ? 'body' : 'body rail-closed'}>
         <Sidebar
           open={railOpen}
@@ -210,6 +218,26 @@ export function App() {
           </Suspense>
         </main>
       </div>
+      {showQuickNav && (
+        <nav className="bottomnav" aria-label="Acceso rápido">
+          {quickNav.map((id) => (
+            <button
+              key={id}
+              type="button"
+              className={tab === id ? 'bn on' : 'bn'}
+              aria-current={tab === id ? 'page' : undefined}
+              onClick={() => setTab(id)}
+            >
+              <Icon name={id} size={22} />
+              <span>{QUICK_LABEL[id] ?? LABEL[id]}</span>
+            </button>
+          ))}
+          <button type="button" className="bn" aria-controls="rail" aria-expanded={railOpen} onClick={() => toggleRail(true)}>
+            <Icon name="more" size={22} />
+            <span>Más</span>
+          </button>
+        </nav>
+      )}
     </div>
   );
 }

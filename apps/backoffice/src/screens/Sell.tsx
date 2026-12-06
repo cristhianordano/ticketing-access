@@ -290,7 +290,8 @@ export function Sell({
               <li key={r.id}>
                 <SectorPlate name={r.sectorName} />
                 <div className="rate-info">
-                  <strong>{r.sectorName}</strong> <span className="muted">· {r.stage}</span>
+                  <strong>{r.sectorName}</strong>
+                  {r.stage.trim().toLowerCase() !== r.sectorName.trim().toLowerCase() && <span className="muted"> · {r.stage}</span>}
                   <div className="rate-price">
                     <span className="rate-left">Quedan {fmtInt(r.available)}</span>
                     {r.available <= 20 && <span className="pill warn">Quedan pocas</span>}
@@ -460,7 +461,10 @@ export function Sell({
         <p className="kbd-hint">Ctrl + Enter para cobrar</p>
       </aside>
       <div className="charge-bar">
-        <p className="total">{gs(sum)}</p>
+        <div className="charge-info">
+          <p className="total">{gs(sum)}</p>
+          {problem && <p className="charge-why">{problem}</p>}
+        </div>
         <button type="button" disabled={!canCharge} onClick={charge}>
           {busy ? 'Registrando…' : 'Cobrar'}
         </button>
