@@ -195,7 +195,7 @@ export function App() {
                 onSold={loadShift}
               />
             )}
-            {tab === 'shift' && seller && <Shift shift={shift} unverified={shiftUnverified} onChange={loadShift} />}
+            {tab === 'shift' && seller && <Shift role={user.role} shift={shift} unverified={shiftUnverified} onChange={loadShift} />}
             {tab === 'support' && tabs.includes('support') && <Support role={user.role} />}
             {tab === 'live' && tabs.includes('live') && <Live />}
             {tab === 'reports' && tabs.includes('reports') && <Reports role={user.role} />}

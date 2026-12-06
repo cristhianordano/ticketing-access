@@ -97,7 +97,10 @@ Cada ruta se vuelve a comprobar por rol en el servidor; los roles de la tabla so
 | `POST /v1/auth/login` | — | `{organizer, document, secret}` → token (la puerta entra con PIN). Límite de intentos por IP y usuario |
 | `GET /v1/auth/me`, `POST /v1/auth/logout` | todos | Sesión actual / cerrarla |
 | `GET /v1/shifts/current` | cajero, supervisor, admin | Turno abierto con lo que lleva, o `null` |
-| `POST /v1/shifts/open`, `POST /v1/shifts/close` | cajero, supervisor, admin | Abrir; cerrar con arqueo (esperado vs. declarado) |
+| `POST /v1/shifts/open`, `POST /v1/shifts/close` | cajero, supervisor, admin | Abrir; cerrar con arqueo (esperado vs. declarado). Solo el admin puede indicar `openingAmount`; el resto abre con el efectivo inicial predeterminado |
+| `GET /v1/shifts/opening-default` | cajero, supervisor, admin | Efectivo inicial predeterminado |
+| `PUT /v1/admin/opening-default` | admin | Fija el efectivo inicial predeterminado (auditado) |
+| `PATCH /v1/shifts/:id/opening` | admin | Corrige el efectivo inicial de un turno abierto (auditado con valor anterior y nuevo) |
 
 **Venta y soporte**
 

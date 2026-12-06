@@ -1,7 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { type Db, type Tx, withTenant } from '../../db/client';
-import { cashShift } from '../../db/schema';
+import { cashShift, organizer } from '../../db/schema';
 import { DomainError } from '../../errors';
 import { record } from '../audit';
 
@@ -24,6 +24,51 @@ export async function openShift(db: Db, i: { organizerId: string; userId: string
       after: { openingAmount: i.openingAmount },
     });
     return row;
+  });
+}
+
+/** Efectivo con que abre caja el personal de venta. */
+export function openingDefault(db: Db, organizerId: string): Promise<number> {
+  return withTenant(db, organizerId, async (tx) => {
+    const [o] = await tx.select({ amount: organizer.defaultOpeningAmount }).from(organizer).where(eq(organizer.id, organizerId));
+    return o?.amount ?? 0;
+  });
+}
+
+export function setOpeningDefault(db: Db, i: { organizerId: string; actorId: string; amount: number }): Promise<number> {
+  return withTenant(db, i.organizerId, async (tx) => {
+    const [before] = await tx.select({ amount: organizer.defaultOpeningAmount }).from(organizer).where(eq(organizer.id, i.organizerId));
+    await tx.update(organizer).set({ defaultOpeningAmount: i.amount }).where(eq(organizer.id, i.organizerId));
+    await record(tx, {
+      organizerId: i.organizerId,
+      actorId: i.actorId,
+      action: 'cash.opening_default_changed',
+      entity: 'organizer',
+      entityId: i.organizerId,
+      before: { amount: before?.amount ?? 0 },
+      after: { amount: i.amount },
+    });
+    return i.amount;
+  });
+}
+
+/** Corrige el efectivo inicial de un turno que sigue abierto. Queda en la auditoría con el valor anterior y el nuevo. */
+export function correctOpening(db: Db, i: { organizerId: string; actorId: string; shiftId: string; amount: number }) {
+  return withTenant(db, i.organizerId, async (tx) => {
+    const [shift] = await tx.select().from(cashShift).where(eq(cashShift.id, i.shiftId));
+    if (!shift) throw new DomainError('NOT_FOUND', 'No existe ese turno');
+    if (shift.closedAt) throw new DomainError('INVALID_REQUEST', 'El turno ya está cerrado: no se puede cambiar su efectivo inicial');
+    await tx.update(cashShift).set({ openingAmount: i.amount }).where(eq(cashShift.id, i.shiftId));
+    await record(tx, {
+      organizerId: i.organizerId,
+      actorId: i.actorId,
+      action: 'shift.opening_corrected',
+      entity: 'cash_shift',
+      entityId: i.shiftId,
+      before: { openingAmount: shift.openingAmount },
+      after: { openingAmount: i.amount },
+    });
+    return { shiftId: i.shiftId, openingAmount: i.amount };
   });
 }
 

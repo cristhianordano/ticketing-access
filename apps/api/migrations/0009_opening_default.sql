@@ -1,0 +1,1 @@
+ALTER TABLE "org"."organizer" ADD COLUMN "default_opening_amount" bigint DEFAULT 0 NOT NULL;

@@ -16,7 +16,9 @@ export const loginRequest = z.object({
 export const roles = ['admin', 'cashier', 'gate', 'supervisor', 'support', 'auditor', 'external_organizer'] as const;
 export type Role = (typeof roles)[number];
 
-export const openShiftRequest = z.object({ openingAmount: z.number().int().min(0).default(0) });
+/** `openingAmount` solo lo puede indicar el administrador; el resto abre con el efectivo predeterminado. */
+export const openShiftRequest = z.object({ openingAmount: z.number().int().min(0).optional() });
+export const openingAmountRequest = z.object({ openingAmount: z.number().int().min(0).max(1_000_000_000_000) });
 export const closeShiftRequest = z.object({ declaredAmount: z.number().int().min(0) });
 
 export const saleRequest = z.object({

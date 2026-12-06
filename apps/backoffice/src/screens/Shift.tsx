@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Confirm } from '../components/Confirm';
 import { LoadError } from '../components/LoadError';
+import { MoneyInput } from '../components/MoneyInput';
 import { Skeleton } from '../components/Skeleton';
 import { ApiProblem, api, gs, type ShiftSummary, when } from '../lib/api';
 
@@ -17,7 +18,9 @@ export function Shift({
   shift,
   unverified,
   onChange,
+  role,
 }: {
+  role: string;
   shift: ShiftSummary | null | undefined;
   /** No se pudo consultar el turno: no se ofrece abrir uno nuevo, podría haber otro abierto. */
   unverified?: boolean;
@@ -28,6 +31,21 @@ export function Shift({
   const [busy, setBusy] = useState(false);
   const [report, setReport] = useState<Report>();
   const [confirming, setConfirming] = useState(false);
+  // Efectivo con que abre caja el personal de venta. Solo el administrador lo cambia, y solo él escribe el monto al abrir.
+  const isAdmin = role === 'admin';
+  const [standard, setStandard] = useState<number>();
+  const [saved, setSaved] = useState(false);
+  const needsStandard = shift === null;
+  useEffect(() => {
+    if (!needsStandard) return;
+    api<{ openingAmount: number }>('/v1/shifts/opening-default').then(
+      (r) => {
+        setStandard(r.openingAmount);
+        setAmount((a) => (isAdmin && a === '' ? String(r.openingAmount) : a));
+      },
+      () => setStandard(undefined),
+    );
+  }, [needsStandard, isAdmin]);
 
   async function run(fn: () => Promise<void>) {
     setBusy(true);
@@ -93,11 +111,44 @@ export function Shift({
     return (
       <section className="panel narrow">
         <h2>Abrir turno de caja</h2>
-        <p className="muted">Para vender hay que abrir el turno con el efectivo inicial de la caja.</p>
-        <label>
-          Efectivo inicial (₲)
-          <input value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ''))} inputMode="numeric" placeholder="0" />
-        </label>
+        {isAdmin ? (
+          <>
+            <p className="muted">Para vender hay que abrir el turno con el efectivo inicial de la caja.</p>
+            <label>
+              Efectivo inicial (₲)
+              <MoneyInput value={amount} onChange={setAmount} placeholder="0" />
+            </label>
+            <button
+              type="button"
+              disabled={busy || amount === ''}
+              onClick={async () => {
+                setBusy(true);
+                setError('');
+                try {
+                  await api('/v1/admin/opening-default', { method: 'PUT', body: { openingAmount: Number(amount) } });
+                  setStandard(Number(amount));
+                  setSaved(true);
+                } catch (e) {
+                  setError(e instanceof ApiProblem ? e.message : 'Error inesperado');
+                }
+                setBusy(false);
+              }}
+            >
+              Usar como efectivo inicial de los demás
+            </button>
+            {saved && <p className="muted">Guardado: el resto del personal abre con {gs(standard ?? 0)}.</p>}
+          </>
+        ) : (
+          <>
+            <p className="muted">Para vender hay que abrir el turno. El efectivo inicial lo define el administrador.</p>
+            <dl className="sum">
+              <div>
+                <dt>Efectivo inicial</dt>
+                <dd>{standard === undefined ? '…' : gs(standard)}</dd>
+              </div>
+            </dl>
+          </>
+        )}
         {error && (
           <p className="error" role="alert">
             {error}
@@ -106,8 +157,10 @@ export function Shift({
         <button
           type="button"
           className="primary"
-          disabled={busy}
-          onClick={() => run(async () => void (await api('/v1/shifts/open', { body: { openingAmount: Number(amount || 0) } })))}
+          disabled={busy || (!isAdmin && standard === undefined)}
+          onClick={() =>
+            run(async () => void (await api('/v1/shifts/open', { body: isAdmin ? { openingAmount: Number(amount || 0) } : {} })))
+          }
         >
           Abrir turno
         </button>
@@ -124,7 +177,7 @@ export function Shift({
       <p className="muted">Cuente el efectivo de la caja y escriba el total. El sistema compara con lo que debería haber.</p>
       <label>
         Efectivo contado (₲)
-        <input value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ''))} inputMode="numeric" />
+        <MoneyInput value={amount} onChange={setAmount} />
       </label>
       {error && (
         <p className="error" role="alert">

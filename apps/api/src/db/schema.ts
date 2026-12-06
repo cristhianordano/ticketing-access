@@ -46,6 +46,8 @@ export const organizer = org.table('organizer', {
   name: text('name').notNull(),
   taxId: text('tax_id'),
   status: text('status').notNull().default('active'),
+  /** Efectivo con que abre caja el personal de venta; solo el administrador lo cambia. */
+  defaultOpeningAmount: money('default_opening_amount').notNull().default(0),
   createdAt: createdAt(),
 });
 

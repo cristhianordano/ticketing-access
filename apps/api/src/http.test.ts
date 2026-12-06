@@ -48,7 +48,10 @@ function saleBody(w: World, over: Record<string, unknown> = {}) {
   };
 }
 
+/** Quien no es administrador abre con el efectivo predeterminado: se fija antes de abrir. */
 async function openShift(token: string, openingAmount = 10_000) {
+  const { organizerId } = (await app.inject({ method: 'GET', url: '/v1/auth/me', headers: auth(token) })).json();
+  await t.pool.query('update org.organizer set default_opening_amount = $1 where id = $2', [openingAmount, organizerId]);
   return app.inject({ method: 'POST', url: '/v1/shifts/open', headers: auth(token), payload: { openingAmount } });
 }
 

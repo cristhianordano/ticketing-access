@@ -12,6 +12,7 @@ import {
   createVenueRequest,
   loginRequest,
   manualScanRequest,
+  openingAmountRequest,
   openShiftRequest,
   passwordRule,
   physicalSaleRequest,
@@ -44,7 +45,7 @@ import { manualCheckIn, recordDeviceRejection, scanQr } from './modules/access/s
 import { changes, gateContext, snapshot } from './modules/access/sync';
 import * as setup from './modules/admin/setup';
 import { createBatch, printBatch, stock } from './modules/batches';
-import { closeShift, currentShift, openShift } from './modules/cashier';
+import { closeShift, correctOpening, currentShift, openingDefault, openShift, setOpeningDefault } from './modules/cashier';
 import { saleCatalog } from './modules/catalog';
 import * as usersAdmin from './modules/identity/admin';
 import { type AuthUser, authenticate, login, logout } from './modules/identity/auth';
@@ -215,10 +216,32 @@ export async function buildApp(deps: AppDeps) {
     shift: await currentShift(db, { organizerId: me(req).organizerId, userId: me(req).userId }),
   }));
 
+  app.get('/v1/shifts/opening-default', { preHandler: guard(...sellers) }, async (req) => ({
+    openingAmount: await openingDefault(db, me(req).organizerId),
+  }));
+
+  app.put('/v1/admin/opening-default', { preHandler: guard('admin') }, async (req) => {
+    const body = openingAmountRequest.parse(req.body);
+    const u = me(req);
+    return { openingAmount: await setOpeningDefault(db, { organizerId: u.organizerId, actorId: u.userId, amount: body.openingAmount }) };
+  });
+
   app.post('/v1/shifts/open', { preHandler: guard(...sellers) }, async (req, reply) => {
     const body = openShiftRequest.parse(req.body ?? {});
-    const shift = await openShift(db, { organizerId: me(req).organizerId, userId: me(req).userId, openingAmount: body.openingAmount });
+    const u = me(req);
+    const standard = await openingDefault(db, u.organizerId);
+    // Solo el administrador define el efectivo inicial; el resto abre siempre con el predeterminado.
+    if (u.role !== 'admin' && body.openingAmount !== undefined && body.openingAmount !== standard)
+      throw new DomainError('FORBIDDEN', 'Solo el administrador puede cambiar el efectivo inicial');
+    const shift = await openShift(db, { organizerId: u.organizerId, userId: u.userId, openingAmount: body.openingAmount ?? standard });
     return reply.code(201).send({ shiftId: shift.id, openedAt: shift.openedAt });
+  });
+
+  app.patch('/v1/shifts/:id/opening', { preHandler: guard('admin') }, async (req) => {
+    const body = openingAmountRequest.parse(req.body);
+    const { id } = z.object({ id: uuidSchema }).parse(req.params);
+    const u = me(req);
+    return correctOpening(db, { organizerId: u.organizerId, actorId: u.userId, shiftId: id, amount: body.openingAmount });
   });
 
   app.post('/v1/shifts/close', { preHandler: guard(...sellers) }, async (req) => {
