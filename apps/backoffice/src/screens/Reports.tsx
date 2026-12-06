@@ -1,8 +1,6 @@
 import { SectorPlate } from '@acceso/design/SectorPlate';
 import { useEffect, useState } from 'react';
-import { Dialog } from '../components/Dialog';
 import { EventPicker } from '../components/EventPicker';
-import { MoneyInput } from '../components/MoneyInput';
 import { TableScroll } from '../components/TableScroll';
 import { ApiProblem, api, fmtInt, gs, when } from '../lib/api';
 import { dateTime } from '../lib/dates';
@@ -50,8 +48,6 @@ export function Reports({ role }: { role: string }) {
   const [cashFailed, setCashFailed] = useState(false);
   const [cashTries, setCashTries] = useState(0);
   const [error, setError] = useState('');
-  const [fix, setFix] = useState<{ id: string; user: string; amount: string } | null>(null);
-  const [fixError, setFixError] = useState('');
   // Solo administración y contabilidad bajan listas con nombres y documentos (la API también lo exige).
   const canExport = role === 'admin' || role === 'auditor';
   const canSeeCash = role !== 'external_organizer';
@@ -237,7 +233,6 @@ export function Reports({ role }: { role: string }) {
                     <th>Cajero</th>
                     <th>Abrió</th>
                     <th>Cerró</th>
-                    <th>Efectivo inicial</th>
                     <th>Debería haber</th>
                     <th>Declaró</th>
                     <th>Diferencia</th>
@@ -249,18 +244,6 @@ export function Reports({ role }: { role: string }) {
                       <td>{c.user}</td>
                       <td>{when(c.openedAt)}</td>
                       <td>{c.closedAt ? when(c.closedAt) : <span className="pill warn">Abierto</span>}</td>
-                      <td>
-                        {gs(c.opening)}
-                        {role === 'admin' && !c.closedAt && (
-                          <button
-                            type="button"
-                            className="ghost small"
-                            onClick={() => setFix({ id: c.shiftId, user: c.user, amount: String(c.opening) })}
-                          >
-                            Corregir
-                          </button>
-                        )}
-                      </td>
                       <td>{gs(c.expected)}</td>
                       <td>{c.declared === null ? '—' : gs(c.declared)}</td>
                       <td className={c.difference === null ? 'muted' : c.difference === 0 ? 'good' : 'bad'}>
@@ -277,39 +260,6 @@ export function Reports({ role }: { role: string }) {
             </TableScroll>
           )}
         </article>
-      )}
-      {fix && (
-        <Dialog title={`Efectivo inicial de ${fix.user}`} onClose={() => setFix(null)}>
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              setFixError('');
-              try {
-                await api(`/v1/shifts/${fix.id}/opening`, { method: 'PATCH', body: { openingAmount: Number(fix.amount || 0) } });
-                setFix(null);
-                setCashTries((t) => t + 1);
-              } catch (err) {
-                setFixError(err instanceof ApiProblem ? err.message : 'No se pudo guardar. Revise la conexión e intente de nuevo.');
-              }
-            }}
-          >
-            <p className="muted">
-              Solo se puede corregir mientras el turno está abierto. Queda registrado quién lo cambió y el valor anterior.
-            </p>
-            <label>
-              Efectivo inicial (₲)
-              <MoneyInput value={fix.amount} onChange={(v) => setFix({ ...fix, amount: v })} />
-            </label>
-            {fixError && (
-              <p className="error" role="alert">
-                {fixError}
-              </p>
-            )}
-            <button type="submit" className="primary">
-              Guardar
-            </button>
-          </form>
-        </Dialog>
       )}
     </section>
   );

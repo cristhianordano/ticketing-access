@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Confirm } from '../components/Confirm';
+import { Dialog } from '../components/Dialog';
 import { LoadError } from '../components/LoadError';
 import { MoneyInput } from '../components/MoneyInput';
 import { Skeleton } from '../components/Skeleton';
@@ -35,6 +36,8 @@ export function Shift({
   const isAdmin = role === 'admin';
   const [standard, setStandard] = useState<number>();
   const [saved, setSaved] = useState(false);
+  // Corrección del efectivo inicial del turno abierto (solo administrador). Valor en edición, o null si no se está editando.
+  const [fixing, setFixing] = useState<string | null>(null);
   const needsStandard = shift === null;
   useEffect(() => {
     if (!needsStandard) return;
@@ -173,6 +176,39 @@ export function Shift({
       <h2>Turno abierto</h2>
       <p className="muted">Desde {when(shift.openedAt)}</p>
       <Totals s={shift} />
+      {isAdmin && (
+        <button type="button" onClick={() => setFixing(String(shift.openingAmount))}>
+          Corregir efectivo inicial
+        </button>
+      )}
+      {fixing !== null && (
+        <Dialog title="Corregir efectivo inicial" onClose={() => setFixing(null)}>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setBusy(true);
+              setError('');
+              try {
+                await api(`/v1/shifts/${shift.shiftId}/opening`, { method: 'PATCH', body: { openingAmount: Number(fixing || 0) } });
+                setFixing(null);
+                onChange();
+              } catch (err) {
+                setError(err instanceof ApiProblem ? err.message : 'Error inesperado');
+              }
+              setBusy(false);
+            }}
+          >
+            <p className="muted">Queda registrado quién lo cambió, el valor anterior y el nuevo.</p>
+            <label>
+              Efectivo inicial (₲)
+              <MoneyInput value={fixing} onChange={setFixing} />
+            </label>
+            <button type="submit" className="primary" disabled={busy}>
+              Guardar
+            </button>
+          </form>
+        </Dialog>
+      )}
       <h3>Cerrar turno</h3>
       <p className="muted">Cuente el efectivo de la caja y escriba el total. El sistema compara con lo que debería haber.</p>
       <label>
