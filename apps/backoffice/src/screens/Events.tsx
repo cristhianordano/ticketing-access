@@ -2,10 +2,11 @@ import { SectorPlate } from '@acceso/design/SectorPlate';
 import { useCallback, useEffect, useState } from 'react';
 import { Confirm, type ConfirmSpec } from '../components/Confirm';
 import { Dialog } from '../components/Dialog';
+import { MoneyInput } from '../components/MoneyInput';
 import { Skeleton } from '../components/Skeleton';
 import { TableScroll } from '../components/TableScroll';
 import { ApiProblem, api, fmtInt, gs } from '../lib/api';
-import { dateTime, maskToIdxs, toIso, toLocalInput } from '../lib/dates';
+import { dateTime, maskToIdxs, suggestEnd, toIso, toLocalInput } from '../lib/dates';
 
 interface EventRow {
   id: string;
@@ -177,7 +178,9 @@ function CreateEvent({ venues, onClose, onCreated }: { venues: Venue[]; onClose:
                 <input
                   type="datetime-local"
                   value={d.from}
-                  onChange={(e) => setDates(dates.map((x, j) => (j === i ? { ...x, from: e.target.value } : x)))}
+                  onChange={(e) =>
+                    setDates(dates.map((x, j) => (j === i ? { ...x, from: e.target.value, to: suggestEnd(e.target.value, x.to) } : x)))
+                  }
                   required
                 />
               </label>
@@ -186,6 +189,7 @@ function CreateEvent({ venues, onClose, onCreated }: { venues: Venue[]; onClose:
                 <input
                   type="datetime-local"
                   value={d.to}
+                  min={d.from}
                   onChange={(e) => setDates(dates.map((x, j) => (j === i ? { ...x, to: e.target.value } : x)))}
                   required
                 />
@@ -483,12 +487,7 @@ function EventDetail({ id, onBack }: { id: string; onBack: () => void }) {
               </label>
               <label>
                 Precio (₲)
-                <input
-                  value={rateForm.price}
-                  onChange={(e) => setRateForm({ ...rateForm, price: e.target.value.replace(/\D/g, '') })}
-                  inputMode="numeric"
-                  required
-                />
+                <MoneyInput value={rateForm.price} onChange={(v) => setRateForm({ ...rateForm, price: v })} required />
               </label>
               <label>
                 Cupo
@@ -570,12 +569,7 @@ function EventDetail({ id, onBack }: { id: string; onBack: () => void }) {
             <div className="two">
               <label>
                 Precio (₲)
-                <input
-                  value={editing.price}
-                  onChange={(e) => setEditing({ ...editing, price: e.target.value.replace(/\D/g, '') })}
-                  inputMode="numeric"
-                  required
-                />
+                <MoneyInput value={editing.price} onChange={(v) => setEditing({ ...editing, price: v })} required />
               </label>
               <label>
                 Cupo
@@ -630,13 +624,19 @@ function EventDetail({ id, onBack }: { id: string; onBack: () => void }) {
                 <input
                   type="datetime-local"
                   value={session.from}
-                  onChange={(e) => setSession({ ...session, from: e.target.value })}
+                  onChange={(e) => setSession({ ...session, from: e.target.value, to: suggestEnd(e.target.value, session.to) })}
                   required
                 />
               </label>
               <label>
                 Termina
-                <input type="datetime-local" value={session.to} onChange={(e) => setSession({ ...session, to: e.target.value })} required />
+                <input
+                  type="datetime-local"
+                  value={session.to}
+                  min={session.from}
+                  onChange={(e) => setSession({ ...session, to: e.target.value })}
+                  required
+                />
               </label>
             </div>
             {error && (

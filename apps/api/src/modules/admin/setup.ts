@@ -172,7 +172,9 @@ export function getEvent(db: Db, organizerId: string, eventId: string) {
 }
 
 function checkSessions(list: { startsAt: string; endsAt: string }[]) {
-  for (const s of list) if (!(date(s.endsAt) > date(s.startsAt))) throw bad('Cada fecha debe terminar después de empezar');
+  for (const s of list)
+    if (!(date(s.endsAt) > date(s.startsAt)))
+      throw bad('Cada fecha debe terminar después de empezar (puede ser el mismo día, con una hora de fin posterior a la de inicio)');
 }
 
 export function createEvent(

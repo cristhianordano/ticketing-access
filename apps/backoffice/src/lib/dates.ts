@@ -14,3 +14,11 @@ export const toLocalInput = (iso: string | null) => {
 
 /** Posiciones (0, 1, 2…) encendidas en la máscara de sesiones. */
 export const maskToIdxs = (mask: number) => Array.from({ length: 16 }, (_, i) => i).filter((i) => (mask & (1 << i)) !== 0);
+
+/** Fin sugerido al elegir el inicio: dos horas después, para que un partido del mismo día quede válido sin retocar. */
+export const suggestEnd = (from: string, to: string) => {
+  const start = new Date(from);
+  if (Number.isNaN(start.getTime())) return to;
+  if (to && new Date(to) > start) return to;
+  return toLocalInput(new Date(start.getTime() + 2 * 3600_000).toISOString());
+};

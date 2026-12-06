@@ -27,7 +27,8 @@
   "linter": {
     "rules": {
       "recommended": true,
-      "suspicious": { "noDuplicateProperties": "off" }
+      "suspicious": { "noDuplicateProperties": "off" },
+      "a11y": { "noLabelWithoutControl": { "level": "error", "options": { "inputComponents": ["MoneyInput"] } } }
     }
   }
 }

@@ -1,5 +1,6 @@
 import { SectorPlate, sectorIndex } from '@acceso/design/SectorPlate';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { MoneyInput } from '../components/MoneyInput';
 import { Skeleton } from '../components/Skeleton';
 import { TicketSheet } from '../components/TicketSheet';
 import { ApiProblem, api, fmtInt, gs, type PrintableTicket } from '../lib/api';
@@ -411,7 +412,7 @@ export function Sell({
         {draft.method === 'cash' && (
           <label>
             Recibido (₲)
-            <input value={received} onChange={(e) => setReceived(e.target.value.replace(/\D/g, ''))} inputMode="numeric" />
+            <MoneyInput value={received} onChange={setReceived} />
           </label>
         )}
         {draft.method === 'cash' && sum > 0 && (
