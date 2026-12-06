@@ -437,16 +437,26 @@ Sigue habiendo un túnel, porque kind no publica puertos sin `extraPortMappings`
 
 ### C.6c Abrirlo desde otros equipos de la red local
 
-El `port-forward` solo escucha en `127.0.0.1`. Para la red local:
+El `port-forward` solo escucha en `127.0.0.1`. Para la red local, un único puerto (**9443**) sirve tanto en la PC como en la red:
 
 ```bash
 kubectl -n acceso set env deploy/web HOST=<IP de esta PC>      # Caddy incluye la IP en su certificado
-kubectl -n acceso port-forward --address 0.0.0.0 svc/web 8443:8443
+kubectl -n acceso port-forward --address 0.0.0.0 svc/web 9443:8443
 ```
 
-Desde otro equipo o celular: `https://<IP de esta PC>:8443/` (panel) y `https://<IP de esta PC>:8443/puerta/`. Usa la **IP**, no `localhost`: Caddy solo responde a esos dos nombres.
-En Windows con WSL2, Windows reenvía el puerto a WSL por sí solo, pero el Firewall de Windows debe permitir **TCP 8443** de entrada (ver paso B.4). Si el celular debe trabajar sin conexión, instala el certificado de Caddy en `https://<IP>:8443/caddy-root.crt`, como en Compose.
-No pasa por Contour: el ingress de C.6b usa un certificado propio que los celulares no tendrían como confiable.
+Desde otro equipo o celular: `https://<IP de esta PC>:9443/` (panel) y `https://<IP de esta PC>:9443/puerta/`. Usa la **IP**, no `localhost`: Caddy solo responde a esos dos nombres.
+
+**Solo Windows con WSL2.** Windows reenvía los puertos de WSL únicamente a `127.0.0.1`, no a la red. En PowerShell **como administrador**, una vez:
+
+```powershell
+$wsl = (wsl hostname -I).Trim().Split(' ')[0]
+netsh interface portproxy add v4tov4 listenaddress=<IP de esta PC> listenport=9443 connectaddress=$wsl connectport=9443
+New-NetFirewallRule -DisplayName "Acceso K8s 9443" -Direction Inbound -Protocol TCP -LocalPort 9443 -Action Allow
+```
+
+La IP de WSL cambia al reiniciar: borra la regla (`netsh interface portproxy delete v4tov4 listenaddress=<IP de esta PC> listenport=9443`) y vuelve a crearla. Si otro programa de Windows ya usa un puerto (por ejemplo el 8443), `netstat -ano | findstr :9443` muestra quién lo tiene; elige otro puerto y cámbialo en los tres comandos.
+Si el celular debe trabajar sin conexión, instala el certificado de Caddy en `https://<IP>:9443/caddy-root.crt`, como en Compose.
+Este acceso va directo a Caddy, no por Contour: el ingress de C.6b responde solo a `acceso.localhost` y su certificado no incluye la IP.
 
 ### C.7 Instalar metrics-server (CPU y memoria por pod)
 
