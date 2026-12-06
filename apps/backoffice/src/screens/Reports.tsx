@@ -80,18 +80,21 @@ export function Reports({ role }: { role: string }) {
       <div className="toolbar">
         <EventPicker withSession={false} onChange={(id) => setEventId(id)} />
         {canExport && eventId && (
-          <div className="toolbar-end">
-            <span className="muted small">Excel · contiene datos personales</span>
-            <a className="btn small" href={`/v1/reports/tickets.csv?eventId=${eventId}`} download>
-              Entradas
-            </a>
-            <a className="btn small" href={`/v1/reports/sales.csv?eventId=${eventId}`} download>
-              Ventas
-            </a>
-            <a className="btn small" href="/v1/reports/cash.csv" download>
-              Cierres de caja
-            </a>
-          </div>
+          <details className="menu-details">
+            <summary className="btn small">Descargar Excel</summary>
+            <div className="menu-details-list">
+              <span className="muted small">Contiene datos personales</span>
+              <a className="btn small" href={`/v1/reports/tickets.csv?eventId=${eventId}`} download>
+                Entradas
+              </a>
+              <a className="btn small" href={`/v1/reports/sales.csv?eventId=${eventId}`} download>
+                Ventas
+              </a>
+              <a className="btn small" href="/v1/reports/cash.csv" download>
+                Cierres de caja
+              </a>
+            </div>
+          </details>
         )}
       </div>
       {error && (
@@ -182,11 +185,11 @@ export function Reports({ role }: { role: string }) {
                     <dd>−{gs(v)}</dd>
                   </div>
                 ))}
-                <div className="strong">
-                  <dt>Neto</dt>
-                  <dd>{gs(report.money.net)}</dd>
-                </div>
               </dl>
+              <section className="total-plate" aria-label="Neto cobrado">
+                <p className="total-label">Neto</p>
+                <p className="total">{gs(report.money.net)}</p>
+              </section>
             </article>
             <article className="panel">
               <h2>En las puertas</h2>

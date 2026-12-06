@@ -5,6 +5,7 @@ import { LoadError } from '../components/LoadError';
 import { MoneyInput } from '../components/MoneyInput';
 import { Skeleton } from '../components/Skeleton';
 import { ApiProblem, api, gs, type ShiftSummary, when } from '../lib/api';
+import { cashDifference } from '../lib/cash';
 
 interface Report extends ShiftSummary {
   declaredAmount: number;
@@ -171,13 +172,15 @@ export function Shift({
     );
   }
 
+  const counted = cashDifference(Number(amount || 0), shift.expectedCash);
+
   return (
     <section className="panel narrow">
       <h2>Turno abierto</h2>
       <p className="muted">Desde {when(shift.openedAt)}</p>
-      <Totals s={shift} />
+      <Totals s={shift} plate />
       {isAdmin && (
-        <button type="button" onClick={() => setFixing(String(shift.openingAmount))}>
+        <button type="button" className="ghost small start" onClick={() => setFixing(String(shift.openingAmount))}>
           Corregir efectivo inicial
         </button>
       )}
@@ -215,6 +218,12 @@ export function Shift({
         Efectivo contado (₲)
         <MoneyInput value={amount} onChange={setAmount} />
       </label>
+      {amount !== '' && (
+        <p className={counted.balanced ? 'good' : 'bad'} role="status">
+          {counted.text}
+          {counted.suspicious && '. Revise el conteo antes de cerrar.'}
+        </p>
+      )}
       {error && (
         <p className="error" role="alert">
           {error}
@@ -241,13 +250,9 @@ export function Shift({
                     <dt>Efectivo que debería haber</dt>
                     <dd>{gs(shift.expectedCash)}</dd>
                   </div>
-                  <div className={Number(amount) === shift.expectedCash ? 'good' : 'bad'}>
+                  <div className={counted.balanced ? 'good' : 'bad'}>
                     <dt>Diferencia</dt>
-                    <dd>
-                      {Number(amount) === shift.expectedCash
-                        ? 'Caja cuadrada'
-                        : `${Number(amount) > shift.expectedCash ? 'Sobra' : 'Falta'} ${gs(Math.abs(Number(amount) - shift.expectedCash))}`}
-                    </dd>
+                    <dd>{counted.text}</dd>
                   </div>
                 </dl>
                 <p className="muted">El cierre queda registrado y no se puede deshacer. Para vender de nuevo hay que abrir otro turno.</p>
@@ -265,29 +270,39 @@ export function Shift({
   );
 }
 
-function Totals({ s }: { s: ShiftSummary }) {
+function Totals({ s, plate }: { s: ShiftSummary; plate?: boolean }) {
   return (
-    <dl className="sum">
-      <div>
-        <dt>Efectivo inicial</dt>
-        <dd>{gs(s.openingAmount)}</dd>
-      </div>
-      {Object.entries(s.byMethod).map(([m, v]) => (
-        <div key={m}>
-          <dt>Ventas · {METHOD[m] ?? m}</dt>
-          <dd>{gs(v)}</dd>
+    <>
+      <dl className="sum">
+        <div>
+          <dt>Efectivo inicial</dt>
+          <dd>{gs(s.openingAmount)}</dd>
         </div>
-      ))}
-      {Object.entries(s.refunds).map(([m, v]) => (
-        <div key={m}>
-          <dt>Devoluciones · {METHOD[m] ?? m}</dt>
-          <dd>−{gs(v)}</dd>
-        </div>
-      ))}
-      <div className="strong">
-        <dt>Efectivo que debería haber</dt>
-        <dd>{gs(s.expectedCash)}</dd>
-      </div>
-    </dl>
+        {Object.entries(s.byMethod).map(([m, v]) => (
+          <div key={m}>
+            <dt>Ventas · {METHOD[m] ?? m}</dt>
+            <dd>{gs(v)}</dd>
+          </div>
+        ))}
+        {Object.entries(s.refunds).map(([m, v]) => (
+          <div key={m}>
+            <dt>Devoluciones · {METHOD[m] ?? m}</dt>
+            <dd>−{gs(v)}</dd>
+          </div>
+        ))}
+        {!plate && (
+          <div className="strong">
+            <dt>Efectivo que debería haber</dt>
+            <dd>{gs(s.expectedCash)}</dd>
+          </div>
+        )}
+      </dl>
+      {plate && (
+        <section className="total-plate" aria-label="Efectivo que debería haber en la caja">
+          <p className="total-label">Efectivo que debería haber</p>
+          <p className="total">{gs(s.expectedCash)}</p>
+        </section>
+      )}
+    </>
   );
 }

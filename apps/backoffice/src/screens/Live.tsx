@@ -94,12 +94,14 @@ export function Live() {
       )}
       {stats && (
         <>
-          <div className="kpis">
-            <div className="kpi">
-              <span>Ingresaron</span>
-              <strong>{n(stats.totals.entered)}</strong>
-              <small>{pct(stats.totals.entered, stats.totals.issued)} % de las vendidas</small>
-            </div>
+          <section className="total-plate" aria-label="Ingresos">
+            <p className="total-label">Ingresaron</p>
+            <p className="total">{n(stats.totals.entered)}</p>
+            <p className="total-meta">
+              {pct(stats.totals.entered, stats.totals.issued)} % de las vendidas · {n(stats.totals.lastMinute)} en el último minuto
+            </p>
+          </section>
+          <div className="kpis kpis-4">
             <div className="kpi">
               <span>Faltan por llegar</span>
               <strong>{n(stats.totals.pending)}</strong>
@@ -107,11 +109,6 @@ export function Live() {
             <div className="kpi">
               <span>Vendidas vigentes</span>
               <strong>{n(stats.totals.issued)}</strong>
-            </div>
-            <div className="kpi">
-              <span>Último minuto</span>
-              <strong>{n(stats.totals.lastMinute)}</strong>
-              <small>ingresos</small>
             </div>
             <div className="kpi">
               <span>Anuladas</span>
