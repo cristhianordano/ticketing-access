@@ -27,7 +27,6 @@ export interface AuthUser {
   userId: string;
   organizerId: string;
   name: string;
-  role: string;
   /** Asignaciones vigentes: de aquí salen los permisos. */
   grants: Grant[];
   authMethod: 'google' | 'password';
@@ -40,7 +39,6 @@ type LookupRow = {
   user_id: string;
   organizer_id: string;
   name: string;
-  role: string;
   password_hash: string | null;
   pin_hash: string | null;
   active: boolean;
@@ -75,7 +73,7 @@ export async function login(
   db: Db,
   input: { organizer: string; document: string; secret: string },
   ttlHours: number,
-): Promise<{ token: string; expiresAt: Date; user: Pick<AuthUser, 'userId' | 'organizerId' | 'name' | 'role'> } | null> {
+): Promise<{ token: string; expiresAt: Date; user: Pick<AuthUser, 'userId' | 'organizerId' | 'name'> } | null> {
   const rows = await asApp(
     db,
     async (tx) => (await tx.execute<LookupRow>(sql`select * from identity.auth_lookup(${input.organizer}, ${input.document})`)).rows,
@@ -83,12 +81,12 @@ export async function login(
   const u = rows[0];
   const usable = u && u.active && (!u.expires_at || new Date(u.expires_at) > new Date());
   // La puerta entra con PIN; el resto con contraseña.
-  const stored = usable ? (u.role === 'gate' ? u.pin_hash : u.password_hash) : null;
+  const stored = usable ? (u.pin_hash ?? u.password_hash) : null;
   const ok = await verify(stored ?? (await fakeHash()), input.secret).catch(() => false);
   if (!usable || !stored || !ok) return null;
 
   const created = await createSession(db, { organizerId: u.organizer_id, userId: u.user_id, ttlHours, authMethod: 'password' });
-  return { ...created, user: { userId: u.user_id, organizerId: u.organizer_id, name: u.name, role: u.role } };
+  return { ...created, user: { userId: u.user_id, organizerId: u.organizer_id, name: u.name } };
 }
 
 export async function authenticate(db: Db, token: string): Promise<AuthUser | null> {
@@ -101,7 +99,6 @@ export async function authenticate(db: Db, token: string): Promise<AuthUser | nu
           user_id: string;
           organizer_id: string;
           name: string;
-          role: string;
           grants: Grant[];
           auth_method: 'google' | 'password';
           device_id: string | null;
@@ -116,7 +113,6 @@ export async function authenticate(db: Db, token: string): Promise<AuthUser | nu
         userId: r.user_id,
         organizerId: r.organizer_id,
         name: r.name,
-        role: r.role,
         grants: r.grants,
         authMethod: r.auth_method,
         deviceId: r.device_id,

@@ -66,7 +66,7 @@ Severidad: **Alta** bloquea producción o puede dejar entrar a quien no debe; **
 |---|---|---|---|---|
 | H09 | Alta | La sincronización incremental usa `updated_at` con una ventana de 5 s y el cursor es `now()` de la transacción | `apps/api/src/modules/access/sync.ts:12`, `:57-61` | Una transacción lenta que confirma tarde puede dejar un cambio fuera de la ventana. Una anulación no llega al celular y esa entrada **podría ingresar sin conexión** |
 | H10 | Alta | La API se conecta como dueño de la base y baja de rol con `SET LOCAL ROLE` | `apps/api/src/db/client.ts:20-33`, `app.ts` (`/health` usa `db.execute`) | Cualquier consulta fuera de `withTenant` o `asApp` corre como dueño y **salta el aislamiento por organizador** |
-| H11 | Alta | Los escaneos no quedan atados a un dispositivo | `apps/api/src/app.ts:537-543` (no pasa `deviceId`) | Un token de puerta robado sirve 12 h desde cualquier equipo. No hay forma de saber qué celular marcó qué |
+| H11 | ~~Alta~~ **Resuelto** (2026-12, [ADR 0002](adr/0002-acceso-con-google-y-rbac.md)) | Los escaneos no quedan atados a un dispositivo | `apps/api/src/app.ts:537-543` (no pasa `deviceId`) | Un token de puerta robado sirve 12 h desde cualquier equipo. No hay forma de saber qué celular marcó qué |
 | H12 | Media | La copia local de la puerta guarda nombre y documento sin cifrar | `apps/door/src/core/db.ts` (sin cifrado) | Un celular propio perdido expone datos personales. El plan prevé cifrado |
 | H13 | Media | Sin retención ni purga: `identity.session`, `access.scan_attempt`, `access.entry` | Sin tarea de limpieza en el código | Las tablas crecen sin límite y la consulta de sesión se vuelve más lenta |
 | H14 | Baja | La API no envía cabeceras de seguridad; solo las pone Caddy | `infra/docker/Caddyfile` | En Kubernetes hay que replicarlas en el ingress o la CDN |
@@ -252,7 +252,7 @@ Cada paso termina con un criterio de aceptación comprobable. El orden evita tra
 |---|---|---|---|
 | 1.1 | Reemplazar el cursor de sincronización por una **secuencia monótona** (columna `change_seq` o tabla de cambios con `bigserial`) y quitar la ventana de 5 s | H09 | La prueba 0.2 pasa. Ningún cambio se pierde bajo transacciones lentas |
 | 1.2 | Crear el rol de conexión `acceso_app` con `LOGIN`. La API se conecta con él. El dueño solo corre migraciones. Quitar el `SET LOCAL ROLE` o dejarlo como defensa adicional | H10 | Una consulta sin `withTenant` no ve filas de otro organizador. Prueba que lo demuestre |
-| 1.3 | Registrar el dispositivo al iniciar sesión de puerta y atar el token a ese `deviceId`. Guardar `deviceId` en cada escaneo | H11 | Cada fila de `entry` y `scan_attempt` tiene `deviceId`. Un token usado desde otro dispositivo se rechaza |
+| 1.3 | **Hecho.** Registrar el dispositivo al iniciar sesión de puerta y atar el token a ese `deviceId`. Guardar `deviceId` en cada escaneo | H11 | Cada fila de `entry` y `scan_attempt` tiene `deviceId`. Un token usado desde otro dispositivo se rechaza |
 | 1.4 | Cifrar la copia local de la puerta (WebCrypto, clave derivada del PIN o guardada en el dispositivo) | H12 | Los datos en IndexedDB no son legibles sin la clave. Se borran al cerrar el evento |
 | 1.5 | Tarea de purga de sesiones vencidas y política de retención para `scan_attempt` y `entry` | H13 | Tabla de sesiones acotada. Retención documentada |
 | 1.6 | Crear los índices que confirmó 0.3 | H19 | Las consultas de 0.3 bajan al objetivo acordado |

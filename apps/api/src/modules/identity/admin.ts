@@ -33,7 +33,8 @@ export function listUsers(db: Db, organizerId: string) {
       email: u.email,
       /** Ya aceptó la invitación. */
       linked: !!u.googleSub,
-      role: u.role,
+      /** Entra con PIN numérico (acceso de desarrollo). */
+      usesPin: !!u.pinHash,
       grants: grants.filter((g) => g.userId === u.id).map((g) => ({ role: g.role, eventId: g.eventId, expiresAt: g.expiresAt })),
       active: u.active,
       expiresAt: u.expiresAt,
@@ -109,10 +110,7 @@ export function inviteUser(db: Db, c: Ctx, i: { name: string; email: string; gra
   const email = i.email.trim().toLowerCase();
   return withTenant(db, c.organizerId, async (tx) => {
     const id = uuidv7();
-    // shortcut: `role` queda por compatibilidad hasta retirarlo (fase 5).
-    await tx
-      .insert(appUser)
-      .values({ id, organizerId: c.organizerId, name: i.name, email, role: i.grants[0]?.role ?? 'support', expiresAt });
+    await tx.insert(appUser).values({ id, organizerId: c.organizerId, name: i.name, email, expiresAt });
     await insertGrants(tx, c, id, i.grants);
     const token = await insertInvitation(tx, c, id);
     await record(tx, { ...c, action: 'user.invited', entity: 'app_user', entityId: id, after: { name: i.name, email, grants: i.grants } });
@@ -167,7 +165,6 @@ export async function createUser(
       organizerId: c.organizerId,
       name: i.name,
       document: i.document,
-      role: i.role,
       // La puerta entra con PIN; el resto con contraseña.
       ...(i.role === 'gate' ? { pinHash: hash } : { passwordHash: hash }),
       expiresAt,
@@ -218,11 +215,11 @@ export async function resetSecret(db: Db, c: Ctx, userId: string, secret: string
     if (!u) throw new DomainError('NOT_FOUND', 'El usuario no existe');
     await tx
       .update(appUser)
-      .set(u.role === 'gate' ? { pinHash: hash } : { passwordHash: hash })
+      .set(u.pinHash ? { pinHash: hash } : { passwordHash: hash })
       .where(eq(appUser.id, userId));
     // Quien tenía la clave vieja pierde todas sus sesiones.
     await tx.update(session).set({ revokedAt: sql`now()` }).where(eq(session.userId, userId));
     await record(tx, { ...c, action: 'user.secret_reset', entity: 'app_user', entityId: userId });
-    return { id: userId, role: u.role };
+    return { id: userId };
   });
 }

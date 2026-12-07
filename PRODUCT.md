@@ -34,7 +34,8 @@ Una entrada que ya ingresó no puede volver a entrar, ni siquiera sin conexión:
 - Idioma de la interfaz: español (Paraguay). Montos en guaraníes enteros, sin decimales.
 - Funciona como PWA instalable en celulares; la app de puerta debe abrir y validar sin conexión tras la primera carga.
 - La cámara del celular solo se habilita en páginas seguras (https).
-- Ventas, anulaciones y reimpresiones exigen sesión; la puerta usa PIN, el resto contraseña.
+- Ventas, anulaciones y reimpresiones exigen sesión. Se entra con Google por invitación; la puerta usa además un PIN local para desbloquearse.
+- Nadie anula una venta que hizo.
 - Terminología fija de dominio: "entrada" (no ticket en la interfaz), "sector", "tarifa", "fecha" (sesión), "puerta" (punto de control), "anular", "reimprimir", "arqueo", "cierre de caja".
 - Pantallas de la puerta: resultado en verde (permitido), rojo (rechazado) o ámbar (advertencia), a pantalla completa.
 - Sin decisiones aún: nombre comercial definitivo, dominio de producción y hosting final (producción en nube, Fase 3).

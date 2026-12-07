@@ -175,7 +175,6 @@ describe('inicio de sesión con Google', () => {
       name: 'Ana',
       email: 'ana@gmail.com',
       googleSub: 'g-ana',
-      role: 'support',
     });
     const r = await signIn();
     expect(r.location).toBe('/?elegir=1');

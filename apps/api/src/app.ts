@@ -257,7 +257,6 @@ export async function buildApp(deps: AppDeps) {
       userId: u.userId,
       organizerId: u.organizerId,
       name: u.name,
-      role: u.role,
       grants: u.grants,
       permissions: permissionsOf(u.grants),
       authMethod: u.authMethod,
@@ -471,8 +470,8 @@ export async function buildApp(deps: AppDeps) {
     devOnly();
     const { secret } = resetSecretRequest.parse(req.body);
     const id = idParam(req);
-    const role = (await usersAdmin.listUsers(db, me(req).organizerId)).find((u) => u.id === id)?.role;
-    const rule = role === 'gate' ? pinRule : passwordRule;
+    const usesPin = (await usersAdmin.listUsers(db, me(req).organizerId)).find((u) => u.id === id)?.usesPin;
+    const rule = usesPin ? pinRule : passwordRule;
     const ok = rule.safeParse(secret);
     if (!ok.success) throw new DomainError('INVALID_REQUEST', ok.error.issues[0]?.message ?? 'Clave inválida');
     await usersAdmin.resetSecret(db, ctx(req), id, secret);

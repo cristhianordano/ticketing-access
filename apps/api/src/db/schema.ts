@@ -73,7 +73,6 @@ export const appUser = identity.table(
     name: text('name').notNull(),
     /** Documento de identidad. Solo es el usuario de acceso en desarrollo; con Google puede faltar. */
     document: text('document'),
-    role: text('role').notNull(),
     /** Correo invitado, en minúsculas. */
     email: text('email'),
     /** Identificador estable de la cuenta de Google. Vacío hasta que se acepta la invitación. */
@@ -89,7 +88,6 @@ export const appUser = identity.table(
     unique('app_user_org_document_uq').on(t.organizerId, t.document),
     unique('app_user_org_email_uq').on(t.organizerId, t.email),
     unique('app_user_org_google_uq').on(t.organizerId, t.googleSub),
-    check('app_user_role_ck', sql`${t.role} in ('admin','cashier','gate','supervisor','support','auditor','external_organizer')`),
   ],
 );
 

@@ -75,7 +75,7 @@ describe('sesión', () => {
     expect(cashier.res.statusCode).toBe(200);
     expect((await app.inject({ method: 'GET', url: '/v1/auth/me', headers: auth(cashier.token) })).json()).toMatchObject({
       name: 'Caja 1',
-      role: 'cashier',
+      grants: [{ role: 'cashier', eventId: null }],
     });
 
     const cookie = cashier.res.cookies.find((c) => c.name === 'session');

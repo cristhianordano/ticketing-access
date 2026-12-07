@@ -213,7 +213,7 @@ pnpm typecheck
 pnpm test
 ```
 
-Resultado esperado: sin errores de `lint` ni `typecheck`, y las pruebas pasan (154 al escribir esta guía: 9 de `ticket-crypto`, 6 del panel, 117 de la API y 22 de la puerta).
+Resultado esperado: sin errores de `lint` ni `typecheck`, y las pruebas pasan (188 al escribir esta guía: 9 de `ticket-crypto`, 15 del panel, 139 de la API y 25 de la puerta, más 1 fallo esperado).
 
 - Las pruebas de la API levantan **su propio PostgreSQL embebido**, así que no hace falta Docker para el nivel A.
 - La primera vez `pnpm install` descarga el binario de PostgreSQL embebido y puede tardar un par de minutos.
@@ -285,7 +285,7 @@ curl -s localhost:3100/health
 DATABASE_URL=postgres://acceso:acceso_dev@localhost:5432/acceso pnpm --filter @acceso/api seed:dev
 ```
 
-Crea el organizador `demo`, sus usuarios y un evento de ejemplo, e imprime las claves en pantalla. La clave privada de firma se guarda en `.dev/signing-keys.json`
+Crea el organizador `demo`, sus usuarios y un evento de ejemplo, e imprime las claves en pantalla. Ese acceso con documento y clave es de desarrollo (`AUTH_DEV_LOGIN=true`, ya activado en Compose y kind); para entrar con Google ver [ACCESO.md](ACCESO.md). La clave privada de firma se guarda en `.dev/signing-keys.json`
 (esa carpeta está ignorada por Git: **no la subas nunca**).
 
 | Rol | Documento | Clave |

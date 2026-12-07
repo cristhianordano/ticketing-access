@@ -39,8 +39,9 @@ async function scenario() {
     payload: { quantity: 8, print: false },
   });
   expect(batch.statusCode).toBe(201);
-  const cashierUser = (await t.pool.query(`select id from identity.app_user where organizer_id = $1 and role = 'cashier'`, [w.organizerId]))
-    .rows[0].id as string;
+  const cashierUser = (
+    await t.pool.query(`select user_id as id from identity.role_assignment where organizer_id = $1 and role = 'cashier'`, [w.organizerId])
+  ).rows[0].id as string;
   return {
     w,
     admin,

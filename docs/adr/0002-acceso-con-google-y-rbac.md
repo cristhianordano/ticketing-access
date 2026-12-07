@@ -45,8 +45,8 @@ Un comando (`identity:invite-admin`) crea la primera invitación. En Kubernetes 
 |---|---|
 | `identity.app_user` | Es la pertenencia a un organizador. Agrega `email` y `google_sub`, únicos por organizador. `document` pasa a opcional. `role` se elimina al final de la migración |
 | `identity.role_assignment` | Nueva: `user_id`, `role`, `event_id` (vacío = todo el organizador), `expires_at`, `granted_by`, `revoked_at` |
-| `identity.invitation` | Nueva: correo, hash del token, asignaciones propuestas, `expires_at`, `used_at` |
-| `identity.session` | Agrega `device_id` |
+| `identity.invitation` | Nueva: usuario, hash del token, `expires_at`, `used_at`. El usuario y sus asignaciones se crean al invitar y no puede entrar hasta aceptar |
+| `identity.session` | Agrega `auth_method` y `device_id` |
 | `identity.device` | Agrega la clave pública del celular |
 
 Quien pertenece a varios organizadores elige uno después de entrar. Las tablas nuevas llevan la misma seguridad por fila (RLS).
@@ -101,6 +101,9 @@ Roles: **Ad** administrador, **Su** supervisor, **Ca** cajero, **So** soporte, *
 - Al iniciar sesión, el celular crea un par de claves con WebCrypto (la privada no se puede extraer) y registra la pública.
 - Sus peticiones van firmadas (al estilo DPoP, RFC 9449): copiar la cookie a otro equipo no sirve.
 - Se elige evento y punto de control. La sesión vence 6 horas después de la última fecha del evento.
+- La prueba firma método, ruta y hora (margen de 5 minutos). No se recuerdan las pruebas usadas: hacerlo exige almacenamiento
+  compartido entre réplicas, y las operaciones de puerta son idempotentes.
+- La app pide un **PIN local** para desbloquearse.
 - Los escaneos pendientes **no se borran** al vencer la sesión; se suben tras volver a entrar.
 - Cada escaneo guarda `device_id` (cierra el hallazgo H11).
 
@@ -135,7 +138,7 @@ Cada fase deja el sistema funcionando y con pruebas.
 - Cada operario eventual necesita una cuenta de Google y conexión al iniciar sesión.
 - Una caída de Google impide entrar, pero no afecta a las sesiones abiertas.
 
-## Preguntas abiertas
+## Cuestiones resueltas
 
-1. ¿Debe impedirse que un supervisor anule una venta que él mismo hizo? Hoy puede.
-2. ¿La puerta debe pedir un PIN local para desbloquear la app si el celular se comparte o se deja desatendido?
+1. **Nadie anula una venta que hizo**, tampoco un administrador: lo hace otra persona.
+2. **La puerta pide un PIN local** para desbloquearse.

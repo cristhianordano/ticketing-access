@@ -15,7 +15,7 @@ Versión 3 · Estado: **decisiones principales tomadas, quedan pendientes menore
 | Modelo de datos completo, RLS por organizador, auditoría inmutable, rol sin DELETE, 6 migraciones aplicadas sobre datos existentes | Pruebas de aislamiento y de garantías |
 | Venta con cupo atómico, límite por documento, idempotencia, turno de caja obligatorio, cortesías solo supervisor | Pruebas de concurrencia (30 cajas por 10 lugares) |
 | Validación de ingreso con cerrojo atómico; anular vs. escanear sin carrera; conflictos sin conexión; reintentos idempotentes | 50 escaneos simultáneos; prueba de mutación |
-| Login (Argon2id, sesiones revocables, límite de intentos), 7 roles, errores RFC 9457 en español | Pruebas HTTP |
+| Inicio con Google por invitación, sesiones revocables, permisos por rol y por evento, celular de puerta registrado ([ADR 0002](docs/adr/0002-acceso-con-google-y-rbac.md)), errores RFC 9457 en español | Pruebas HTTP |
 | Anulación con devolución, reimpresión por pérdida, cambio de nombre, búsqueda, arqueo con devoluciones | Pruebas de dominio y HTTP |
 | API de sincronización: contexto, descarga inicial, cambios incrementales, subida con decisión del celular, ingreso manual | Pruebas HTTP y navegador |
 | Panel de taquilla y soporte: venta con vuelto, impresión 80 mm, caja, búsqueda y acciones | Navegador |
