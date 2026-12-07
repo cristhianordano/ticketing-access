@@ -1,4 +1,4 @@
-import { and, eq, ilike, or, sql } from 'drizzle-orm';
+import { and, eq, ilike, inArray, or, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { type Db, type Tx, withTenant } from '../../db/client';
 import { cashShift, order, presence, rate, refund, sector, ticket } from '../../db/schema';
@@ -168,7 +168,11 @@ export interface TicketHit {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Búsqueda para soporte: por documento exacto, número de entrada u orden, o parte del nombre. */
-export async function searchTickets(db: Db, i: { organizerId: string; q: string; eventId?: string }): Promise<TicketHit[]> {
+export async function searchTickets(
+  db: Db,
+  /** `eventIds`: límite de lo que puede ver quien busca. */
+  i: { organizerId: string; q: string; eventId?: string; eventIds?: string[] },
+): Promise<TicketHit[]> {
   const q = i.q.trim();
   if (q.length < 3) throw new DomainError('INVALID_REQUEST', 'Escriba al menos 3 caracteres');
   const like = `%${q.replace(/[\\%_]/g, '\\$&')}%`;
@@ -181,6 +185,7 @@ export async function searchTickets(db: Db, i: { organizerId: string; q: string;
       .where(
         and(
           i.eventId ? eq(ticket.eventId, i.eventId) : undefined,
+          i.eventIds ? inArray(ticket.eventId, i.eventIds) : undefined,
           or(
             eq(ticket.holderDocument, q),
             ilike(ticket.holderName, like),

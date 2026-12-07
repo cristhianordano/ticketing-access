@@ -42,12 +42,12 @@ async function lockNumbers(tx: Tx, eventId: string, numbers: number[]) {
   return rows;
 }
 
-async function checkCashier(tx: Tx, organizerId: string, cashierId: string) {
+async function checkCashier(tx: Tx, organizerId: string, cashierId: string, eventId: string) {
   const [u] = await tx.select().from(appUser).where(eq(appUser.id, cashierId));
   if (!u || !u.active) throw new DomainError('NOT_FOUND', 'El cajero no existe o está desactivado');
   const grants = await tx.execute(sql`
     select 1 from identity.role_assignment
-    where user_id = ${cashierId} and role in ('cashier','supervisor') and revoked_at is null and (expires_at is null or expires_at > now())`);
+    where user_id = ${cashierId} and role in ('cashier','supervisor') and (event_id is null or event_id = ${eventId}) and revoked_at is null and (expires_at is null or expires_at > now())`);
   if (grants.rows.length === 0) throw new DomainError('INVALID_REQUEST', 'Solo cajeros o supervisores reciben puestos de entradas');
   return u;
 }
@@ -56,7 +56,7 @@ async function checkCashier(tx: Tx, organizerId: string, cashierId: string) {
 export function assignNumbers(db: Db, ctx: Actor, i: { eventId: string; cashierId: string; numbers: number[] }) {
   const numbers = uniqueNumbers(i.numbers);
   return withTenant(db, ctx.organizerId, async (tx) => {
-    await checkCashier(tx, ctx.organizerId, i.cashierId);
+    await checkCashier(tx, ctx.organizerId, i.cashierId, i.eventId);
     const rows = await lockNumbers(tx, i.eventId, numbers);
     const busy = rows.filter((r) => r.status !== 'available');
     if (busy.length > 0) {
@@ -326,7 +326,7 @@ export function control(db: Db, organizerId: string, eventId: string) {
       left join tickets.physical_ticket p on (p.assigned_to = u.id or p.sold_by = u.id) and p.event_id = ${eventId}
       where u.organizer_id = ${organizerId} and u.active
         and exists (select 1 from identity.role_assignment a
-          where a.user_id = u.id and a.role in ('cashier','supervisor') and a.revoked_at is null and (a.expires_at is null or a.expires_at > now()))
+          where a.user_id = u.id and a.role in ('cashier','supervisor') and (a.event_id is null or a.event_id = ${eventId}) and a.revoked_at is null and (a.expires_at is null or a.expires_at > now()))
       group by u.id, u.name
       having count(p.id) > 0 or exists (select 1 from cashier.cash_shift s where s.user_id = u.id and s.closed_at is null)
       order by u.name`);
