@@ -23,6 +23,7 @@ import {
   permissionsOf,
   physicalSaleRequest,
   pinRule,
+  registerDeviceRequest,
   reissueTicketRequest,
   renameTicketRequest,
   resetSecretRequest,
@@ -55,6 +56,7 @@ import { closeShift, correctOpening, currentShift, openingDefault, openShift, se
 import { saleCatalog } from './modules/catalog';
 import * as usersAdmin from './modules/identity/admin';
 import { type AuthUser, authenticate, login, logout } from './modules/identity/auth';
+import { bindDevice, extendForEvent, verifyProof } from './modules/identity/device';
 import { APPS, type GoogleDeps, googleRoutes } from './modules/identity/google';
 import { eventOf, type Resource } from './modules/identity/scope';
 import {
@@ -95,6 +97,8 @@ export interface AppDeps {
 const STATUS: Record<DomainError['code'], number> = {
   INVALID_REQUEST: 400,
   UNAUTHENTICATED: 401,
+  DEVICE_PROOF: 401,
+  DEVICE_REQUIRED: 403,
   FORBIDDEN: 403,
   NOT_FOUND: 404,
   EVENT_NOT_ON_SALE: 409,
@@ -176,7 +180,13 @@ export async function buildApp(deps: AppDeps) {
       const user = token ? await authenticate(db, token) : null;
       if (!user) throw new DomainError('UNAUTHENTICATED', 'Inicie sesión');
       req.auth = user;
+      // Una sesión atada a un celular solo vale firmada por ese celular.
+      if (user.deviceKey && !(await verifyProof(user.deviceKey, req.headers['x-device-proof'], req.method, req.url)))
+        throw new DomainError('DEVICE_PROOF', 'No se pudo comprobar el celular. Revise la fecha y hora, o vuelva a entrar.');
       if (!permission) return;
+      // Con Google, escanear exige un celular registrado.
+      if (permission === 'gate.scan' && user.authMethod === 'google' && !user.deviceId)
+        throw new DomainError('DEVICE_REQUIRED', 'Registre este celular desde la app de puerta');
       const forbidden = () => new DomainError('FORBIDDEN', 'No tiene permiso para esta acción');
       // Primero lo barato: quien no tiene el permiso en ningún lado no llega a consultar la base.
       if (!canAnywhere(user.grants, permission)) throw forbidden();
@@ -250,6 +260,8 @@ export async function buildApp(deps: AppDeps) {
       role: u.role,
       grants: u.grants,
       permissions: permissionsOf(u.grants),
+      authMethod: u.authMethod,
+      device: !!u.deviceId,
     };
   });
 
@@ -257,6 +269,11 @@ export async function buildApp(deps: AppDeps) {
     await logout(db, me(req));
     reply.clearCookie(cookieOf(req), { path: '/' });
     return reply.code(204).send();
+  });
+
+  app.post('/v1/devices', { preHandler: guard() }, async (req, reply) => {
+    if (!canAnywhere(me(req).grants, 'gate.scan')) throw new DomainError('FORBIDDEN', 'Este usuario no opera la puerta');
+    return reply.code(201).send(await bindDevice(db, me(req), registerDeviceRequest.parse(req.body)));
   });
 
   // ---------- caja ----------
@@ -582,6 +599,7 @@ export async function buildApp(deps: AppDeps) {
     return scanQr(db, {
       organizerId: me(req).organizerId,
       operatorId: me(req).userId,
+      deviceId: me(req).deviceId ?? undefined,
       scanId: b.scanId,
       qr: b.qr,
       sessionId: b.sessionId,
@@ -593,7 +611,12 @@ export async function buildApp(deps: AppDeps) {
 
   app.post('/v1/scans/manual', { preHandler: guard('gate.scan', body('session', 'sessionId')) }, async (req) => {
     const b = manualScanRequest.parse(req.body);
-    return manualCheckIn(db, { organizerId: me(req).organizerId, operatorId: me(req).userId, ...b });
+    return manualCheckIn(db, {
+      organizerId: me(req).organizerId,
+      operatorId: me(req).userId,
+      deviceId: me(req).deviceId ?? undefined,
+      ...b,
+    });
   });
 
   // ---------- sincronización de la app de puerta ----------
@@ -603,7 +626,9 @@ export async function buildApp(deps: AppDeps) {
 
   app.get('/v1/sync/snapshot', { preHandler: guard('gate.scan', query('session', 'sessionId')) }, async (req) => {
     const q = syncQuery.parse(req.query);
-    return snapshot(db, { organizerId: me(req).organizerId, ...q });
+    const data = await snapshot(db, { organizerId: me(req).organizerId, ...q });
+    if (me(req).deviceId) await extendForEvent(db, me(req), q.sessionId);
+    return data;
   });
 
   app.get('/v1/sync/changes', { preHandler: guard('gate.scan', query('session', 'sessionId')) }, async (req) => {
@@ -637,6 +662,7 @@ export async function buildApp(deps: AppDeps) {
         const common = {
           organizerId: me(req).organizerId,
           operatorId: me(req).userId,
+          deviceId: me(req).deviceId ?? undefined,
           scanId: b.scanId,
           qr: b.qr,
           checkpointId: b.checkpointId,

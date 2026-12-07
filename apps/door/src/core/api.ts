@@ -62,16 +62,16 @@ export interface Api {
 /** Tiempo máximo de espera antes de validar con los datos del celular (ver PLAN.md 6.3). */
 export const ONLINE_TIMEOUT_MS = 800;
 
-export function httpApi(token: string, base = ''): Api {
+export function httpApi(send: (url: string, init?: RequestInit) => Promise<Response> = fetch, base = ''): Api {
   async function call<T>(path: string, init: RequestInit & { timeoutMs?: number } = {}): Promise<T> {
     const ctl = new AbortController();
     const timer = init.timeoutMs ? setTimeout(() => ctl.abort(), init.timeoutMs) : undefined;
     let res: Response;
     try {
-      res = await fetch(base + path, {
+      res = await send(base + path, {
         ...init,
         signal: ctl.signal,
-        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', ...init.headers },
+        headers: { 'content-type': 'application/json', ...init.headers },
       });
     } catch {
       throw new NetworkError('Sin conexión con el servidor');

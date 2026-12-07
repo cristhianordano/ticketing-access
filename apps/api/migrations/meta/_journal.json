@@ -99,6 +99,20 @@
       "when": 1796603129059,
       "tag": "0013_google_login_functions",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796603441068,
+      "tag": "0014_devices",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796603441800,
+      "tag": "0015_devices_functions",
+      "breakpoints": true
     }
   ]
 }

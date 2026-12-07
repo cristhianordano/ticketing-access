@@ -15,6 +15,8 @@ export class DomainError extends Error {
       | 'NOT_FOUND'
       | 'FORBIDDEN'
       | 'UNAUTHENTICATED'
+      | 'DEVICE_PROOF'
+      | 'DEVICE_REQUIRED'
       | 'TICKET_ALREADY_USED'
       | 'TICKET_VOID'
       | 'CAPACITY_EXCEEDED'

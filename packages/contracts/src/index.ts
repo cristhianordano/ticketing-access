@@ -40,6 +40,11 @@ export const saleRequest = z.object({
     .max(10),
 });
 
+export const registerDeviceRequest = z.object({
+  publicKey: z.object({ kty: z.literal('EC'), crv: z.literal('P-256'), x: z.string().max(100), y: z.string().max(100) }),
+  label: z.string().trim().min(1).max(120),
+});
+
 export const scanRequest = z.object({
   /** Lo genera el celular (UUID v7) por escaneo: reenviarlo no duplica. */
   scanId: uuid,

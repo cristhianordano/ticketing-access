@@ -129,6 +129,8 @@ export const session = identity.table(
     tokenHash: bytea('token_hash').notNull().unique(),
     /** 'google' o 'password' (solo desarrollo). */
     authMethod: text('auth_method').notNull().default('password'),
+    /** Celular al que quedó atada la sesión: sus peticiones deben ir firmadas. */
+    deviceId: uuid('device_id'),
     createdAt: createdAt(),
     expiresAt: ts('expires_at').notNull(),
     revokedAt: ts('revoked_at'),
@@ -158,6 +160,8 @@ export const device = identity.table('device', {
   id: id(),
   organizerId: organizerId().references(() => organizer.id),
   label: text('label').notNull(),
+  /** Clave pública del celular (JWK, ECDSA P-256). La privada no sale del equipo. */
+  publicKey: jsonb('public_key'),
   status: text('status').notNull().default('active'),
   lastSyncAt: ts('last_sync_at'),
   appVersion: text('app_version'),

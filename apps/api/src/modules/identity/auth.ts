@@ -7,6 +7,7 @@ import { asApp, type Db, withTenant } from '../../db/client';
 import { appUser, invitation, session } from '../../db/schema';
 import { DomainError } from '../../errors';
 import { record } from '../audit';
+import type { DeviceKey } from './device';
 import type { Identity } from './oidc';
 
 // Argon2id con los parámetros mínimos recomendados por OWASP (19 MiB, 2 pasadas).
@@ -29,6 +30,10 @@ export interface AuthUser {
   role: string;
   /** Asignaciones vigentes: de aquí salen los permisos. */
   grants: Grant[];
+  authMethod: 'google' | 'password';
+  /** Celular al que está atada la sesión. */
+  deviceId: string | null;
+  deviceKey: DeviceKey | null;
 }
 
 type LookupRow = {
@@ -70,7 +75,7 @@ export async function login(
   db: Db,
   input: { organizer: string; document: string; secret: string },
   ttlHours: number,
-): Promise<{ token: string; expiresAt: Date; user: Omit<AuthUser, 'sessionId' | 'grants'> } | null> {
+): Promise<{ token: string; expiresAt: Date; user: Pick<AuthUser, 'userId' | 'organizerId' | 'name' | 'role'> } | null> {
   const rows = await asApp(
     db,
     async (tx) => (await tx.execute<LookupRow>(sql`select * from identity.auth_lookup(${input.organizer}, ${input.document})`)).rows,
@@ -91,14 +96,32 @@ export async function authenticate(db: Db, token: string): Promise<AuthUser | nu
     db,
     async (tx) =>
       (
-        await tx.execute<{ session_id: string; user_id: string; organizer_id: string; name: string; role: string; grants: Grant[] }>(
-          sql`select * from identity.session_lookup(${sha256(token)})`,
-        )
+        await tx.execute<{
+          session_id: string;
+          user_id: string;
+          organizer_id: string;
+          name: string;
+          role: string;
+          grants: Grant[];
+          auth_method: 'google' | 'password';
+          device_id: string | null;
+          device_key: DeviceKey | null;
+        }>(sql`select * from identity.session_lookup(${sha256(token)})`)
       ).rows,
   );
   const r = rows[0];
   return r
-    ? { sessionId: r.session_id, userId: r.user_id, organizerId: r.organizer_id, name: r.name, role: r.role, grants: r.grants }
+    ? {
+        sessionId: r.session_id,
+        userId: r.user_id,
+        organizerId: r.organizer_id,
+        name: r.name,
+        role: r.role,
+        grants: r.grants,
+        authMethod: r.auth_method,
+        deviceId: r.device_id,
+        deviceKey: r.device_key,
+      }
     : null;
 }
 

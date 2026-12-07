@@ -1,8 +1,7 @@
 import { ThemeSwitch } from '@acceso/design/ThemeSwitch';
 import { useEffect, useState } from 'react';
-import { httpApi } from '../core/api';
 import type { Gate } from '../core/gate';
-import { type Auth, clearAuth, type GateContext, loadContext } from '../core/session';
+import { type Auth, type GateContext, loadContext, makeApi } from '../core/session';
 
 const fmt = (iso: string) =>
   new Date(iso).toLocaleString('es-PY', { weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -16,7 +15,7 @@ export function Setup({ auth, gate, onDone, onLogout }: { auth: Auth; gate: Gate
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    loadContext(auth.token)
+    loadContext(auth)
       .then((list) => {
         setEvents(list);
         const only = list.length === 1 ? list[0] : undefined;
@@ -24,7 +23,7 @@ export function Setup({ auth, gate, onDone, onLogout }: { auth: Auth; gate: Gate
         if (only?.sessions.length === 1) setSessionId(only.sessions[0]?.id ?? '');
       })
       .catch((e: Error) => setError(e.message));
-  }, [auth.token]);
+  }, [auth]);
 
   const event = events?.find((e) => e.id === eventId);
 
@@ -33,7 +32,7 @@ export function Setup({ auth, gate, onDone, onLogout }: { auth: Auth; gate: Gate
     setBusy(true);
     setError('');
     try {
-      const snap = await httpApi(auth.token).snapshot({ checkpointId, sessionId });
+      const snap = await makeApi(auth).snapshot({ checkpointId, sessionId });
       await gate.install(snap, Object.fromEntries(event.checkpoints.map((c) => [c.id, c.name])));
       onDone();
     } catch (e) {
@@ -108,14 +107,7 @@ export function Setup({ auth, gate, onDone, onLogout }: { auth: Auth; gate: Gate
         <button type="button" className="primary" disabled={!sessionId || !checkpointId || busy} onClick={download}>
           {busy ? 'Descargando entradas…' : 'Descargar y empezar'}
         </button>
-        <button
-          type="button"
-          className="link"
-          onClick={async () => {
-            await clearAuth();
-            onLogout();
-          }}
-        >
+        <button type="button" className="link" onClick={onLogout}>
           Cerrar sesión
         </button>
       </div>

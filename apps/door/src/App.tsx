@@ -1,41 +1,81 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Gate } from './core/gate';
-import { type Auth, loadAuth, makeGate, saveAuth } from './core/session';
+import { hasPin } from './core/lock';
+import { type Auth, adoptSession, clearAuth, db, loadAuth, logout, makeGate } from './core/session';
+import { Lock } from './screens/Lock';
 import { Login } from './screens/Login';
 import { Scanner } from './screens/Scanner';
 import { Setup } from './screens/Setup';
 
-type Stage = 'boot' | 'login' | 'setup' | 'scan';
+type Stage = 'boot' | 'login' | 'create-pin' | 'locked' | 'setup' | 'scan';
+
+/** Tiempo en segundo plano a partir del cual se vuelve a pedir el PIN. */
+const IDLE_MS = 5 * 60_000;
 
 export function App() {
   const [stage, setStage] = useState<Stage>('boot');
   const [auth, setAuth] = useState<Auth>();
   const [gate, setGate] = useState<Gate>();
+  const [notice, setNotice] = useState('');
 
   const enter = useCallback(async (a: Auth) => {
-    const g = makeGate(a.token);
-    setAuth(a);
+    const g = makeGate(a);
     setGate(g);
     // Si el celular ya estaba configurado, vuelve directo a escanear (también sin internet).
     setStage((await g.restore()) ? 'scan' : 'setup');
   }, []);
 
+  /** Con sesión nueva o guardada, antes de operar se crea o se pide el PIN. */
+  const secure = useCallback(async (a: Auth) => {
+    setAuth(a);
+    setStage((await hasPin(db)) ? 'locked' : 'create-pin');
+  }, []);
+
+  const forget = useCallback(async () => {
+    await clearAuth();
+    setStage('login');
+  }, []);
+
   useEffect(() => {
-    loadAuth().then((a) => (a ? enter(a) : setStage('login')));
-  }, [enter]);
+    (async () => {
+      const saved = await loadAuth();
+      // Sin sesión guardada puede haber una recién creada al volver de Google.
+      const a = saved ?? (await adoptSession());
+      if (a) await secure(a);
+      else setStage('login');
+    })().catch((e: Error) => {
+      setNotice(e.message);
+      setStage('login');
+    });
+  }, [secure]);
+
+  useEffect(() => {
+    let hiddenAt = 0;
+    const onVisibility = () => {
+      if (document.hidden) hiddenAt = Date.now();
+      else if (hiddenAt && Date.now() - hiddenAt > IDLE_MS) setStage((s) => (s === 'scan' || s === 'setup' ? 'locked' : s));
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
 
   if (stage === 'boot') return <main className="center">Cargando…</main>;
-  if (stage === 'login' || !auth || !gate) {
+  if (stage === 'login' || !auth) return <Login onDone={secure} notice={notice} />;
+  if (stage === 'create-pin' || stage === 'locked')
+    return <Lock key={stage} auth={auth} create={stage === 'create-pin'} onDone={() => enter(auth)} onForget={forget} />;
+  if (!gate) return <main className="center">Cargando…</main>;
+  if (stage === 'setup')
     return (
-      <Login
-        onDone={async (a) => {
-          await saveAuth(a);
-          await enter(a);
+      <Setup
+        auth={auth}
+        gate={gate}
+        onDone={() => setStage('scan')}
+        onLogout={async () => {
+          await logout(auth);
+          setStage('login');
         }}
       />
     );
-  }
-  if (stage === 'setup') return <Setup auth={auth} gate={gate} onDone={() => setStage('scan')} onLogout={() => setStage('login')} />;
-  // Si vence la sesión se pide iniciar sesión de nuevo, sin borrar nada: lo pendiente se sube después.
-  return <Scanner gate={gate} auth={auth} onAuthLost={() => setStage('login')} onReconfigure={() => setStage('setup')} />;
+  // Si vence la sesión se pide iniciar sesión de nuevo; lo pendiente se conserva y se sube después.
+  return <Scanner gate={gate} auth={auth} onAuthLost={forget} onReconfigure={() => setStage('setup')} />;
 }
