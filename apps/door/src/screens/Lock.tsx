@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { MAX_ATTEMPTS, setPin, tryPin, validPin } from '../core/lock';
+import { confirmLeave } from '../core/leave';
+import { setPin, tryPin, validPin } from '../core/lock';
 import { type Auth, db } from '../core/session';
 import { unlockAudio } from '../lib/feedback';
 
@@ -24,16 +25,14 @@ export function Lock({ auth, create, onDone, onForget }: { auth: Auth; create: b
     if (result === 'locked') return onForget();
     setBusy(false);
     setValue('');
-    setError(`PIN incorrecto. Tras ${MAX_ATTEMPTS} intentos hay que volver a iniciar sesión.`);
+    setError('PIN incorrecto. Con varios errores se cierra la sesión.');
   }
 
   return (
     <main className="screen">
       <form className="card" onSubmit={submit}>
-        <h1>{create ? 'Cree un PIN' : 'Desbloquear'}</h1>
-        <p className="muted">
-          {create ? `Se pedirá para volver a abrir la puerta de ${auth.name}, también sin internet.` : `Sesión de ${auth.name}.`}
-        </p>
+        <h1>{create ? 'Cree un PIN' : 'Ingrese su PIN'}</h1>
+        <p className="muted">{create ? `${auth.name} · 4 a 8 números` : auth.name}</p>
         <label>
           PIN
           <input type="password" inputMode="numeric" autoComplete="off" value={pin} onChange={(e) => setValue(e.target.value)} required />
@@ -44,10 +43,10 @@ export function Lock({ auth, create, onDone, onForget }: { auth: Auth; create: b
           </p>
         )}
         <button type="submit" className="primary" disabled={busy}>
-          {create ? 'Guardar PIN' : 'Desbloquear'}
+          {create ? 'Guardar' : 'Desbloquear'}
         </button>
-        <button type="button" className="link" onClick={onForget}>
-          {create ? 'Cancelar' : 'No soy yo: iniciar sesión de nuevo'}
+        <button type="button" className="link" onClick={() => confirmLeave() && onForget()}>
+          {create ? 'Cancelar' : 'No soy yo'}
         </button>
       </form>
     </main>

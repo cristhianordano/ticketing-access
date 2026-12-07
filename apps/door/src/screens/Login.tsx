@@ -16,11 +16,13 @@ export function Login({ onDone, notice }: { onDone: (a: Auth) => void; notice?: 
   const [memberships, setMemberships] = useState<{ organizer: string; name: string }[]>([]);
   const [error, setError] = useState(() => LOGIN_ERRORS[params().get('error') ?? ''] ?? notice ?? '');
 
+  const [offline, setOffline] = useState(false);
+
   useEffect(() => {
     window.history.replaceState(null, '', window.location.pathname);
     fetch('/v1/auth/config')
       .then((r) => r.json())
-      .then(setOptions, () => setError('Hace falta conexión para iniciar sesión'));
+      .then(setOptions, () => setOffline(true));
     if (choosing)
       fetch('/v1/auth/memberships')
         .then((r) => r.json())
@@ -53,6 +55,17 @@ export function Login({ onDone, notice }: { onDone: (a: Auth) => void; notice?: 
           <span>Acceso</span>
         </div>
         <h1>Puerta</h1>
+        {offline && (
+          <>
+            <p role="alert">
+              <strong>No hay conexión con el sistema.</strong> Revise el wifi o los datos y toque Reintentar.
+            </p>
+            <button type="button" className="primary" onClick={() => window.location.reload()}>
+              Reintentar
+            </button>
+          </>
+        )}
+        {!options && !offline && <p className="muted">Conectando…</p>}
         {error && (
           <p className="error" role="alert">
             {error}

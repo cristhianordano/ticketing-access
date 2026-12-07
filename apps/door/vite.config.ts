@@ -23,7 +23,7 @@ export default defineConfig({
         icons: [{ src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }],
       },
       // La app completa se guarda en el celular para abrir sin internet. La API nunca se guarda en caché.
-      workbox: { navigateFallback: '/index.html', navigateFallbackDenylist: [/^\/v1/], globPatterns: ['**/*.{js,css,html,svg,woff2}'] },
+      workbox: { navigateFallback: '/puerta/index.html', navigateFallbackDenylist: [/^\/v1/], globPatterns: ['**/*.{js,css,html,svg,woff2}'] },
     }),
   ],
   server: {

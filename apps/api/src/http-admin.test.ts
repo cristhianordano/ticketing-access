@@ -49,6 +49,18 @@ async function buildVenue(w: World, admin: string) {
   return { venue, general, vip, gate };
 }
 
+describe('puertas', () => {
+  it('el administrador cambia los sectores que acepta una puerta', async () => {
+    const w = await world();
+    const admin = await loginAs(w, 'admin');
+    const v = await buildVenue(w, admin);
+    for (const sectorIds of [[v.general], [v.general, v.vip]]) {
+      const res = await call(admin, 'PUT', `/v1/admin/checkpoints/${v.gate}`, { name: 'Puerta Sur', sectorIds });
+      expect(res.statusCode, res.body).toBe(200);
+    }
+  });
+});
+
 describe('permisos', () => {
   it('solo el administrador crea; el supervisor puede ver; los demás no entran', async () => {
     const w = await world();

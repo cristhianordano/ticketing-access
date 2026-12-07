@@ -36,6 +36,8 @@ export interface Snapshot extends SyncPayload {
   checkpoint: { id: string; name: string; sectorIds: string[] };
   publicKeys: { keyId: number; publicKey: string }[];
   requireDocumentSectorIds: string[];
+  sectorNames?: Record<string, string>;
+  sectorGates?: Record<string, string[]>;
 }
 export interface ScanBody {
   scanId: string;

@@ -38,6 +38,8 @@ export interface Alert {
   at: string;
   holder: string;
   message: string;
+  /** El operario ya lo vio. Se conserva para el supervisor. */
+  seen?: boolean;
 }
 
 export interface GateConfig {
@@ -54,6 +56,9 @@ export interface GateConfig {
   keys: { keyId: number; publicKey: string }[];
   /** id de puerta → nombre, para decir "ingresó por Puerta 2". */
   checkpointNames: Record<string, string>;
+  /** Ausente en celulares configurados con una versión anterior. */
+  sectorNames?: Record<string, string>;
+  sectorGates?: Record<string, string[]>;
 }
 
 export class GateDB extends Dexie {
