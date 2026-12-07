@@ -77,5 +77,5 @@ export function App() {
       />
     );
   // Si vence la sesión se pide iniciar sesión de nuevo; lo pendiente se conserva y se sube después.
-  return <Scanner gate={gate} auth={auth} onAuthLost={forget} onReconfigure={() => setStage('setup')} />;
+  return <Scanner gate={gate} onAuthLost={forget} onReconfigure={() => setStage('setup')} />;
 }

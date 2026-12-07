@@ -400,6 +400,8 @@ describe('sincronización de la app de puerta', () => {
     expect(snapRes.statusCode, snapRes.body).toBe(200);
     const snap = snapRes.json();
     expect(snap.tickets).toHaveLength(2); // la Puerta 1 acepta General y VIP
+    expect(Object.values(snap.sectorNames)).toContain('VIP');
+    expect(snap.sectorGates[w.generalSectorId].length).toBeGreaterThan(0);
     expect(snap.tickets.find((t: { holderName: string }) => t.holderName === 'Vera VIP')).toMatchObject({
       documentLast3: '123',
       status: 'issued',

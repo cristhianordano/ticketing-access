@@ -1,6 +1,7 @@
 import { ThemeSwitch } from '@acceso/design/ThemeSwitch';
 import { useEffect, useState } from 'react';
 import type { Gate } from '../core/gate';
+import { confirmLeave } from '../core/leave';
 import { type Auth, type GateContext, loadContext, makeApi } from '../core/session';
 
 const fmt = (iso: string) =>
@@ -13,17 +14,21 @@ export function Setup({ auth, gate, onDone, onLogout }: { auth: Auth; gate: Gate
   const [checkpointId, setCheckpointId] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` vuelve a pedir la lista al reintentar
   useEffect(() => {
+    setError('');
     loadContext(auth)
       .then((list) => {
         setEvents(list);
         const only = list.length === 1 ? list[0] : undefined;
         if (only) setEventId(only.id);
         if (only?.sessions.length === 1) setSessionId(only.sessions[0]?.id ?? '');
+        if (only?.checkpoints.length === 1) setCheckpointId(only.checkpoints[0]?.id ?? '');
       })
-      .catch((e: Error) => setError(e.message));
-  }, [auth]);
+      .catch((e: Error) => setError(e instanceof TypeError ? 'Sin internet.' : e.message));
+  }, [auth, attempt]);
 
   const event = events?.find((e) => e.id === eventId);
 
@@ -45,10 +50,8 @@ export function Setup({ auth, gate, onDone, onLogout }: { auth: Auth; gate: Gate
     <main className="screen">
       <ThemeSwitch className="screen-theme" />
       <div className="card">
-        <h1>Configurar celular</h1>
-        <p className="muted">
-          Sesión de {auth.name}. Elija dónde va a trabajar; se descargan las entradas para poder validar aunque se corte internet.
-        </p>
+        <h1>Elija su puerta</h1>
+        <p className="muted">{auth.name}</p>
         {!events && !error && <p>Cargando eventos…</p>}
         {events?.length === 0 && <p>No hay eventos abiertos.</p>}
         {events && events.length > 0 && (
@@ -104,10 +107,20 @@ export function Setup({ auth, gate, onDone, onLogout }: { auth: Auth; gate: Gate
             {error}
           </p>
         )}
+        {error && !events && (
+          <button type="button" onClick={() => setAttempt((n) => n + 1)}>
+            Reintentar
+          </button>
+        )}
         <button type="button" className="primary" disabled={!sessionId || !checkpointId || busy} onClick={download}>
-          {busy ? 'Descargando entradas…' : 'Descargar y empezar'}
+          {busy ? 'Descargando…' : 'Empezar'}
         </button>
-        <button type="button" className="link" onClick={onLogout}>
+        {gate.config && (
+          <button type="button" disabled={busy} onClick={onDone}>
+            Volver a {gate.config.checkpointName}
+          </button>
+        )}
+        <button type="button" className="link" onClick={() => confirmLeave() && onLogout()}>
           Cerrar sesión
         </button>
       </div>

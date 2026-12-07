@@ -127,6 +127,13 @@
       "when": 1796603582206,
       "tag": "0017_drop_user_role_functions",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796614798101,
+      "tag": "0018_checkpoint_sector_delete",
+      "breakpoints": true
     }
   ]
 }

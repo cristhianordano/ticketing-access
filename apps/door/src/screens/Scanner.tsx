@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AuthError, NetworkError } from '../core/api';
 import type { Alert, LocalTicket } from '../core/db';
 import type { Gate, GateResult } from '../core/gate';
-import { type Auth, db } from '../core/session';
+import { db } from '../core/session';
 import { feedback } from '../lib/feedback';
 import { useCamera } from '../lib/useCamera';
 
@@ -12,17 +12,7 @@ const SAME_CODE_MS = 3000;
 
 type Panel = null | 'search' | 'alerts';
 
-export function Scanner({
-  gate,
-  auth,
-  onAuthLost,
-  onReconfigure,
-}: {
-  gate: Gate;
-  auth: Auth;
-  onAuthLost: () => void;
-  onReconfigure: () => void;
-}) {
+export function Scanner({ gate, onAuthLost, onReconfigure }: { gate: Gate; onAuthLost: () => void; onReconfigure: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const [result, setResult] = useState<GateResult | null>(null);
   const [stats, setStats] = useState({ pending: 0, alerts: 0, enteredHere: 0 });
@@ -30,14 +20,20 @@ export function Scanner({
   const [panel, setPanel] = useState<Panel>(null);
   const busy = useRef(false);
   const last = useRef({ code: '', at: 0 });
+  /** Con una hoja abierta o un documento por revisar no se lee nada: el resultado no se vería. */
+  const paused = useRef(false);
   const hideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const cfg = gate.config;
+
+  const mustConfirm = result?.title === 'REVISE DOCUMENTO';
+  paused.current = panel !== null || mustConfirm;
 
   const show = useCallback((r: GateResult) => {
     feedback(r.tone);
     setResult(r);
     clearTimeout(hideTimer.current);
-    hideTimer.current = setTimeout(() => setResult(null), r.tone === 'ok' && r.verifyDocument === undefined ? 1800 : 3500); // con documento por comprobar, la pantalla dura más
+    // "Revise documento" queda hasta que el operario confirme.
+    if (r.title !== 'REVISE DOCUMENTO') hideTimer.current = setTimeout(() => setResult(null), r.tone === 'ok' ? 1800 : 3500);
   }, []);
 
   const refresh = useCallback(async () => setStats(await gate.stats()), [gate]);
@@ -61,7 +57,12 @@ export function Scanner({
     async (code: string) => {
       const now = Date.now();
       // Mientras se valida un QR no se lee otro, y el mismo QR no se repite por tenerlo delante de la cámara.
-      if (busy.current || (last.current.code === code && now - last.current.at < SAME_CODE_MS)) return;
+      // El plazo cuenta desde la última vez que se vio, así que dejarlo delante no vuelve a leerlo.
+      if (last.current.code === code && now - last.current.at < SAME_CODE_MS) {
+        last.current.at = now;
+        return;
+      }
+      if (busy.current || paused.current) return;
       busy.current = true;
       last.current = { code, at: now };
       await guarded(() => gate.scan(code));
@@ -70,7 +71,7 @@ export function Scanner({
     [gate, guarded],
   );
 
-  const { error, torch, toggleTorch } = useCamera(video, onCode);
+  const { error, torch, toggleTorch, retry } = useCamera(video, onCode);
 
   // Sincronización continua: sube lo pendiente y baja los cambios cada pocos segundos.
   useEffect(() => {
@@ -100,9 +101,20 @@ export function Scanner({
       <div className="frame" aria-hidden="true" />
 
       <header className="bar">
-        <div>
-          <strong>{cfg?.checkpointName}</strong>
-          <span className="muted"> · {cfg?.eventName}</span>
+        <div className="bar-top">
+          <h1>
+            {cfg?.checkpointName}
+            <span>{cfg?.eventName}</span>
+          </h1>
+          <button
+            type="button"
+            className="bar-change"
+            onClick={() => {
+              if (stats.pending === 0 || confirm(`¿Cambiar de puerta? ${stats.pending} sin subir (no se pierden).`)) onReconfigure();
+            }}
+          >
+            Cambiar puerta
+          </button>
         </div>
         <div className="pills">
           <span className={`pill ${online ? 'good' : 'warn'}`}>{online ? 'En línea' : 'Sin conexión'}</span>
@@ -116,9 +128,15 @@ export function Scanner({
       </header>
 
       {error && (
-        <p className="camera-error" role="alert">
-          {error}
-        </p>
+        <div className="camera-error" role="alert">
+          <p>{error}</p>
+          <button type="button" onClick={retry}>
+            Reintentar
+          </button>
+          <button type="button" onClick={() => setPanel('search')}>
+            Buscar por nombre
+          </button>
+        </div>
       )}
 
       <footer className="dock">
@@ -127,31 +145,22 @@ export function Scanner({
         </button>
         <div className="count" title="Ingresos en esta puerta">
           <strong>{stats.enteredHere}</strong>
-          <span>ingresos</span>
+          <span>ingresaron</span>
         </div>
         {torch.supported ? (
-          <button type="button" onClick={toggleTorch}>
+          <button type="button" aria-pressed={torch.on} onClick={toggleTorch}>
             {torch.on ? 'Apagar luz' : 'Luz'}
           </button>
         ) : (
           <span />
         )}
-        <button
-          type="button"
-          className="quiet"
-          onClick={() => {
-            if (stats.pending === 0 || confirm(`Hay ${stats.pending} escaneos sin subir. Se conservarán. ¿Cambiar de puerta?`))
-              onReconfigure();
-          }}
-        >
-          Cambiar
-        </button>
       </footer>
 
       {result && <ResultOverlay r={result} onClose={() => setResult(null)} />}
       {panel === 'search' && (
         <Search
           gate={gate}
+          online={online}
           onClose={() => setPanel(null)}
           onPick={(id) => {
             setPanel(null);
@@ -167,7 +176,6 @@ export function Scanner({
           }}
         />
       )}
-      <span className="who">{auth.name}</span>
     </main>
   );
 }
@@ -179,53 +187,83 @@ function ResultOverlay({ r, onClose }: { r: GateResult; onClose: () => void }) {
       <span className="result-title">{r.title}</span>
       {r.holder && <span className="result-holder">{r.holder}</span>}
       {r.sector && <span className="result-detail">{r.sector}</span>}
-      {r.verifyDocument !== undefined && (
+      {r.verifyDocument ? (
         <span className="doc-check">
-          PEDIR DOCUMENTO
-          {r.verifyDocument ? <strong>Termina en {r.verifyDocument}</strong> : null}
+          Termina en <strong>{r.verifyDocument}</strong>
         </span>
-      )}
+      ) : null}
       {r.detail && <span className="result-detail">{r.detail}</span>}
-      {r.offline && <span className="tag">Sin conexión: se confirmará después</span>}
+      {r.offline && <span className="tag">Sin conexión</span>}
+      {r.title === 'REVISE DOCUMENTO' && <span className="result-next">Documento revisado: toque para seguir</span>}
+      {r.tone !== 'ok' && r.title !== 'REVISE DOCUMENTO' && <span className="result-next">Toque para seguir</span>}
     </button>
   );
 }
 
-function Search({ gate, onClose, onPick }: { gate: Gate; onClose: () => void; onPick: (ticketId: string) => void }) {
+function Search({
+  gate,
+  online,
+  onClose,
+  onPick,
+}: {
+  gate: Gate;
+  online: boolean;
+  onClose: () => void;
+  onPick: (ticketId: string) => void;
+}) {
   const [q, setQ] = useState('');
   const [hits, setHits] = useState<{ ticket: LocalTicket; entered: boolean }[]>([]);
+  const [asking, setAsking] = useState('');
   useEffect(() => {
-    gate.search(q).then(setHits);
+    let stale = false;
+    setAsking('');
+    gate.search(q).then((found) => !stale && setHits(found));
+    return () => {
+      stale = true;
+    };
   }, [q, gate]);
 
   return (
     <div className="sheet">
       <div className="sheet-head">
         <h2>Buscar entrada</h2>
-        <button type="button" className="quiet" onClick={onClose}>
+        <button type="button" onClick={onClose}>
           Cerrar
         </button>
       </div>
-      <p className="muted">Para QR dañados. Escriba el nombre o los últimos 3 dígitos del documento y verifique la identidad en persona.</p>
-      {/* biome-ignore lint/a11y/noAutofocus: la hoja se abre solo para escribir; en el celular abre el teclado de inmediato */}
-      <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nombre o últimos 3 dígitos" />
+      <label>
+        Nombre o 3 últimos del documento
+        {/* biome-ignore lint/a11y/noAutofocus: la hoja se abre solo para escribir; en el celular abre el teclado de inmediato */}
+        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} />
+      </label>
+      {!online && <p className="muted">Sin internet no se puede dejar pasar desde aquí.</p>}
       <ul className="list">
         {hits.map(({ ticket, entered }) => (
           <li key={ticket.id}>
             <div>
               <strong>{ticket.holderName}</strong>
-              <span className="muted"> · doc. …{ticket.documentLast3}</span>
+              <span className="muted"> · …{ticket.documentLast3}</span>
             </div>
             {entered ? (
               <span className="pill bad">Ya ingresó</span>
+            ) : asking === ticket.id ? (
+              <fieldset className="confirm-row">
+                <legend>¿Vio el documento?</legend>
+                <button type="button" onClick={() => setAsking('')}>
+                  No
+                </button>
+                <button type="button" className="primary" onClick={() => onPick(ticket.id)}>
+                  Sí, dejar pasar
+                </button>
+              </fieldset>
             ) : (
-              <button type="button" className="primary small" onClick={() => onPick(ticket.id)}>
+              <button type="button" className="primary small" disabled={!online} onClick={() => setAsking(ticket.id)}>
                 Dejar pasar
               </button>
             )}
           </li>
         ))}
-        {q.trim().length >= 2 && hits.length === 0 && <li className="muted">Sin resultados en esta puerta</li>}
+        {q.trim().length >= 2 && hits.length === 0 && <li className="muted">No aparece. Llame al supervisor.</li>}
       </ul>
     </div>
   );
@@ -234,21 +272,26 @@ function Search({ gate, onClose, onPick }: { gate: Gate; onClose: () => void; on
 function Alerts({ onClose }: { onClose: () => void }) {
   const [items, setItems] = useState<Alert[]>([]);
   useEffect(() => {
-    db.alerts.toArray().then(setItems);
+    db.alerts.toArray().then((all) => setItems(all.sort((a, b) => b.at.localeCompare(a.at))));
   }, []);
   return (
     <div className="sheet">
       <div className="sheet-head">
-        <h2>Avisos para el supervisor</h2>
-        <button type="button" className="quiet" onClick={onClose}>
+        <h2>Avisos</h2>
+        <button type="button" onClick={onClose}>
           Cerrar
         </button>
       </div>
+      <p className="muted">Muéstrelos a su supervisor.</p>
       <ul className="list">
         {items.map((a) => (
-          <li key={a.scanId}>
+          <li key={a.scanId} className={a.seen ? 'seen' : undefined}>
             <div>
               <strong>{a.holder}</strong>
+              <span className="muted">
+                {' '}
+                · {new Date(a.at).toLocaleTimeString('es-PY', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}
+              </span>
               <div className="muted">{a.message}</div>
             </div>
           </li>
@@ -258,11 +301,11 @@ function Alerts({ onClose }: { onClose: () => void }) {
         type="button"
         className="primary"
         onClick={async () => {
-          await db.alerts.clear();
-          setItems([]);
+          await db.alerts.toCollection().modify({ seen: true });
+          onClose();
         }}
       >
-        Enterado, limpiar avisos
+        Visto
       </button>
     </div>
   );
