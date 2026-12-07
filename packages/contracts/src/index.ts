@@ -113,6 +113,16 @@ export const updateRateRequest = z.object({
 });
 export const sectorPolicyRequest = z.object({ requireDocument: z.boolean() });
 
+const grant = z.object({ role: z.enum(roles), eventId: uuid.nullable().default(null), expiresAt: isoDate.nullable().optional() });
+const grants = z.array(grant).min(1).max(50);
+export const inviteUserRequest = z.object({
+  name,
+  email: z.string().trim().toLowerCase().email().max(200),
+  grants,
+  expiresAt: isoDate.nullable().optional(),
+});
+export const setGrantsRequest = z.object({ grants: z.array(grant).max(50) });
+
 const pin = z.string().regex(/^\d{4,8}$/, 'El PIN debe tener de 4 a 8 números');
 const password = z.string().min(8, 'La contraseña debe tener al menos 8 caracteres').max(200);
 /** La puerta entra con PIN numérico; el resto con contraseña. */

@@ -1,3 +1,4 @@
+import type { Permission } from '@acceso/contracts';
 import { SectorPlate } from '@acceso/design/SectorPlate';
 import { useState } from 'react';
 import { Dialog } from '../components/Dialog';
@@ -16,13 +17,13 @@ interface Hit {
 }
 type Action = { kind: 'reissue' | 'rename' | 'void'; hit: Hit };
 
-export function Support({ role }: { role: string }) {
+export function Support({ permissions }: { permissions: Permission[] }) {
   const [q, setQ] = useState('');
   const [hits, setHits] = useState<Hit[]>();
   const [error, setError] = useState('');
   const [action, setAction] = useState<Action | null>(null);
-  const canVoid = role === 'supervisor' || role === 'admin';
-  const canRename = canVoid || role === 'support';
+  const canVoid = permissions.includes('ticket.void');
+  const canRename = permissions.includes('ticket.rename');
 
   async function search(e?: React.FormEvent) {
     e?.preventDefault();

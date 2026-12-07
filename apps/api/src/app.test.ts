@@ -13,14 +13,20 @@ afterAll(async () => {
 });
 
 it('/health responde ok con la base arriba', async () => {
-  const res = await (await buildApp({ db: t.db, keys: { secretKey: () => undefined } })).inject({ method: 'GET', url: '/health' });
+  const res = await (await buildApp({ devLogin: true, db: t.db, keys: { secretKey: () => undefined } })).inject({
+    method: 'GET',
+    url: '/health',
+  });
   expect(res.statusCode).toBe(200);
   expect(res.json()).toEqual({ status: 'ok' });
 });
 
 it('/health responde 503 si la base cae', async () => {
   const dead = createDb('postgres://postgres:pw@127.0.0.1:1/acceso');
-  const res = await (await buildApp({ db: dead.db, keys: { secretKey: () => undefined } })).inject({ method: 'GET', url: '/health' });
+  const res = await (await buildApp({ devLogin: true, db: dead.db, keys: { secretKey: () => undefined } })).inject({
+    method: 'GET',
+    url: '/health',
+  });
   expect(res.statusCode).toBe(503);
   await dead.pool.end();
 });

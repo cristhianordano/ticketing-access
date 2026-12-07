@@ -1,3 +1,4 @@
+import type { Permission } from '@acceso/contracts';
 import { useEffect, useState } from 'react';
 import { Confirm } from '../components/Confirm';
 import { Dialog } from '../components/Dialog';
@@ -20,9 +21,9 @@ export function Shift({
   shift,
   unverified,
   onChange,
-  role,
+  permissions,
 }: {
-  role: string;
+  permissions: Permission[];
   shift: ShiftSummary | null | undefined;
   /** No se pudo consultar el turno: no se ofrece abrir uno nuevo, podría haber otro abierto. */
   unverified?: boolean;
@@ -34,7 +35,7 @@ export function Shift({
   const [report, setReport] = useState<Report>();
   const [confirming, setConfirming] = useState(false);
   // Efectivo con que abre caja el personal de venta. Solo el administrador lo cambia, y solo él escribe el monto al abrir.
-  const isAdmin = role === 'admin';
+  const isAdmin = permissions.includes('shift.manage_opening');
   const [standard, setStandard] = useState<number>();
   const [saved, setSaved] = useState(false);
   // Corrección del efectivo inicial del turno abierto (solo administrador). Valor en edición, o null si no se está editando.

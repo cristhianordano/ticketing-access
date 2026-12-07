@@ -71,8 +71,13 @@ export const appUser = identity.table(
     id: id(),
     organizerId: organizerId().references(() => organizer.id),
     name: text('name').notNull(),
-    document: text('document').notNull(),
+    /** Documento de identidad. Solo es el usuario de acceso en desarrollo; con Google puede faltar. */
+    document: text('document'),
     role: text('role').notNull(),
+    /** Correo invitado, en minúsculas. */
+    email: text('email'),
+    /** Identificador estable de la cuenta de Google. Vacío hasta que se acepta la invitación. */
+    googleSub: text('google_sub'),
     passwordHash: text('password_hash'),
     pinHash: text('pin_hash'),
     active: boolean('active').notNull().default(true),
@@ -82,6 +87,8 @@ export const appUser = identity.table(
   },
   (t) => [
     unique('app_user_org_document_uq').on(t.organizerId, t.document),
+    unique('app_user_org_email_uq').on(t.organizerId, t.email),
+    unique('app_user_org_google_uq').on(t.organizerId, t.googleSub),
     check('app_user_role_ck', sql`${t.role} in ('admin','cashier','gate','supervisor','support','auditor','external_organizer')`),
   ],
 );
@@ -120,11 +127,31 @@ export const session = identity.table(
       .notNull()
       .references(() => appUser.id),
     tokenHash: bytea('token_hash').notNull().unique(),
+    /** 'google' o 'password' (solo desarrollo). */
+    authMethod: text('auth_method').notNull().default('password'),
     createdAt: createdAt(),
     expiresAt: ts('expires_at').notNull(),
     revokedAt: ts('revoked_at'),
   },
   (t) => [index('session_user_idx').on(t.userId)],
+);
+
+/** Enlace de un solo uso para vincular una cuenta de Google. Solo se guarda su hash. */
+export const invitation = identity.table(
+  'invitation',
+  {
+    id: id(),
+    organizerId: organizerId().references(() => organizer.id),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => appUser.id),
+    tokenHash: bytea('token_hash').notNull().unique(),
+    expiresAt: ts('expires_at').notNull(),
+    usedAt: ts('used_at'),
+    createdBy: uuid('created_by').references(() => appUser.id),
+    createdAt: createdAt(),
+  },
+  (t) => [index('invitation_user_idx').on(t.userId)],
 );
 
 export const device = identity.table('device', {

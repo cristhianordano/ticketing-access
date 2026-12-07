@@ -13,6 +13,7 @@ import {
   createUserRequest,
   createVenueRequest,
   eventsWith,
+  inviteUserRequest,
   loginRequest,
   manualScanRequest,
   openingAmountRequest,
@@ -29,6 +30,7 @@ import {
   saleRequest,
   scanRequest,
   sectorPolicyRequest,
+  setGrantsRequest,
   syncQuery,
   syncScansRequest,
   updateEventRequest,
@@ -53,6 +55,7 @@ import { closeShift, correctOpening, currentShift, openingDefault, openShift, se
 import { saleCatalog } from './modules/catalog';
 import * as usersAdmin from './modules/identity/admin';
 import { type AuthUser, authenticate, login, logout } from './modules/identity/auth';
+import { APPS, type GoogleDeps, googleRoutes } from './modules/identity/google';
 import { eventOf, type Resource } from './modules/identity/scope';
 import {
   assignNumbers,
@@ -82,6 +85,10 @@ export interface AppDeps {
   sessionTtlHours?: number;
   loginRateMax?: number;
   secureCookies?: boolean;
+  /** Acceso con documento y clave (desarrollo y pruebas). */
+  devLogin?: boolean;
+  google?: GoogleDeps;
+  publicUrl?: string;
   logger?: boolean;
 }
 
@@ -109,7 +116,6 @@ const STATUS: Record<DomainError['code'], number> = {
 
 z.config(z.locales.es()); // mensajes de validación en español, porque los lee el operario
 
-const COOKIE = 'session';
 const uuidSchema = z.string().uuid();
 
 export async function buildApp(deps: AppDeps) {
@@ -120,6 +126,11 @@ export async function buildApp(deps: AppDeps) {
   await app.register(compress); // la descarga inicial de un estadio pesa varios MB
   await app.register(cookie);
   await app.register(rateLimit, { global: false });
+
+  const publicUrl = (deps.publicUrl ?? 'https://localhost:8443').replace(/\/$/, '');
+  const secureCookies = deps.secureCookies ?? false;
+  /** La puerta usa su propia cookie para no pisar la sesión del panel en el mismo equipo. */
+  const cookieOf = (req: FastifyRequest) => APPS[req.headers['x-acceso-app'] === 'puerta' ? 'puerta' : 'panel'].cookie;
 
   // Errores en formato RFC 9457 (Problem Details). `detail` está en español porque lo lee el operario.
   const problem = (reply: FastifyReply, status: number, code: string, detail: string) =>
@@ -161,7 +172,7 @@ export async function buildApp(deps: AppDeps) {
   const guard = (permission?: Permission, scope?: Scope) =>
     async function requirePermission(req: FastifyRequest) {
       const header = req.headers.authorization;
-      const token = header?.startsWith('Bearer ') ? header.slice(7) : req.cookies[COOKIE];
+      const token = header?.startsWith('Bearer ') ? header.slice(7) : req.cookies[cookieOf(req)];
       const user = token ? await authenticate(db, token) : null;
       if (!user) throw new DomainError('UNAUTHENTICATED', 'Inicie sesión');
       req.auth = user;
@@ -192,7 +203,14 @@ export async function buildApp(deps: AppDeps) {
     }
   });
 
+  const devOnly = () => {
+    if (!deps.devLogin) throw new DomainError('NOT_FOUND', 'El acceso con contraseña no está disponible');
+  };
+
   // ---------- sesión ----------
+  app.get('/v1/auth/config', async () => ({ google: !!deps.google, devLogin: !!deps.devLogin }));
+  if (deps.google) googleRoutes(app, { db, google: deps.google, publicUrl, secureCookies, ttlHours });
+
   app.post(
     '/v1/auth/login',
     {
@@ -208,13 +226,14 @@ export async function buildApp(deps: AppDeps) {
       },
     },
     async (req, reply) => {
+      devOnly();
       const body = loginRequest.parse(req.body);
       const result = await login(db, body, ttlHours);
       if (!result) throw new DomainError('UNAUTHENTICATED', 'Documento o clave incorrectos');
-      reply.setCookie(COOKIE, result.token, {
+      reply.setCookie(cookieOf(req), result.token, {
         httpOnly: true,
         sameSite: 'strict',
-        secure: deps.secureCookies ?? false,
+        secure: secureCookies,
         path: '/',
         expires: result.expiresAt,
       });
@@ -236,7 +255,7 @@ export async function buildApp(deps: AppDeps) {
 
   app.post('/v1/auth/logout', { preHandler: guard() }, async (req, reply) => {
     await logout(db, me(req));
-    reply.clearCookie(COOKIE, { path: '/' });
+    reply.clearCookie(cookieOf(req), { path: '/' });
     return reply.code(204).send();
   });
 
@@ -412,13 +431,27 @@ export async function buildApp(deps: AppDeps) {
   app.get('/v1/admin/users', { preHandler: guard('user.manage') }, async (req) => ({
     users: await usersAdmin.listUsers(db, me(req).organizerId),
   }));
-  app.post('/v1/admin/users', { preHandler: guard('user.manage') }, async (req, reply) =>
-    created(reply, await usersAdmin.createUser(db, ctx(req), createUserRequest.parse(req.body))),
+  const invitationLink = (token: string) => `${publicUrl}/?invitacion=${token}`;
+  app.post('/v1/admin/invitations', { preHandler: guard('user.manage') }, async (req, reply) => {
+    const { id, token } = await usersAdmin.inviteUser(db, ctx(req), inviteUserRequest.parse(req.body));
+    return created(reply, { id, link: invitationLink(token) });
+  });
+  app.post('/v1/admin/users/:id/invitation', { preHandler: guard('user.manage') }, async (req) => {
+    const { id, token } = await usersAdmin.reinvite(db, ctx(req), idParam(req));
+    return { id, link: invitationLink(token) };
+  });
+  app.put('/v1/admin/users/:id/grants', { preHandler: guard('user.manage') }, async (req) =>
+    usersAdmin.setGrants(db, ctx(req), idParam(req), setGrantsRequest.parse(req.body).grants),
   );
+  app.post('/v1/admin/users', { preHandler: guard('user.manage') }, async (req, reply) => {
+    devOnly();
+    return created(reply, await usersAdmin.createUser(db, ctx(req), createUserRequest.parse(req.body)));
+  });
   app.patch('/v1/admin/users/:id', { preHandler: guard('user.manage') }, async (req) =>
     usersAdmin.updateUser(db, ctx(req), idParam(req), updateUserRequest.parse(req.body)),
   );
   app.post('/v1/admin/users/:id/reset-secret', { preHandler: guard('user.manage') }, async (req, reply) => {
+    devOnly();
     const { secret } = resetSecretRequest.parse(req.body);
     const id = idParam(req);
     const role = (await usersAdmin.listUsers(db, me(req).organizerId)).find((u) => u.id === id)?.role;

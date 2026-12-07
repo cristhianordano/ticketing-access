@@ -85,6 +85,20 @@
       "when": 1796602764406,
       "tag": "0011_rbac_functions",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796603128414,
+      "tag": "0012_google_login",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796603129059,
+      "tag": "0013_google_login_functions",
+      "breakpoints": true
     }
   ]
 }

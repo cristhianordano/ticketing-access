@@ -42,7 +42,7 @@ async function lockNumbers(tx: Tx, eventId: string, numbers: number[]) {
   return rows;
 }
 
-async function checkCashier(tx: Tx, organizerId: string, cashierId: string, eventId: string) {
+async function checkCashier(tx: Tx, cashierId: string, eventId: string) {
   const [u] = await tx.select().from(appUser).where(eq(appUser.id, cashierId));
   if (!u || !u.active) throw new DomainError('NOT_FOUND', 'El cajero no existe o está desactivado');
   const grants = await tx.execute(sql`
@@ -56,7 +56,7 @@ async function checkCashier(tx: Tx, organizerId: string, cashierId: string, even
 export function assignNumbers(db: Db, ctx: Actor, i: { eventId: string; cashierId: string; numbers: number[] }) {
   const numbers = uniqueNumbers(i.numbers);
   return withTenant(db, ctx.organizerId, async (tx) => {
-    await checkCashier(tx, ctx.organizerId, i.cashierId, i.eventId);
+    await checkCashier(tx, i.cashierId, i.eventId);
     const rows = await lockNumbers(tx, i.eventId, numbers);
     const busy = rows.filter((r) => r.status !== 'available');
     if (busy.length > 0) {

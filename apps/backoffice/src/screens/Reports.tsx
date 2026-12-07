@@ -1,3 +1,4 @@
+import type { Permission } from '@acceso/contracts';
 import { SectorPlate } from '@acceso/design/SectorPlate';
 import { useEffect, useState } from 'react';
 import { EventPicker } from '../components/EventPicker';
@@ -41,7 +42,7 @@ const REASON: Record<string, string> = {
 };
 const n = fmtInt;
 
-export function Reports({ role }: { role: string }) {
+export function Reports({ permissions }: { permissions: Permission[] }) {
   const [eventId, setEventId] = useState('');
   const [report, setReport] = useState<EventReport>();
   const [cash, setCash] = useState<CashRow[]>();
@@ -49,8 +50,8 @@ export function Reports({ role }: { role: string }) {
   const [cashTries, setCashTries] = useState(0);
   const [error, setError] = useState('');
   // Solo administración y contabilidad bajan listas con nombres y documentos (la API también lo exige).
-  const canExport = role === 'admin' || role === 'auditor';
-  const canSeeCash = role !== 'external_organizer';
+  const canExport = permissions.includes('report.export');
+  const canSeeCash = permissions.includes('report.cash');
 
   useEffect(() => {
     if (!eventId) return;

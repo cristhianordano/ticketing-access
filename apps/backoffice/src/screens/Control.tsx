@@ -1,3 +1,4 @@
+import type { Permission } from '@acceso/contracts';
 import { useCallback, useEffect, useState } from 'react';
 import { LoadError } from '../components/LoadError';
 import { Skeleton } from '../components/Skeleton';
@@ -26,14 +27,16 @@ interface Board {
 interface UserRow {
   id: string;
   name: string;
-  role: string;
+  grants: { role: string }[];
   active: boolean;
 }
 
 const errText = (e: unknown) => (e instanceof ApiProblem ? e.message : 'Error inesperado');
 
 /** Control de entradas físicas: qué números tiene cada cajero, cuántos vendió y cuánto debe rendir. */
-export function Control({ role }: { role: string }) {
+export function Control({ permissions }: { permissions: Permission[] }) {
+  // Para elegir a quién entregar hace falta ver la lista de usuarios.
+  const canAssign = permissions.includes('user.manage');
   const [events, setEvents] = useState<SaleEvent[]>();
   const [eventId, setEventId] = useState('');
   const [board, setBoard] = useState<Board>();
@@ -53,12 +56,14 @@ export function Control({ role }: { role: string }) {
         if (open[0]) setEventId(open[0].id);
       })
       .catch((e) => setMsg({ ok: false, text: errText(e) }));
-    if (role === 'admin') {
+    if (canAssign) {
       api<{ users: UserRow[] }>('/v1/admin/users')
-        .then(({ users }) => setPeople(users.filter((u) => u.active && (u.role === 'cashier' || u.role === 'supervisor'))))
+        .then(({ users }) =>
+          setPeople(users.filter((u) => u.active && u.grants.some((g) => g.role === 'cashier' || g.role === 'supervisor'))),
+        )
         .catch(() => setPeople([]));
     }
-  }, [role, tries]);
+  }, [canAssign, tries]);
 
   const refresh = useCallback(async (id: string) => {
     if (!id) return;
@@ -151,9 +156,9 @@ export function Control({ role }: { role: string }) {
 
       <article className="panel">
         <h2>Entregar números a un puesto</h2>
-        {people.length === 0 && role === 'admin' && <p className="muted">No hay cajeros activos. Cree los usuarios en Usuarios.</p>}
-        {role !== 'admin' && <p className="muted">Solo administración puede entregar números a un puesto.</p>}
-        {role === 'admin' && (
+        {people.length === 0 && canAssign && <p className="muted">No hay cajeros activos. Cree los usuarios en Usuarios.</p>}
+        {!canAssign && <p className="muted">Solo administración puede entregar números a un puesto.</p>}
+        {canAssign && (
           <>
             <div className="two">
               <label>

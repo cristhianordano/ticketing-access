@@ -13,7 +13,7 @@ const secrets = new Map<string, Uint8Array>();
 
 beforeAll(async () => {
   t = await startTestDb();
-  app = await buildApp({ db: t.db, keys: { secretKey: (org) => secrets.get(org) }, loginRateMax: 1000 });
+  app = await buildApp({ devLogin: true, db: t.db, keys: { secretKey: (org) => secrets.get(org) }, loginRateMax: 1000 });
 });
 afterAll(async () => {
   await app.close();
@@ -145,7 +145,7 @@ describe('sesión', () => {
   });
 
   it('frena la fuerza bruta de un PIN', async () => {
-    const limited = await buildApp({ db: t.db, keys: { secretKey: () => undefined }, loginRateMax: 3 });
+    const limited = await buildApp({ devLogin: true, db: t.db, keys: { secretKey: () => undefined }, loginRateMax: 3 });
     const w = await world();
     const attempt = () =>
       limited.inject({ method: 'POST', url: '/v1/auth/login', payload: { organizer: w.slug, document: DOCS.gate, secret: '0000' } });

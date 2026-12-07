@@ -1,3 +1,5 @@
+import type { Grant, Permission } from '@acceso/contracts';
+
 /** Error del servidor ya traducido: `detail` está en español y se puede mostrar tal cual. */
 export class ApiProblem extends Error {
   constructor(
@@ -41,7 +43,8 @@ export const when = (iso: string) =>
 export interface User {
   userId: string;
   name: string;
-  role: string;
+  grants: Grant[];
+  permissions: Permission[];
 }
 export interface PrintableTicket {
   ticketId: string;

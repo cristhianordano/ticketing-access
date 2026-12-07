@@ -70,3 +70,12 @@ export function eventsWith(grants: readonly Grant[], p: Permission): string[] | 
 /** Permisos que tiene en algún lado: solo para ordenar la interfaz. */
 export const permissionsOf = (grants: readonly Grant[]): Permission[] =>
   (Object.keys(PERMISSIONS) as Permission[]).filter((p) => canAnywhere(grants, p));
+
+/** Motivos con que el servidor devuelve a la pantalla de inicio tras pasar por Google (`?error=`). */
+export const LOGIN_ERRORS: Record<string, string> = {
+  sin_acceso: 'Esa cuenta de Google no tiene acceso. Pida una invitación a su administrador.',
+  invitacion_invalida: 'La invitación ya se usó o venció. Pida un enlace nuevo.',
+  otro_correo: 'Entró con una cuenta distinta a la invitada. Elija la cuenta del correo que recibió la invitación.',
+  vencido: 'El inicio de sesión tardó demasiado. Intente de nuevo.',
+  google: 'No se pudo completar el inicio con Google. Intente de nuevo.',
+};

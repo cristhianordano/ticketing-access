@@ -1,9 +1,12 @@
 import { buildApp } from './app';
-import { loadConfig } from './config';
+import { checkAuthConfig, loadConfig } from './config';
 import { createDb } from './db/client';
+import { oidcProvider } from './modules/identity/oidc';
 import { keyStoreFromFile } from './modules/tickets/keys';
 
 const config = loadConfig();
+checkAuthConfig(config);
+const { GOOGLE_CLIENT_ID: clientId, GOOGLE_CLIENT_SECRET: clientSecret } = config;
 const { db, pool } = createDb(config.DATABASE_URL);
 const app = await buildApp({
   db,
@@ -17,7 +20,13 @@ const app = await buildApp({
   },
   sessionTtlHours: config.SESSION_TTL_HOURS,
   loginRateMax: config.LOGIN_RATE_MAX,
-  secureCookies: config.NODE_ENV === 'production',
+  secureCookies: config.NODE_ENV === 'production' || config.PUBLIC_URL.startsWith('https://'),
+  publicUrl: config.PUBLIC_URL,
+  devLogin: config.AUTH_DEV_LOGIN,
+  google:
+    clientId && clientSecret
+      ? { provider: oidcProvider({ issuer: config.OIDC_ISSUER, clientId, clientSecret }), secret: clientSecret }
+      : undefined,
   logger: true,
 });
 
