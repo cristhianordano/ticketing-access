@@ -133,6 +133,17 @@ export async function seedWorld(db: Db, opts: { quota?: number; maxPerDocument?:
       passwordHash: await hashSecret(SECRETS.support),
     },
   ]);
+  await db.insert(s.roleAssignment).values(
+    (
+      [
+        [cashierId, 'cashier'],
+        [gateUserId, 'gate'],
+        [supervisorId, 'supervisor'],
+        [adminId, 'admin'],
+        [supportId, 'support'],
+      ] as const
+    ).map(([userId, role]) => ({ id: uuidv7(), organizerId, userId, role })),
+  );
   if (opts.openShifts !== false) {
     await db.insert(s.cashShift).values([
       { id: uuidv7(), organizerId, userId: cashierId },

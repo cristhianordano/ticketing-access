@@ -53,6 +53,12 @@ beforeAll(async () => {
   ] as const) {
     await call(admin, 'POST', '/v1/admin/users', { name: role, document, role, secret: 'clave-larga-1' });
   }
+  // El organizador externo solo ve los eventos que se le asignan.
+  await t.pool.query(
+    `insert into identity.role_assignment (id, organizer_id, user_id, role, event_id)
+     select gen_random_uuid(), organizer_id, id, 'external_organizer', $1 from identity.app_user where organizer_id = $2 and document = '9102'`,
+    [w.eventId, w.organizerId],
+  );
   const tokens = {
     admin,
     cashier: await loginAs(w, 'cashier'),
@@ -117,7 +123,7 @@ beforeAll(async () => {
   });
 
   await call(tokens.supervisor, 'POST', `/v1/tickets/${tickets.F?.ticketId}/void`, { reason: 'Devolución', refund: { method: 'cash' } });
-  await call(tokens.supervisor, 'POST', `/v1/tickets/${tickets.E?.ticketId}/void`, { reason: 'Error de carga' });
+  await call(tokens.admin, 'POST', `/v1/tickets/${tickets.E?.ticketId}/void`, { reason: 'Error de carga' });
   sc = { w, tokens, tickets };
 });
 

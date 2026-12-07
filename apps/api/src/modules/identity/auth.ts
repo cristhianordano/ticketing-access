@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import type { Grant } from '@acceso/contracts';
 import { hash, verify } from '@node-rs/argon2';
 import { eq, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
@@ -23,6 +24,8 @@ export interface AuthUser {
   organizerId: string;
   name: string;
   role: string;
+  /** Asignaciones vigentes: de aquí salen los permisos. */
+  grants: Grant[];
 }
 
 type LookupRow = {
@@ -43,7 +46,7 @@ export async function login(
   db: Db,
   input: { organizer: string; document: string; secret: string },
   ttlHours: number,
-): Promise<{ token: string; expiresAt: Date; user: Omit<AuthUser, 'sessionId'> } | null> {
+): Promise<{ token: string; expiresAt: Date; user: Omit<AuthUser, 'sessionId' | 'grants'> } | null> {
   const rows = await asApp(
     db,
     async (tx) => (await tx.execute<LookupRow>(sql`select * from identity.auth_lookup(${input.organizer}, ${input.document})`)).rows,
@@ -68,13 +71,15 @@ export async function authenticate(db: Db, token: string): Promise<AuthUser | nu
     db,
     async (tx) =>
       (
-        await tx.execute<{ session_id: string; user_id: string; organizer_id: string; name: string; role: string }>(
+        await tx.execute<{ session_id: string; user_id: string; organizer_id: string; name: string; role: string; grants: Grant[] }>(
           sql`select * from identity.session_lookup(${sha256(token)})`,
         )
       ).rows,
   );
   const r = rows[0];
-  return r ? { sessionId: r.session_id, userId: r.user_id, organizerId: r.organizer_id, name: r.name, role: r.role } : null;
+  return r
+    ? { sessionId: r.session_id, userId: r.user_id, organizerId: r.organizer_id, name: r.name, role: r.role, grants: r.grants }
+    : null;
 }
 
 export async function logout(db: Db, user: AuthUser): Promise<void> {

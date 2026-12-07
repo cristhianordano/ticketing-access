@@ -37,6 +37,10 @@ export async function voidTicket(db: Db, i: VoidInput): Promise<{ ticketId: stri
   const reason = needReason(i.reason);
   return withTenant(db, i.organizerId, async (tx) => {
     const t = await lockEditable(tx, i.ticketId);
+    // Separación de funciones: quien cobró no anula (es la vía clásica para quedarse con el efectivo).
+    const [sold] = await tx.select({ sellerId: order.sellerId }).from(order).where(eq(order.id, t.orderId));
+    if (sold?.sellerId === i.actorId)
+      throw new DomainError('FORBIDDEN', 'No puede anular una venta que usted mismo hizo. Pídalo a otro supervisor o administrador.');
     await tx.update(ticket).set({ status: 'void', voidReason: reason, updatedAt: new Date() }).where(eq(ticket.id, t.id));
     await tx
       .update(rate)

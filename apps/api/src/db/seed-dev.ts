@@ -56,6 +56,14 @@ await db.insert(s.appUser).values([
     passwordHash: await hashSecret('super-demo'),
   },
 ]);
+await db.insert(s.roleAssignment).values(
+  (await db.select().from(s.appUser).where(eq(s.appUser.organizerId, id.org))).map((u) => ({
+    id: uuidv7(),
+    organizerId: id.org,
+    userId: u.id,
+    role: u.role,
+  })),
+);
 await db.insert(s.venue).values({ id: id.venue, organizerId: id.org, name: 'Estadio Demo' });
 await db.insert(s.sector).values([
   { id: id.general, organizerId: id.org, venueId: id.venue, name: 'General', capacity: 5000 },

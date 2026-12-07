@@ -86,6 +86,30 @@ export const appUser = identity.table(
   ],
 );
 
+/** Un rol en todo el organizador (sin evento) o en un evento, con vencimiento opcional. Revocar no borra. */
+export const roleAssignment = identity.table(
+  'role_assignment',
+  {
+    id: id(),
+    organizerId: organizerId().references(() => organizer.id),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => appUser.id),
+    role: text('role').notNull(),
+    /** Vacío = todo el organizador. La referencia al evento se declara en la migración (evento se define más abajo). */
+    eventId: uuid('event_id'),
+    expiresAt: ts('expires_at'),
+    grantedBy: uuid('granted_by').references(() => appUser.id),
+    revokedAt: ts('revoked_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('role_assignment_user_idx').on(t.userId),
+    check('role_assignment_role_ck', sql`${t.role} in ('admin','cashier','gate','supervisor','support','auditor','external_organizer')`),
+    check('role_assignment_external_ck', sql`${t.role} <> 'external_organizer' or ${t.eventId} is not null`),
+  ],
+);
+
 /** Solo se guarda el hash del token: una filtración de la base no entrega sesiones válidas. */
 export const session = identity.table(
   'session',

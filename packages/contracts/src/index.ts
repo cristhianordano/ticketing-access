@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { roles } from './permissions';
 
 // Contratos de la API v1. Los usan el servidor (validación) y las apps (formularios y tipos).
 
@@ -13,8 +14,7 @@ export const loginRequest = z.object({
   secret: z.string().min(4).max(200),
 });
 
-export const roles = ['admin', 'cashier', 'gate', 'supervisor', 'support', 'auditor', 'external_organizer'] as const;
-export type Role = (typeof roles)[number];
+export * from './permissions';
 
 /** `openingAmount` solo lo puede indicar el administrador; el resto abre con el efectivo predeterminado. */
 export const openShiftRequest = z.object({ openingAmount: z.number().int().min(0).optional() });

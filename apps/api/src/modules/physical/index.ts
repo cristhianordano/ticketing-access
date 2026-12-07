@@ -13,11 +13,11 @@ import { record } from '../audit';
 export interface Actor {
   organizerId: string;
   actorId: string;
-  role: string;
+  /** Puede mover números de cualquier puesto (supervisión). */
+  staff: boolean;
 }
 
 const MAX_PER_CALL = 500;
-const STAFF = ['admin', 'supervisor'];
 
 function uniqueNumbers(numbers: number[]): number[] {
   if (numbers.length < 1 || numbers.length > MAX_PER_CALL)
@@ -45,8 +45,10 @@ async function lockNumbers(tx: Tx, eventId: string, numbers: number[]) {
 async function checkCashier(tx: Tx, organizerId: string, cashierId: string) {
   const [u] = await tx.select().from(appUser).where(eq(appUser.id, cashierId));
   if (!u || !u.active) throw new DomainError('NOT_FOUND', 'El cajero no existe o está desactivado');
-  if (u.role !== 'cashier' && u.role !== 'supervisor')
-    throw new DomainError('INVALID_REQUEST', 'Solo cajeros o supervisores reciben puestos de entradas');
+  const grants = await tx.execute(sql`
+    select 1 from identity.role_assignment
+    where user_id = ${cashierId} and role in ('cashier','supervisor') and revoked_at is null and (expires_at is null or expires_at > now())`);
+  if (grants.rows.length === 0) throw new DomainError('INVALID_REQUEST', 'Solo cajeros o supervisores reciben puestos de entradas');
   return u;
 }
 
@@ -88,7 +90,7 @@ export function returnNumbers(db: Db, ctx: Actor, i: { eventId: string; numbers:
   const numbers = uniqueNumbers(i.numbers);
   return withTenant(db, ctx.organizerId, async (tx) => {
     const rows = await lockNumbers(tx, i.eventId, numbers);
-    const notMine = rows.filter((r) => r.status !== 'assigned' || (!STAFF.includes(ctx.role) && r.assignedTo !== ctx.actorId));
+    const notMine = rows.filter((r) => r.status !== 'assigned' || (!ctx.staff && r.assignedTo !== ctx.actorId));
     if (notMine.length > 0) {
       throw new DomainError(
         'FORBIDDEN',
@@ -123,10 +125,7 @@ export function voidNumbers(db: Db, ctx: Actor, i: { eventId: string; numbers: n
   return withTenant(db, ctx.organizerId, async (tx) => {
     const rows = await lockNumbers(tx, i.eventId, numbers);
     const notAllowed = rows.filter(
-      (r) =>
-        r.status === 'sold' ||
-        r.status === 'void' ||
-        (!STAFF.includes(ctx.role) && r.assignedTo !== ctx.actorId && r.status !== 'available'),
+      (r) => r.status === 'sold' || r.status === 'void' || (!ctx.staff && r.assignedTo !== ctx.actorId && r.status !== 'available'),
     );
     if (notAllowed.length > 0) {
       throw new DomainError(
@@ -196,7 +195,7 @@ export async function registerPhysicalSale(
     if (!ev || ev.status !== 'on_sale') throw new DomainError('EVENT_NOT_ON_SALE', 'El evento no está a la venta');
 
     const rows = await lockNumbers(tx, i.eventId, numbers);
-    const notMine = rows.filter((r) => r.status !== 'assigned' || (!STAFF.includes(ctx.role) && r.assignedTo !== ctx.actorId));
+    const notMine = rows.filter((r) => r.status !== 'assigned' || (!ctx.staff && r.assignedTo !== ctx.actorId));
     if (notMine.length > 0) {
       throw new DomainError(
         'FORBIDDEN',
@@ -205,7 +204,7 @@ export async function registerPhysicalSale(
     }
 
     const total = rows.reduce((sum, r) => sum + Number(r.price), 0);
-    const canCourtesy = STAFF.includes(ctx.role) || i.canIssueCourtesy;
+    const canCourtesy = ctx.staff || i.canIssueCourtesy;
     if ((i.payment.method === 'courtesy' || total === 0) && !canCourtesy) {
       throw new DomainError('FORBIDDEN', 'Solo un supervisor puede emitir cortesías');
     }
@@ -325,7 +324,9 @@ export function control(db: Db, organizerId: string, eventId: string) {
         exists (select 1 from cashier.cash_shift s where s.user_id = u.id and s.closed_at is null) as open_shift
       from identity.app_user u
       left join tickets.physical_ticket p on (p.assigned_to = u.id or p.sold_by = u.id) and p.event_id = ${eventId}
-      where u.organizer_id = ${organizerId} and u.role in ('cashier','supervisor') and u.active
+      where u.organizer_id = ${organizerId} and u.active
+        and exists (select 1 from identity.role_assignment a
+          where a.user_id = u.id and a.role in ('cashier','supervisor') and a.revoked_at is null and (a.expires_at is null or a.expires_at > now()))
       group by u.id, u.name
       having count(p.id) > 0 or exists (select 1 from cashier.cash_shift s where s.user_id = u.id and s.closed_at is null)
       order by u.name`);

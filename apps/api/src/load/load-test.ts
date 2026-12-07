@@ -106,6 +106,10 @@ async function setup() {
     },
     { id: id.gateUser, organizerId: id.org, name: 'Puerta', document: '2', role: 'gate', pinHash: await hashSecret('1234') },
   ]);
+  await db.insert(s.roleAssignment).values([
+    { id: uuidv7(), organizerId: id.org, userId: id.cashier, role: 'cashier' },
+    { id: uuidv7(), organizerId: id.org, userId: id.gateUser, role: 'gate' },
+  ]);
   await db.insert(s.cashShift).values({ id: uuidv7(), organizerId: id.org, userId: id.cashier });
   await db.insert(s.venue).values({ id: id.venue, organizerId: id.org, name: 'Estadio de carga' });
   await db.insert(s.sector).values({ id: id.sector, organizerId: id.org, venueId: id.venue, name: 'General', capacity: TICKETS + 1000 });

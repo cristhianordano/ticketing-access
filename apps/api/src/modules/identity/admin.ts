@@ -1,7 +1,7 @@
 import { asc, eq, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { type Db, withTenant } from '../../db/client';
-import { appUser, session } from '../../db/schema';
+import { appUser, roleAssignment, session } from '../../db/schema';
 import { DomainError } from '../../errors';
 import { record } from '../audit';
 import { hashSecret } from './auth';
@@ -47,6 +47,9 @@ export async function createUser(
       ...(i.role === 'gate' ? { pinHash: hash } : { passwordHash: hash }),
       expiresAt,
     });
+    // El organizador externo siempre es por evento: se asigna después, evento por evento.
+    if (i.role !== 'external_organizer')
+      await tx.insert(roleAssignment).values({ id: uuidv7(), organizerId: c.organizerId, userId: id, role: i.role, grantedBy: c.actorId });
     await record(tx, {
       ...c,
       action: 'user.created',
