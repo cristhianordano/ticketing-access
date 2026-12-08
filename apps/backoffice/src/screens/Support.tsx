@@ -91,9 +91,10 @@ export function Support({ permissions }: { permissions: Permission[] }) {
                 <div className="hit-top">
                   <SectorPlate name={h.sectorName} size="sm" />
                   <div className="hit-body">
-                    <strong>{h.holderName}</strong>
+                    <strong>{h.holderName || 'Sin nombre'}</strong>
                     <div>
-                      {h.sectorName} · doc. {h.holderDocument}
+                      {h.sectorName}
+                      {h.holderDocument && ` · doc. ${h.holderDocument}`}
                     </div>
                     <div className="muted">
                       {h.eventName}
