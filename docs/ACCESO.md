@@ -81,7 +81,8 @@ para personal eventual, vencimiento. Copie el enlace y envíelo. Sirve una vez, 
 El PIN se pide al abrir la app o tras 5 minutos en segundo plano, también sin conexión. Tras cinco intentos fallidos se
 cierra la sesión y hay que volver a entrar. Si el servidor no responde, la sesión no se cierra: se espera 30 segundos y
 el doble en cada error siguiente, hasta 15 minutos. Los escaneos pendientes de subir se conservan. El PIN **no cifra**
-los datos del celular (H12).
+los datos del celular (H12). Al cerrar la sesión se borra la copia de las entradas (nombres y cédulas); los escaneos
+pendientes de subir se conservan.
 
 Si el reloj del celular está muy desfasado, la app lo compensa con la hora del servidor.
 

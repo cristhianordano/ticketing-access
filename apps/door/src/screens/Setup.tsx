@@ -127,7 +127,7 @@ export function Setup({ auth, gate, onDone, onLogout }: { auth: Auth; gate: Gate
             Volver a {gate.config.checkpointName}
           </button>
         )}
-        <button type="button" className="link" onClick={() => confirmLeave() && onLogout()}>
+        <button type="button" className="link" onClick={async () => (await confirmLeave()) && onLogout()}>
           Cerrar sesión
         </button>
       </div>
