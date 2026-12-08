@@ -29,10 +29,17 @@ export function Setup({ auth, gate, onDone, onLogout }: { auth: Auth; gate: Gate
     loadContext(auth)
       .then((list) => {
         setEvents(list);
-        const only = list.length === 1 ? list[0] : undefined;
-        if (only) setEventId(only.id);
-        if (only?.sessions.length === 1) setSessionId(only.sessions[0]?.id ?? '');
-        if (only?.checkpoints.length === 1) setCheckpointId(only.checkpoints[0]?.id ?? '');
+        // Lo habitual ya viene elegido: la fecha de hoy y la última puerta de este celular.
+        const last = localStorage.getItem('puerta-ultima');
+        const only = list.length === 1 ? list[0] : list.find((e) => e.checkpoints.some((c) => c.id === last));
+        if (!only) return;
+        setEventId(only.id);
+        const today = new Date().toDateString();
+        const session =
+          only.sessions.length === 1 ? only.sessions[0] : only.sessions.find((s) => new Date(s.startsAt).toDateString() === today);
+        setSessionId(session?.id ?? '');
+        const gateId = only.checkpoints.length === 1 ? only.checkpoints[0]?.id : only.checkpoints.find((c) => c.id === last)?.id;
+        setCheckpointId(gateId ?? '');
       })
       .catch((e: Error) => setError(e instanceof TypeError ? 'Sin internet.' : e.message));
   }, [auth, attempt]);
@@ -46,6 +53,7 @@ export function Setup({ auth, gate, onDone, onLogout }: { auth: Auth; gate: Gate
     try {
       const snap = await makeApi(auth).snapshot({ checkpointId, sessionId });
       await gate.install(snap, Object.fromEntries(event.checkpoints.map((c) => [c.id, c.name])));
+      localStorage.setItem('puerta-ultima', checkpointId);
       onDone();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo descargar');
