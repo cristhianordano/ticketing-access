@@ -163,7 +163,7 @@ export function Scanner({ gate, onAuthLost, onReconfigure }: { gate: Gate; onAut
             Reintentar
           </button>
           <button type="button" onClick={() => setPanel('search')}>
-            Buscar por nombre
+            Buscar por nombre o cédula
           </button>
         </div>
       )}
@@ -293,7 +293,7 @@ function Search({
         </button>
       </div>
       <label>
-        Nombre o documento completo
+        Nombre o cédula
         {/* biome-ignore lint/a11y/noAutofocus: la hoja se abre solo para escribir; en el celular abre el teclado de inmediato */}
         <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} />
       </label>
