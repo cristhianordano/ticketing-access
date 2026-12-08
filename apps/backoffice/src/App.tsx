@@ -1,11 +1,11 @@
 import { can, type Permission, ROLE_NAMES } from '@acceso/contracts';
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Icon, Sidebar } from './components/Sidebar';
 import { Skeleton } from './components/Skeleton';
 import { api, type ShiftSummary, setUnauthorizedHandler, type User } from './lib/api';
 import { Login } from './screens/Login';
 import { Puesto } from './screens/Puesto';
-import { Sell } from './screens/Sell';
+import { type SaleMemory, Sell } from './screens/Sell';
 import { Shift } from './screens/Shift';
 import { Support } from './screens/Support';
 
@@ -83,8 +83,15 @@ export function App() {
   // true si no se pudo consultar el turno: no es lo mismo que turno cerrado, y no se debe ofrecer abrir otro.
   const [shiftUnverified, setShiftUnverified] = useState(false);
 
+  // La venta a medio cargar vive aquí para no perderse al cambiar de pantalla.
+  const saleMemory = useRef<SaleMemory>(undefined);
+  const [selling, setSelling] = useState(false);
+
   useEffect(() => {
-    setUnauthorizedHandler(() => setUser(null));
+    setUnauthorizedHandler(() => {
+      saleMemory.current = undefined;
+      setUser(null);
+    });
     api<User>('/v1/auth/me').then(setUser, () => setUser(null));
   }, []);
 
@@ -118,9 +125,9 @@ export function App() {
   if (!user) return <Login onDone={setUser} />;
 
   const tabs = tabsFor(user);
-  // Acceso rápido en celular: lo que se hace a diario, a un toque. En Venta lo reemplaza la barra de cobro.
+  // Acceso rápido en celular: lo que se hace a diario, a un toque. Con una venta en curso lo reemplaza la barra de cobro.
   const quickNav = (GROUPS[0]?.ids ?? []).filter((id) => tabs.includes(id)).slice(0, 4);
-  const showQuickNav = quickNav.length > 1 && tab !== 'sell';
+  const showQuickNav = quickNav.length > 1 && !(tab === 'sell' && selling);
   const groups = GROUPS.map((g) => ({ ...g, ids: g.ids.filter((id) => tabs.includes(id)) })).filter((g) => g.ids.length > 0);
 
   return (
@@ -185,6 +192,7 @@ export function App() {
           hints={{ shift: shiftUnverified ? 'turno sin verificar' : shift === null ? 'turno cerrado' : undefined }}
           onLogout={async () => {
             await api('/v1/auth/logout', { method: 'POST' });
+            saleMemory.current = undefined;
             setUser(null);
           }}
         />
@@ -201,6 +209,9 @@ export function App() {
                 canCourtesy={user.permissions.includes('sale.courtesy')}
                 shiftOpen={!!shift}
                 shiftUnverified={shiftUnverified}
+                shiftLoading={shift === undefined}
+                memory={saleMemory}
+                onCart={setSelling}
                 onGoShift={() => setTab('shift')}
                 onSold={loadShift}
               />

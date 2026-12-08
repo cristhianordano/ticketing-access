@@ -388,7 +388,7 @@ dialog {
   color: var(--color-ink);
 }
 dialog::backdrop {
-  background: color-mix(in srgb, var(--color-ink) 55%, transparent);
+  background: var(--color-scrim);
 }
 .dialog-head {
   display: flex;

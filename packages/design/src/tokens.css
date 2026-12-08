@@ -11,6 +11,8 @@
   --color-surface: #ffffff;
   --color-surface-2: #dde0e2;
   --color-ink: #101418;
+  /* Velo detrás de ventanas y menú: oscurece en ambos temas. */
+  --color-scrim: rgb(0 0 0 / 0.55);
   --color-ink-2: #3f4650;
   --color-ink-3: #565e68;
   --color-line: #c3c8cc;

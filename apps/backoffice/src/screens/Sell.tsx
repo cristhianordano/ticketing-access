@@ -1,5 +1,6 @@
 import { SectorPlate, sectorIndex } from '@acceso/design/SectorPlate';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
+import { LoadError } from '../components/LoadError';
 import { MoneyInput } from '../components/MoneyInput';
 import { Skeleton } from '../components/Skeleton';
 import { TicketSheet } from '../components/TicketSheet';
@@ -11,8 +12,10 @@ import {
   idempotencyKey,
   type Method,
   type Person,
+  quickCash,
   type Rate,
   type SaleDraft,
+  ticketCount,
   toRequest,
   total,
   validate,
@@ -31,62 +34,115 @@ interface Done {
   tickets: PrintableTicket[];
 }
 
-/** Billetes que más se reciben en caja; con "Exacto" son 4 opciones a la vista. */
-const QUICK_BILLS = [20_000, 50_000, 100_000] as const;
-
 const METHODS: Record<Method, string> = {
   cash: 'Efectivo',
-  pos: 'Tarjeta (POS)',
-  transfer: 'Transferencia / QR de pago',
+  pos: 'Tarjeta',
+  transfer: 'Transferencia',
   courtesy: 'Cortesía',
 };
+
+interface Receipt {
+  method: Method;
+  received?: number;
+  change?: number;
+}
+/** En celular la venta va en dos pasos; en escritorio ambos se ven juntos. */
+type Step = 'pick' | 'pay';
+/** Lo que sobrevive al cambiar de pantalla: la venta a medio cargar, o el vuelto por entregar. */
+export interface SaleMemory {
+  draft: SaleDraft;
+  received: string;
+  step: Step;
+  done: Done | undefined;
+  receipt: Receipt | undefined;
+  /** Se conserva para que reintentar un cobro cortado no duplique la venta. */
+  nonce: string;
+}
 
 export function Sell({
   canCourtesy,
   shiftOpen,
   shiftUnverified,
+  shiftLoading,
+  memory,
   onGoShift,
   onSold,
+  onCart,
 }: {
   canCourtesy: boolean;
   shiftOpen: boolean;
   shiftUnverified?: boolean;
+  shiftLoading: boolean;
+  memory: RefObject<SaleMemory | undefined>;
   onGoShift: () => void;
   onSold: () => void;
+  /** Avisa si hay una venta en curso: en celular la barra de cobro reemplaza al acceso rápido. */
+  onCart: (active: boolean) => void;
 }) {
+  const [saved] = useState(() => memory.current);
   const [events, setEvents] = useState<SaleEvent[]>();
-  const [draft, setDraft] = useState<SaleDraft>(emptyDraft());
-  const [received, setReceived] = useState('');
+  const [draft, setDraft] = useState<SaleDraft>(saved?.draft ?? emptyDraft());
+  const [received, setReceived] = useState(saved?.received ?? '');
+  const [step, setStep] = useState<Step>(saved?.step ?? 'pick');
   const [error, setError] = useState('');
+  const [loadError, setLoadError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<Done>();
+  const [done, setDone] = useState<Done | undefined>(saved?.done);
   /** Lo que el cajero necesita a mano tras cobrar: se queda en pantalla hasta "Nueva venta". */
-  const [receipt, setReceipt] = useState<{ method: Method; received?: number; change?: number }>();
+  const [receipt, setReceipt] = useState<Receipt | undefined>(saved?.receipt);
   const [printing, setPrinting] = useState(false);
   const [printMsg, setPrintMsg] = useState<{ ok: boolean; text: string }>();
-  const nonce = useRef(crypto.randomUUID());
+  const nonce = useRef(saved?.nonce ?? crypto.randomUUID());
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    memory.current = { draft, received, step, done, receipt, nonce: nonce.current };
+  }, [memory, draft, received, step, done, receipt]);
 
   const load = useCallback(async () => {
-    const { events } = await api<{ events: SaleEvent[] }>('/v1/catalog/sale');
-    setEvents(events);
-    setDraft((d) => (d.eventId || events.length !== 1 ? d : { ...d, eventId: events[0]?.id ?? '' }));
+    setLoadError('');
+    try {
+      const { events } = await api<{ events: SaleEvent[] }>('/v1/catalog/sale');
+      setEvents(events);
+      setDraft((d) => (d.eventId || events.length !== 1 ? d : { ...d, eventId: events[0]?.id ?? '' }));
+    } catch (e) {
+      setLoadError(e instanceof Error ? e.message : 'Error inesperado');
+    }
   }, []);
   useEffect(() => {
-    load().catch((e: Error) => setError(e.message));
+    void load();
   }, [load]);
 
   const event = events?.find((e) => e.id === draft.eventId);
   const rates = event?.rates ?? [];
   const sum = total(draft, rates);
-  const problem =
-    validate(draft, rates) ??
-    (shiftOpen
-      ? null
-      : shiftUnverified
-        ? 'No se pudo verificar el turno de caja: reintente desde Caja'
-        : 'Abra su turno de caja para vender');
+  const count = ticketCount(draft, rates);
+  const shiftProblem = shiftOpen ? null : shiftUnverified ? 'Turno sin verificar: reintente en Caja' : 'Abra su turno de caja';
+  /** Lo que falta antes de pasar a cobrar: todo menos el pago. */
+  const pickProblem = validate({ ...draft, method: 'cash' }, rates, event?.maxTicketsPerDocument) ?? shiftProblem;
+  const short = draft.method === 'cash' && received !== '' && Number(received) < sum ? sum - Number(received) : 0;
+  const problem = validate(draft, rates, event?.maxTicketsPerDocument) ?? shiftProblem ?? (short ? `Faltan ${gs(short)}` : null);
   const holders = holdersFor(draft, rates);
   const vuelto = draft.method === 'cash' && received ? change(Number(received), sum) : null;
+  const selling = !done && count > 0;
+  useEffect(() => {
+    onCart(selling);
+    return () => onCart(false);
+  }, [selling, onCart]);
+  // Sin entradas no hay nada que cobrar: se vuelve al primer paso.
+  useEffect(() => {
+    if (events && count === 0) setStep('pick');
+  }, [events, count]);
+
+  // Al cambiar de paso o terminar la venta, se empieza desde arriba y el foco va al título.
+  const view = done ? 'done' : step;
+  const shown = useRef(view);
+  useEffect(() => {
+    if (shown.current === view) return;
+    shown.current = view;
+    window.scrollTo(0, 0);
+    document.querySelector('.page')?.scrollTo(0, 0);
+    heading.current?.focus({ preventScroll: true });
+  }, [view]);
 
   const set = (patch: Partial<SaleDraft>) => setDraft((d) => ({ ...d, ...patch }));
   const setQty = (rate: Rate, delta: number) =>
@@ -99,6 +155,7 @@ export function Sell({
     });
 
   async function charge() {
+    if (busy) return;
     setBusy(true);
     setError('');
     try {
@@ -127,13 +184,24 @@ export function Sell({
   function reset() {
     setDone(undefined);
     setReceipt(undefined);
+    setPrintMsg(undefined);
     setReceived('');
+    setStep('pick');
     setDraft(emptyDraft(draft.eventId));
   }
 
-  const availableBySector = [
-    ...rates.reduce((m, r) => m.set(r.sectorName, (m.get(r.sectorName) ?? 0) + r.available), new Map<string, number>()),
-  ];
+  async function print(orderId: string) {
+    setPrinting(true);
+    setPrintMsg(undefined);
+    try {
+      const r = await api<{ printed: number }>(`/v1/orders/${orderId}/print`, { body: {} });
+      setPrintMsg({ ok: true, text: `${r.printed} entrada${r.printed === 1 ? '' : 's'} en la impresora.` });
+    } catch (e) {
+      setPrintMsg({ ok: false, text: `${e instanceof ApiProblem ? e.message : 'No se pudo imprimir'} La venta ya está registrada.` });
+    }
+    setPrinting(false);
+  }
+
   const holderSectors = rates
     .filter((r) => (draft.qty[r.id] ?? 0) > 0)
     .flatMap((r) => Array(draft.qty[r.id] ?? 0).fill(r.sectorName) as string[]);
@@ -141,7 +209,7 @@ export function Sell({
     .filter((r) => (draft.qty[r.id] ?? 0) > 0)
     .map((r) => `${draft.qty[r.id]} ${r.sectorName}`)
     .join(' · ');
-  const canCharge = !problem && !busy && !(draft.method === 'cash' && received !== '' && vuelto === null);
+  const canCharge = !problem && !busy;
   // Atajo para el cajero que cobra todo el día: Ctrl + Enter desde cualquier campo. Se reasigna en cada render para usar el estado vigente.
   const chargeRef = useRef(charge);
   chargeRef.current = charge;
@@ -161,64 +229,34 @@ export function Sell({
     return (
       <section className="sold">
         <div className="panel success">
-          <h2>{done.replayed ? 'Esta venta ya estaba registrada' : 'Venta registrada'}</h2>
+          <h2 ref={heading} tabIndex={-1}>
+            {done.replayed ? 'Esta venta ya estaba registrada' : 'Venta registrada'}
+          </h2>
+          {receipt?.change !== undefined && (
+            <p className="change-due">
+              Vuelto: <strong className="num">{gs(receipt.change)}</strong>
+            </p>
+          )}
           <p>
             {done.tickets.length} entrada{done.tickets.length > 1 ? 's' : ''} · <strong>{gs(done.total)}</strong>
+            {receipt && ` · ${METHODS[receipt.method]}`}
+            {receipt?.received !== undefined && ` · recibido ${gs(receipt.received)}`}
           </p>
-          <dl className="sum">
-            <div>
-              <dt>Orden N.º</dt>
-              <dd>{done.orderId.slice(-8)}</dd>
-            </div>
-            {receipt && (
-              <div>
-                <dt>Medio de pago</dt>
-                <dd>{METHODS[receipt.method]}</dd>
-              </div>
-            )}
-            {receipt?.received !== undefined && (
-              <div>
-                <dt>Recibido</dt>
-                <dd>{gs(receipt.received)}</dd>
-              </div>
-            )}
-            {receipt?.change !== undefined && (
-              <div className="strong">
-                <dt>Vuelto a entregar</dt>
-                <dd>{gs(receipt.change)}</dd>
-              </div>
-            )}
-          </dl>
-          <div className="row">
-            <button
-              type="button"
-              className="primary"
-              disabled={printing}
-              onClick={async () => {
-                setPrinting(true);
-                setPrintMsg(undefined);
-                try {
-                  const r = await api<{ printed: number }>(`/v1/orders/${done.orderId}/print`, { body: {} });
-                  setPrintMsg({ ok: true, text: `Se enviaron ${r.printed} entrada${r.printed === 1 ? '' : 's'} a la impresora.` });
-                } catch (e) {
-                  setPrintMsg({ ok: false, text: e instanceof ApiProblem ? e.message : 'No se pudo imprimir' });
-                }
-                setPrinting(false);
-              }}
-            >
-              {printing ? 'Imprimiendo…' : 'Imprimir en la impresora'}
-            </button>
-            <button type="button" onClick={() => window.print()}>
-              Imprimir desde el navegador
+          <p className="muted">Orden N.º {done.orderId.slice(-8)}</p>
+          <div className="row sold-actions">
+            <button type="button" className="primary" disabled={printing} onClick={() => print(done.orderId)}>
+              {printing ? 'Imprimiendo…' : 'Imprimir'}
             </button>
             <button type="button" onClick={reset}>
               Nueva venta
+            </button>
+            <button type="button" className="link" onClick={() => window.print()}>
+              Otra impresora
             </button>
           </div>
           {printMsg && (
             <p className={printMsg.ok ? 'success-line' : 'error'} role="status">
               {printMsg.text}
-              {!printMsg.ok && ' Puede usar “Imprimir desde el navegador” o reintentar: la venta ya está registrada.'}
             </p>
           )}
         </div>
@@ -227,50 +265,46 @@ export function Sell({
     );
   }
 
-  if (!events)
-    return error ? (
-      <p className="error" role="alert">
-        {error}
-      </p>
-    ) : (
-      <Skeleton />
+  if (shiftLoading) return <Skeleton />;
+  if (!shiftOpen && !shiftUnverified)
+    return (
+      <section className="panel narrow stack">
+        <h1>Caja cerrada</h1>
+        <button type="button" className="primary big" onClick={onGoShift}>
+          Abrir turno
+        </button>
+      </section>
     );
+  if (!events) return loadError ? <LoadError text={loadError} onRetry={load} /> : <Skeleton />;
   if (events.length === 0) return <p className="panel">No hay eventos a la venta.</p>;
 
+  // El comprador ya cargó sus datos: su fila no se repite.
+  const others = holders.map((h, i) => ({ h, i })).slice(draft.firstIsBuyer ? 1 : 0);
+
   return (
-    <div className="sell">
+    <div className={`sell step-${step}`}>
       <header className="event-strip">
-        <h1>{event?.name ?? 'Elija un evento'}</h1>
-        {availableBySector.length > 0 && (
-          // biome-ignore lint/a11y/useSemanticElements: lista de datos con nombre, no un conjunto de campos de formulario
-          <div className="avail" role="group" aria-label="Entradas disponibles por sector">
-            <span>Disponibles</span>
-            {availableBySector.map(([name, n]) => (
-              <span key={name} className="avail-item" title={name}>
-                <SectorPlate name={name} size="sm" />
-                <span className="num">{fmtInt(n)}</span>
-                <span className="sr-only"> {name}</span>
-              </span>
-            ))}
-          </div>
-        )}
+        <h1 ref={heading} tabIndex={-1}>
+          {step === 'pay' ? <span className="narrow-only">Cobro</span> : null}
+          <span className={step === 'pay' ? 'wide-only' : undefined}>{event?.name ?? 'Elija un evento'}</span>
+        </h1>
       </header>
       <div className="stack">
-        {!shiftOpen && (
+        {shiftUnverified && (
           <div className="notice" role="status">
-            Necesita un turno de caja abierto para vender.{' '}
+            No se pudo verificar el turno.{' '}
             <button type="button" className="link" onClick={onGoShift}>
-              Abrir turno
+              Ir a Caja
             </button>
           </div>
         )}
 
         <section className="panel">
-          <h2>1. Entradas</h2>
+          <h2>Entradas</h2>
           {events.length > 1 && (
             <label>
               Evento
-              <select value={draft.eventId} onChange={(e) => set({ ...emptyDraft(e.target.value) })}>
+              <select value={draft.eventId} onChange={(e) => set({ eventId: e.target.value, qty: {}, holders: [] })}>
                 <option value="">Elegir…</option>
                 {events.map((ev) => (
                   <option key={ev.id} value={ev.id}>
@@ -280,11 +314,6 @@ export function Sell({
               </select>
             </label>
           )}
-          {event && (
-            <p className="muted">
-              {event.name} · máximo {event.maxTicketsPerDocument} entradas por documento
-            </p>
-          )}
           <ul className="rates">
             {rates.map((r) => (
               <li key={r.id}>
@@ -293,8 +322,7 @@ export function Sell({
                   <strong>{r.sectorName}</strong>
                   {r.stage.trim().toLowerCase() !== r.sectorName.trim().toLowerCase() && <span className="muted"> · {r.stage}</span>}
                   <div className="rate-price">
-                    <span className="rate-left">Quedan {fmtInt(r.available)}</span>
-                    {r.available <= 20 && <span className="pill warn">Quedan pocas</span>}
+                    <span className={r.available <= 20 ? 'rate-left low' : 'rate-left'}>Quedan {fmtInt(r.available)}</span>
                   </div>
                 </div>
                 <span className="rate-amount num">{gs(r.price)}</span>
@@ -320,13 +348,14 @@ export function Sell({
         </section>
 
         <section className="panel">
-          <h2>2. Comprador</h2>
+          <h2>Comprador</h2>
           <div className="two">
             <label>
               Nombre y apellido
               <input
                 value={draft.buyer.name}
                 onChange={(e) => set({ buyer: { ...draft.buyer, name: e.target.value } })}
+                autoCapitalize="words"
                 autoComplete="off"
               />
             </label>
@@ -335,7 +364,6 @@ export function Sell({
               <input
                 value={draft.buyer.document}
                 onChange={(e) => set({ buyer: { ...draft.buyer, document: e.target.value } })}
-                inputMode="numeric"
                 autoComplete="off"
               />
             </label>
@@ -344,39 +372,28 @@ export function Sell({
 
         {holders.length > 0 && (
           <section className="panel">
-            <h2>3. A nombre de quién va cada entrada</h2>
+            {others.length > 0 && <h2>Quién entra</h2>}
             <label className="check">
-              <input type="checkbox" checked={draft.firstIsBuyer} onChange={(e) => set({ firstIsBuyer: e.target.checked })} /> La primera
-              entrada es del comprador
+              <input type="checkbox" checked={draft.firstIsBuyer} onChange={(e) => set({ firstIsBuyer: e.target.checked })} />
+              {holders.length === 1 ? 'La entrada es del comprador' : 'Una entrada es del comprador'}
             </label>
-            {holders.map((h, i) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: las filas se identifican por su posición en la compra
+            {others.map(({ h, i }) => (
               <div className="holder-row" key={i}>
                 <SectorPlate name={holderSectors[i] ?? ''} size="sm" />
                 <label>
                   <span className="sr-only">Entrada {i + 1} · </span>Nombre
                   <input
                     value={h.name}
-                    disabled={i === 0 && draft.firstIsBuyer}
                     onChange={(e) => setHolder(i, { name: e.target.value })}
+                    autoCapitalize="words"
                     autoComplete="off"
                   />
                 </label>
                 <label>
                   <span className="sr-only">Entrada {i + 1} · </span>Documento
-                  <input
-                    value={h.document}
-                    disabled={i === 0 && draft.firstIsBuyer}
-                    onChange={(e) => setHolder(i, { document: e.target.value })}
-                    inputMode="numeric"
-                    autoComplete="off"
-                  />
+                  <input value={h.document} onChange={(e) => setHolder(i, { document: e.target.value })} autoComplete="off" />
                 </label>
-                {i === 0 && draft.firstIsBuyer ? (
-                  <span className="pill ink">Comprador</span>
-                ) : (
-                  <span className="holder-tag">Entrada {i + 1}</span>
-                )}
+                <span className="holder-tag">Entrada {i + 1}</span>
               </div>
             ))}
           </section>
@@ -385,25 +402,23 @@ export function Sell({
 
       <aside className="checkout">
         <section className="total-plate" aria-label="Resumen de la venta">
-          <p className="total-label">Total de la venta</p>
+          <p className="total-label">Total</p>
           <p className="total" aria-live="polite">
             {gs(sum)}
           </p>
           <p className="total-meta">{breakdown || 'Sin entradas todavía'}</p>
         </section>
-        <h2>Cobro</h2>
-        <label>
-          Medio de pago
-          <select value={draft.method} onChange={(e) => set({ method: e.target.value as Method, reference: '' })}>
-            {(Object.keys(METHODS) as Method[])
-              .filter((m) => m !== 'courtesy' || canCourtesy)
-              .map((m) => (
-                <option key={m} value={m}>
-                  {METHODS[m]}
-                </option>
-              ))}
-          </select>
-        </label>
+        <fieldset className="pay-methods">
+          <legend>Medio de pago</legend>
+          {(Object.keys(METHODS) as Method[])
+            .filter((m) => m !== 'courtesy' || canCourtesy)
+            .map((m) => (
+              <label key={m} className="pay-method">
+                <input type="radio" name="method" checked={draft.method === m} onChange={() => set({ method: m, reference: '' })} />
+                {METHODS[m]}
+              </label>
+            ))}
+        </fieldset>
         {(draft.method === 'pos' || draft.method === 'transfer') && (
           <label>
             N.º de operación
@@ -412,7 +427,7 @@ export function Sell({
         )}
         {draft.method === 'cash' && (
           <label>
-            Recibido (₲)
+            Recibido (Gs.)
             <MoneyInput value={received} onChange={setReceived} />
           </label>
         )}
@@ -422,53 +437,78 @@ export function Sell({
             <button type="button" onClick={() => setReceived(String(sum))}>
               Exacto
             </button>
-            {QUICK_BILLS.map((b) => (
-              <button type="button" key={b} onClick={() => setReceived(String(b))}>
-                {gs(b)}
+            {quickCash(sum).map((amount) => (
+              <button type="button" key={amount} onClick={() => setReceived(String(amount))}>
+                {fmtInt(amount)}
               </button>
             ))}
           </div>
         )}
         {draft.method === 'cash' && received !== '' && (
-          <p className={vuelto === null ? 'vuelto bad' : 'vuelto'} role="status">
-            {vuelto === null ? (
-              'El monto recibido no alcanza'
+          <p className={short ? 'vuelto bad' : 'vuelto'} role="status">
+            {short ? (
+              `Faltan ${gs(short)}`
             ) : (
               <>
-                <span>Vuelto:</span> <span className="num">{gs(vuelto)}</span>
+                <span>Vuelto:</span> <span className="num">{gs(vuelto ?? 0)}</span>
               </>
             )}
           </p>
         )}
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-        {problem && sum >= 0 && (
-          <p className="muted" role="status">
-            {problem}
-          </p>
-        )}
-        <button
-          type="button"
-          className="primary big"
-          disabled={!!problem || busy || (draft.method === 'cash' && received !== '' && vuelto === null)}
-          onClick={charge}
-        >
-          {busy ? 'Registrando…' : `Cobrar ${gs(sum)}`}
-        </button>
-        <p className="kbd-hint">Ctrl + Enter para cobrar</p>
-      </aside>
-      <div className="charge-bar">
-        <div className="charge-info">
-          <p className="total">{gs(sum)}</p>
-          {problem && <p className="charge-why">{problem}</p>}
+        <div className="checkout-action">
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+          {problem && !short && (
+            <p className="muted" role="status">
+              {problem}
+            </p>
+          )}
+          <button type="button" className="primary big" disabled={!canCharge} onClick={charge}>
+            {busy ? 'Registrando…' : `Cobrar ${gs(sum)}`}
+          </button>
+          <p className="kbd-hint">Ctrl + Enter para cobrar</p>
         </div>
-        <button type="button" disabled={!canCharge} onClick={charge}>
-          {busy ? 'Registrando…' : 'Cobrar'}
-        </button>
-      </div>
+      </aside>
+
+      {count > 0 && (
+        <div className="charge-bar">
+          {step === 'pick' ? (
+            <>
+              {pickProblem && <p className="charge-why">{pickProblem}</p>}
+              <button type="button" className="charge-go" disabled={!!pickProblem} onClick={() => setStep('pay')}>
+                Ir a cobrar · {gs(sum)}
+              </button>
+            </>
+          ) : (
+            <>
+              {error ? (
+                <p className="charge-error" role="alert">
+                  {error}
+                </p>
+              ) : (
+                problem && <p className="charge-why">{problem}</p>
+              )}
+              <button
+                type="button"
+                className="charge-back"
+                disabled={busy}
+                onClick={() => {
+                  setError('');
+                  setStep('pick');
+                }}
+              >
+                Volver
+              </button>
+              <button type="button" className="charge-go" disabled={!canCharge} onClick={charge}>
+                {busy ? 'Registrando…' : `Cobrar ${gs(sum)}`}
+              </button>
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }
