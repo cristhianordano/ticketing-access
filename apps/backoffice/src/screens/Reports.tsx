@@ -2,8 +2,10 @@ import type { Permission } from '@acceso/contracts';
 import { SectorPlate } from '@acceso/design/SectorPlate';
 import { useEffect, useState } from 'react';
 import { EventPicker } from '../components/EventPicker';
+import { LoadError } from '../components/LoadError';
+import { Skeleton } from '../components/Skeleton';
 import { TableScroll } from '../components/TableScroll';
-import { ApiProblem, api, fmtInt, gs, when } from '../lib/api';
+import { api, errText, fmtInt, gs, when } from '../lib/api';
 import { dateTime } from '../lib/dates';
 
 interface EventReport {
@@ -37,11 +39,15 @@ const REASON: Record<string, string> = {
   void: 'Anulada',
   replaced: 'QR reemplazado',
   document_mismatch: 'Documento no coincide',
+  not_sold: 'No vendida',
+  rejected_by_device: 'Rechazada en el celular',
   wrong_sector: 'Sector incorrecto',
   wrong_session: 'Otra fecha',
   unknown_ticket: 'No existe',
 };
 const n = fmtInt;
+/** Cierres que se muestran antes de "Ver todos". */
+const CASH_SHOWN = 5;
 
 export function Reports({ permissions }: { permissions: Permission[] }) {
   const [eventId, setEventId] = useState('');
@@ -50,23 +56,26 @@ export function Reports({ permissions }: { permissions: Permission[] }) {
   const [cashFailed, setCashFailed] = useState(false);
   const [cashTries, setCashTries] = useState(0);
   const [error, setError] = useState('');
+  const [tries, setTries] = useState(0);
+  const [allCash, setAllCash] = useState(false);
   // Solo administración y contabilidad bajan listas con nombres y documentos (la API también lo exige).
   const canExport = permissions.includes('report.export');
   const canSeeCash = permissions.includes('report.cash');
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: tries solo existe para forzar el reintento
   useEffect(() => {
     if (!eventId) return;
     setReport(undefined);
+    setError('');
     let current = true; // si se cambia de evento antes de que llegue la respuesta, la vieja se descarta
     api<EventReport>(`/v1/reports/event/${eventId}`).then(
       (r) => current && setReport(r),
-      (e) =>
-        current && setError(e instanceof ApiProblem ? e.message : 'No se pudo cargar el reporte. Revise la conexión e intente de nuevo.'),
+      (e) => current && setError(errText(e)),
     );
     return () => {
       current = false;
     };
-  }, [eventId]);
+  }, [eventId, tries]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: cashTries solo existe para forzar el reintento
   useEffect(() => {
     if (!canSeeCash) return;
@@ -99,118 +108,98 @@ export function Reports({ permissions }: { permissions: Permission[] }) {
           </details>
         )}
       </div>
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <LoadError text={error} onRetry={() => setTries((t) => t + 1)} />}
+      {!report && !error && eventId && <Skeleton />}
 
       {report && (
-        <>
-          <div className="two-col">
-            <article className="panel">
-              <h2>Asistencia por fecha</h2>
-              <TableScroll label="Asistencia por fecha">
-                <table className="table">
-                  <thead>
-                    <tr>
-                      <th>Fecha</th>
-                      <th>Vendidas</th>
-                      <th>Ingresaron</th>
-                      <th>No vinieron</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {report.sessions.map((s) => (
-                      <tr key={s.id}>
-                        <td>
-                          {s.idx + 1}. {dateTime(s.startsAt)}
-                        </td>
-                        <td>{n(s.issued)}</td>
-                        <td>{n(s.entered)}</td>
-                        <td>{n(s.absent)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </TableScroll>
-            </article>
-
-            <article className="panel">
-              <h2>Por sector</h2>
-              <TableScroll label="Por sector">
-                <table className="table">
-                  <thead>
-                    <tr>
-                      <th>Sector</th>
-                      <th>Vigentes</th>
-                      <th>Anuladas</th>
-                      <th>Cortesías</th>
-                      <th>Recaudado</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {report.sectors.map((s) => (
-                      <tr key={s.name}>
-                        <td>
-                          <span className="with-plate">
-                            <SectorPlate name={s.name} size="sm" />
-                            {s.name}
-                          </span>
-                        </td>
-                        <td>{n(s.issued)}</td>
-                        <td>{n(s.voided)}</td>
-                        <td>{n(s.courtesy)}</td>
-                        <td>{gs(s.revenue)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </TableScroll>
-            </article>
-            <article className="panel">
-              <h2>Dinero</h2>
-              <dl className="sum">
-                {paidRows(report.money.byMethod).map(([m, v]) => (
+        <div className="two-col">
+          {/* Lo que se viene a mirar: cuánto entró en caja y cuánta gente fue. */}
+          <article className="panel">
+            <h2>Dinero</h2>
+            <section className="total-plate" aria-label="Neto cobrado">
+              <p className="total-label">Neto</p>
+              <p className="total">{gs(report.money.net)}</p>
+            </section>
+            <dl className="sum">
+              {paidRows(report.money.byMethod)
+                .filter(([, v]) => v !== 0)
+                .map(([m, v]) => (
                   <div key={m}>
-                    <dt>Cobrado · {METHOD[m] ?? m}</dt>
+                    <dt>{METHOD[m] ?? m}</dt>
                     <dd>{gs(v)}</dd>
                   </div>
                 ))}
-                <div>
-                  <dt>Total cobrado</dt>
-                  <dd>{gs(report.money.gross)}</dd>
+              {Object.entries(report.money.refundsByMethod).map(([m, v]) => (
+                <div key={m}>
+                  <dt>Devuelto · {METHOD[m] ?? m}</dt>
+                  <dd>−{gs(v)}</dd>
                 </div>
-                {Object.entries(report.money.refundsByMethod).map(([m, v]) => (
-                  <div key={m}>
-                    <dt>Devuelto · {METHOD[m] ?? m}</dt>
-                    <dd>−{gs(v)}</dd>
-                  </div>
-                ))}
-              </dl>
-              <section className="total-plate" aria-label="Neto cobrado">
-                <p className="total-label">Neto</p>
-                <p className="total">{gs(report.money.net)}</p>
-              </section>
-            </article>
-            <article className="panel">
-              <h2>En las puertas</h2>
-              <ul className="chips">
-                <li>
-                  Conflictos sin conexión: <strong>{report.access.conflicts}</strong>
+              ))}
+            </dl>
+          </article>
+
+          <article className="panel">
+            <h2>Asistencia</h2>
+            <ul className="report-list">
+              {report.sessions.map((s) => (
+                <li key={s.id}>
+                  <strong>{dateTime(s.startsAt)}</strong>
+                  {Date.parse(s.startsAt) > Date.now() && s.entered === 0 ? (
+                    <span className="muted">{n(s.issued)} vendidas · todavía no empezó</span>
+                  ) : (
+                    <span>
+                      Ingresaron {n(s.entered)} de {n(s.issued)} · faltaron {n(s.absent)}
+                    </span>
+                  )}
                 </li>
-                <li>
-                  Ingresos manuales: <strong>{report.access.manual}</strong>
+              ))}
+            </ul>
+          </article>
+
+          <article className="panel">
+            <h2>Por sector</h2>
+            <ul className="report-list">
+              {report.sectors.map((s) => (
+                <li key={s.name}>
+                  <span className="with-plate">
+                    <SectorPlate name={s.name} size="sm" />
+                    <strong>{s.name}</strong>
+                  </span>
+                  <span>
+                    {n(s.issued)} vendidas · {gs(s.revenue)}
+                  </span>
+                  {(s.voided > 0 || s.courtesy > 0) && (
+                    <span className="muted">
+                      {[s.voided > 0 && `${n(s.voided)} anuladas`, s.courtesy > 0 && `${n(s.courtesy)} cortesías`]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </span>
+                  )}
                 </li>
-                {Object.entries(report.access.rejectedByReason).map(([k, v]) => (
-                  <li key={k}>
-                    {REASON[k] ?? (k.startsWith('invalid_qr') ? 'QR falso' : k)}: <strong>{v}</strong>
-                  </li>
-                ))}
-              </ul>
-            </article>
-          </div>
-        </>
+              ))}
+            </ul>
+          </article>
+
+          <details className="panel more">
+            <summary>Problemas en las puertas</summary>
+            <dl className="sum">
+              <div>
+                <dt>Entraron dos veces (sin conexión)</dt>
+                <dd>{report.access.conflicts}</dd>
+              </div>
+              <div>
+                <dt>Ingresos a mano</dt>
+                <dd>{report.access.manual}</dd>
+              </div>
+              {Object.entries(report.access.rejectedByReason).map(([k, v]) => (
+                <div key={k}>
+                  <dt>{REASON[k] ?? (k.startsWith('invalid_qr') ? 'QR falso' : 'Otro motivo')}</dt>
+                  <dd>{v}</dd>
+                </div>
+              ))}
+            </dl>
+          </details>
+        </div>
       )}
 
       {canSeeCash && cashFailed && (
@@ -228,6 +217,7 @@ export function Reports({ permissions }: { permissions: Permission[] }) {
       {canSeeCash && cash && (
         <article className="panel">
           <h2>Cierres de caja</h2>
+          <p className="muted">De todos los eventos.</p>
           {cash.length === 0 ? (
             <p className="muted">No hay turnos registrados.</p>
           ) : (
@@ -244,7 +234,7 @@ export function Reports({ permissions }: { permissions: Permission[] }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {cash.map((c) => (
+                  {(allCash ? cash : cash.slice(0, CASH_SHOWN)).map((c) => (
                     <tr key={c.shiftId}>
                       <td>{c.user}</td>
                       <td>{when(c.openedAt)}</td>
@@ -263,6 +253,11 @@ export function Reports({ permissions }: { permissions: Permission[] }) {
                 </tbody>
               </table>
             </TableScroll>
+          )}
+          {cash.length > CASH_SHOWN && (
+            <button type="button" className="ghost small start" onClick={() => setAllCash(!allCash)}>
+              {allCash ? 'Ver menos' : `Ver los ${cash.length}`}
+            </button>
           )}
         </article>
       )}

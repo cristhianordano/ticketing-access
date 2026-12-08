@@ -160,6 +160,36 @@ describe('control de entradas físicas por puesto de cajero', () => {
     });
   });
 
+  it('cortesía: la registra quien puede, en cero, sin sumar a la caja; y mi puesto trae precios y lo del turno', async () => {
+    const { w, admin, supervisor, cashierUser, cashier } = await scenario();
+    await app.inject({
+      method: 'POST',
+      url: '/v1/physical/assign',
+      headers: auth(admin),
+      payload: { eventId: w.eventId, cashierId: cashierUser, numbers: [1, 2] },
+    });
+    const mine = async (token: string) =>
+      (await app.inject({ method: 'GET', url: `/v1/physical/mine?eventId=${w.eventId}`, headers: auth(token) })).json();
+    expect(await mine(cashier)).toMatchObject({ openShift: true, groups: [{ price: 50_000, numbers: [1, 2] }], sold: 0 });
+    expect((await mine(supervisor)).pending).toEqual([]);
+    expect((await mine(supervisor)).groups[0].numbers).toEqual([1, 2]);
+
+    const free = await sell(supervisor, { eventId: w.eventId, numbers: [1], payment: { method: 'courtesy', amount: 0 } });
+    expect(free.statusCode).toBe(201);
+    expect(free.json()).toMatchObject({ total: 0 });
+    expect(await mine(supervisor)).toMatchObject({ sold: 1, soldAmount: 0 });
+  });
+
+  it('repetir el registro de un lote con el mismo id no crea otro', async () => {
+    const { w, admin } = await scenario();
+    const payload = { id: crypto.randomUUID(), quantity: 3, print: false };
+    const post = () => app.inject({ method: 'POST', url: `/v1/admin/rates/${w.generalRateId}/batches`, headers: auth(admin), payload });
+    const first = (await post()).json();
+    expect((await post()).json()).toMatchObject({ batchId: first.batchId, firstNumber: first.firstNumber, replayed: true });
+    const list = await app.inject({ method: 'GET', url: `/v1/batches/stock?eventId=${w.eventId}`, headers: auth(admin) });
+    expect(list.json().batches).toHaveLength(2);
+  });
+
   it('devolver y anular: lo no vendido vuelve a bodega y lo dañado queda registrado con su motivo', async () => {
     const { w, admin, cashier, cashierUser } = await scenario();
     await app.inject({

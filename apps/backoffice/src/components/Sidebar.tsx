@@ -55,7 +55,6 @@ const P: Record<string, ReactNode> = {
   ),
   batches: <path d="m12 2 10 5-10 5L2 7zM2 17l10 5 10-5M2 12l10 5 10-5" />,
   logout: <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />,
-  chevron: <path d="m9 18 6-6-6-6" />,
   more: (
     <>
       <circle cx="5" cy="12" r="1" />
@@ -111,7 +110,6 @@ export function Sidebar({
   /** Texto solo para lectores de pantalla por ítem (por ejemplo, turno cerrado). */
   hints: Record<string, string | undefined>;
 }) {
-  const [folded, setFolded] = useState<Record<string, boolean>>({});
   const [menuOpen, setMenuOpen] = useState(false);
   const meRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -143,44 +141,29 @@ export function Sidebar({
         {shift && <div className="sb-shift">{shift}</div>}
 
         <nav className="sb-scroll" aria-label="Secciones">
-          {groups.map((g) => {
-            // Como riel no hay rótulos de grupo que desplegar: se ven todos los iconos.
-            const isFolded = open && !!folded[g.name];
-            return (
-              <section key={g.name} className="sb-group">
-                <button
-                  type="button"
-                  className="sb-heading"
-                  aria-expanded={!isFolded}
-                  onClick={() => setFolded({ ...folded, [g.name]: !isFolded })}
-                >
-                  {g.name}
-                  <span className={isFolded ? 'sb-chev' : 'sb-chev open'}>
-                    <Icon name="chevron" size={14} />
-                  </span>
-                </button>
-                <div className={isFolded ? 'sb-items folded' : 'sb-items'} inert={isFolded}>
-                  <ul>
-                    {g.ids.map((id) => (
-                      <li key={id}>
-                        <button
-                          type="button"
-                          className={active === id ? 'sb-item on' : 'sb-item'}
-                          aria-current={active === id ? 'page' : undefined}
-                          onClick={() => onSelect(id)}
-                          title={open ? undefined : labels[id]}
-                        >
-                          <Icon name={id} />
-                          <span className="sb-label">{labels[id]}</span>
-                          {hints[id] && <span className="sr-only"> ({hints[id]})</span>}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </section>
-            );
-          })}
+          {groups.map((g) => (
+            <section key={g.name} className="sb-group">
+              {/* Con un solo grupo (el cajero) el rótulo no ordena nada. */}
+              {groups.length > 1 && <h2 className="sb-heading">{g.name}</h2>}
+              <ul>
+                {g.ids.map((id) => (
+                  <li key={id}>
+                    <button
+                      type="button"
+                      className={active === id ? 'sb-item on' : 'sb-item'}
+                      aria-current={active === id ? 'page' : undefined}
+                      onClick={() => onSelect(id)}
+                      title={open ? undefined : labels[id]}
+                    >
+                      <Icon name={id} />
+                      <span className="sb-label">{labels[id]}</span>
+                      {hints[id] && <span className="sr-only"> ({hints[id]})</span>}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
         </nav>
 
         <div className="sb-foot">
@@ -207,9 +190,13 @@ export function Sidebar({
             >
               {userName.charAt(0).toUpperCase()}
             </button>
-            <button type="button" className="sb-item" onClick={onLogout} title={open ? undefined : 'Salir'}>
+            <p className="sb-who" aria-hidden="true">
+              <strong>{userName}</strong>
+              <span>{roleName}</span>
+            </p>
+            <button type="button" className="sb-item sb-out" onClick={onLogout} title="Salir">
               <Icon name="logout" />
-              <span className="sb-label">Salir</span>
+              <span className="sr-only">Salir</span>
             </button>
           </div>
         </div>

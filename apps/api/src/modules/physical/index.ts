@@ -203,7 +203,10 @@ export async function registerPhysicalSale(
       );
     }
 
-    const total = rows.reduce((sum, r) => sum + Number(r.price), 0);
+    const list = rows.reduce((sum, r) => sum + Number(r.price), 0);
+    // La cortesía no cobra nada: las entradas quedan en cero y no suman a la caja ni a la recaudación.
+    const free = i.payment.method === 'courtesy';
+    const total = free ? 0 : list;
     const canCourtesy = ctx.staff || i.canIssueCourtesy;
     if ((i.payment.method === 'courtesy' || total === 0) && !canCourtesy) {
       throw new DomainError('FORBIDDEN', 'Solo un supervisor puede emitir cortesías');
@@ -262,7 +265,7 @@ export async function registerPhysicalSale(
           holderName: holder?.name.trim() ?? '',
           holderDocument: holder?.document.trim() ?? '',
           sessionMask: r.sessionMask,
-          price: Number(r.price),
+          price: free ? 0 : Number(r.price),
           keyId: r.keyId,
         };
       }),
@@ -347,23 +350,39 @@ export function control(db: Db, organizerId: string, eventId: string) {
   });
 }
 
-/** Lo que tiene asignado el propio cajero: para saber qué números le quedan en su puesto. */
-export function mine(db: Db, organizerId: string, actorId: string, eventId: string) {
+/** Lo que tiene asignado el propio cajero, a qué precio, y lo que vendió en el turno abierto. */
+export function mine(db: Db, organizerId: string, actorId: string, eventId: string, staff = false) {
   return withTenant(db, organizerId, async (tx) => {
-    const pending = await tx
-      .select({ number: physicalTicket.number })
-      .from(physicalTicket)
-      .where(and(eq(physicalTicket.eventId, eventId), eq(physicalTicket.status, 'assigned'), eq(physicalTicket.assignedTo, actorId)))
-      .orderBy(asc(physicalTicket.number));
+    // Quien supervisa puede registrar números de cualquier puesto: necesita sus precios.
+    const assigned = await tx.execute<{ number: number; price: string; sector: string; stage: string; own: boolean }>(sql`
+      select p.number, p.price, s.name as sector, r.stage, (p.assigned_to = ${actorId}) as own
+      from tickets.physical_ticket p
+      join catalog.sector s on s.id = p.sector_id
+      join catalog.rate r on r.id = p.rate_id
+      where p.event_id = ${eventId} and p.status = 'assigned' ${staff ? sql`` : sql`and p.assigned_to = ${actorId}`}
+      order by p.number`);
+    const groups = new Map<string, { sector: string; stage: string; price: number; numbers: number[] }>();
+    for (const row of assigned.rows) {
+      const key = `${row.sector}|${row.stage}|${row.price}`;
+      const group = groups.get(key) ?? { sector: row.sector, stage: row.stage, price: Number(row.price), numbers: [] };
+      group.numbers.push(Number(row.number));
+      groups.set(key, group);
+    }
+    const [shift] = await tx
+      .select({ id: cashShift.id })
+      .from(cashShift)
+      .where(and(eq(cashShift.userId, actorId), sql`${cashShift.closedAt} is null`));
+    // Lo cobrado de verdad (una cortesía suma cero).
     const totals = await tx.execute<{ sold: number; amount: string }>(sql`
-      select count(*)::int as sold, coalesce(sum(price), 0)::bigint as amount
-      from tickets.physical_ticket where event_id = ${eventId} and status = 'sold' and sold_by = ${actorId}`);
-    const sold = Number(totals.rows[0]?.sold ?? 0);
-    const amount = Number(totals.rows[0]?.amount ?? 0);
+      select count(*)::int as sold, coalesce(sum(t.price), 0)::bigint as amount
+      from tickets.physical_ticket p join tickets.ticket t on t.id = p.id
+      where p.event_id = ${eventId} and p.sold_by = ${actorId} and p.cash_shift_id = ${shift?.id ?? null}`);
     return {
-      pending: pending.map((p) => p.number),
-      sold,
-      soldAmount: amount,
+      pending: assigned.rows.filter((r) => r.own).map((r) => Number(r.number)),
+      groups: [...groups.values()],
+      openShift: shift !== undefined,
+      sold: Number(totals.rows[0]?.sold ?? 0),
+      soldAmount: Number(totals.rows[0]?.amount ?? 0),
     };
   });
 }

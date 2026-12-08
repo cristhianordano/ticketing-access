@@ -200,8 +200,15 @@ export async function eventReport(db: Db, organizerId: string, eventId: string):
 
     const rejected = await q<{ reason: string; n: number }>(sql`
       select coalesce(a.reason, 'sin_motivo') as reason, count(*)::int as n
-      from access.scan_attempt a join catalog.checkpoint c on c.id = a.checkpoint_id
-      where c.venue_id = ${e.venueId} and a.result = 'rejected' group by 1 order by 2 desc`);
+      from access.scan_attempt a
+      join catalog.checkpoint c on c.id = a.checkpoint_id
+      left join tickets.ticket t on t.id = a.ticket_id
+      where c.venue_id = ${e.venueId} and a.result = 'rejected'
+        -- De este evento: por su entrada, o (QR falso, no vendida) por haber ocurrido cerca de sus fechas.
+        and (t.event_id = ${eventId} or (t.id is null and exists (
+          select 1 from catalog.event_session s where s.event_id = ${eventId}
+            and a.recorded_at between s.starts_at - interval '24 hours' and s.ends_at + interval '24 hours')))
+      group by 1 order by 2 desc`);
     const [conflicts] = await q<{ n: number }>(
       sql`select count(*)::int as n from access.entry en join tickets.ticket t on t.id = en.ticket_id where t.event_id = ${eventId} and en.outcome = 'conflict'`,
     );

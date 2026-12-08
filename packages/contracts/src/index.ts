@@ -158,6 +158,8 @@ export const resetSecretRequest = z.object({ secret: z.string().max(200) });
 export { password as passwordRule, pin as pinRule };
 
 export const createBatchRequest = z.object({
+  /** Lo genera la pantalla: reintentar tras un corte de red no crea (ni imprime) el lote dos veces. */
+  id: z.uuid().optional(),
   /** Cuántas entradas numeradas entran en el lote: ese número es el stock disponible. */
   quantity: z.number().int().min(1).max(1000),
   /** Primer número del lote; si se omite, sigue al último número del evento. */

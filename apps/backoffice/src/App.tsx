@@ -81,9 +81,9 @@ export function App() {
   // Hasta saber dónde aterriza este usuario no se muestra ninguna pantalla: cambiarla después le quitaría el clic.
   const [landed, setLanded] = useState<string>();
   // En pantallas chicas el menú es un panel: arranca cerrado y se cierra al elegir una sección o con Escape.
-  // En escritorio arranca como riel de iconos y recuerda si se lo dejó expandido.
+  // En escritorio arranca abierto y recuerda si se lo dejó como riel de iconos.
   const [railOpen, setRailOpen] = useState(
-    () => window.matchMedia('(min-width: 961px)').matches && localStorage.getItem('acceso-rail') === 'open',
+    () => window.matchMedia('(min-width: 961px)').matches && localStorage.getItem('acceso-rail') !== 'closed',
   );
   const narrow = () => window.matchMedia('(max-width: 960px)').matches;
   const toggleRail = (open: boolean) => {
@@ -204,11 +204,15 @@ export function App() {
                 title={shift ? 'Turno abierto' : shiftUnverified ? 'Turno sin verificar' : 'Turno cerrado'}
               >
                 <span className="shift-dot" aria-hidden="true" />
-                {shift
-                  ? `Turno abierto desde las ${new Date(shift.openedAt).toLocaleTimeString('es-PY', { hour: '2-digit', minute: '2-digit' })}`
-                  : shiftUnverified
-                    ? 'Turno sin verificar'
-                    : 'Turno cerrado'}
+                <span className="shift-text">
+                  {shift ? 'Turno abierto' : shiftUnverified ? 'Turno sin verificar' : 'Turno cerrado'}
+                  {shift && (
+                    <small>
+                      desde las{' '}
+                      {new Date(shift.openedAt).toLocaleTimeString('es-PY', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}
+                    </small>
+                  )}
+                </span>
               </button>
             )
           }
