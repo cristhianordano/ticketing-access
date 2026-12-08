@@ -322,10 +322,13 @@ export function Sell({
           <ul className="rates">
             {rates.map((r) => (
               <li key={r.id} className={draft.qty[r.id] ? 'on' : undefined}>
-                <SectorPlate name={r.sectorName} />
+                {/* El talón es la placa del sector alargada; el nombre se lee al lado. */}
+                <div className="rate-stub" style={{ background: `var(--sector-${sectorIndex(r.sectorName)})` }} aria-hidden="true">
+                  <span>{r.sectorName}</span>
+                </div>
                 <div className="rate-info">
                   <strong>{r.sectorName}</strong>
-                  {r.stage.trim().toLowerCase() !== r.sectorName.trim().toLowerCase() && <span className="muted"> · {r.stage}</span>}
+                  {r.stage.trim().toLowerCase() !== r.sectorName.trim().toLowerCase() && <span className="muted">{r.stage}</span>}
                   <div className="rate-price">
                     <span className={r.available <= 20 ? 'rate-left low' : 'rate-left'}>Quedan {fmtInt(r.available)}</span>
                   </div>
@@ -335,7 +338,7 @@ export function Sell({
                   <button type="button" aria-label={`Quitar una ${r.sectorName}`} onClick={() => setQty(r, -1)} disabled={!draft.qty[r.id]}>
                     <Icon name="minus" />
                   </button>
-                  <output aria-label={`Cantidad ${r.sectorName}`} style={{ color: `var(--sector-${sectorIndex(r.sectorName)})` }}>
+                  <output aria-label={`Cantidad ${r.sectorName}`}>
                     {/* La clave reinicia la animación cada vez que cambia la cantidad. */}
                     <span key={draft.qty[r.id] ?? 0} className={draft.qty[r.id] ? 'tick' : undefined}>
                       {draft.qty[r.id] ?? 0}
