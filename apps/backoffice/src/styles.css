@@ -2400,3 +2400,75 @@ h2.sb-heading {
     display: none;
   }
 }
+
+/* Venta en celular: cada tarifa es una fila baja y los titulares ocupan lo justo. */
+@media (max-width: 960px) {
+  .sell .panel {
+    padding-block: var(--s3);
+    gap: var(--s2);
+  }
+  .sell .doc-field {
+    position: relative;
+  }
+  .sell .doc-field > .link {
+    position: absolute;
+    top: -12px;
+    right: 0;
+    min-height: 34px;
+    padding: 0;
+    font-size: var(--fs-sm);
+  }
+  .sell .holders {
+    gap: var(--s2);
+  }
+  .sell .holder-chips {
+    grid-template-columns: repeat(auto-fill, minmax(5.75rem, 1fr));
+    max-height: 6.5rem;
+    gap: var(--s1);
+  }
+  .sell .holder-chips button {
+    gap: var(--s1);
+    padding-inline: var(--s1);
+  }
+  .sell .holder-card {
+    gap: var(--s2);
+    padding-block: var(--s2);
+  }
+}
+@media (max-width: 480px) {
+  .sell .rates {
+    gap: var(--s2);
+  }
+  .sell .rates li {
+    --stub: 40px;
+    grid-template-columns: var(--stub) minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    grid-template-areas:
+      "stub info step"
+      "stub price step";
+    gap: 0 var(--s2);
+    min-height: 0;
+    padding: var(--s2) var(--s2) var(--s2) 0;
+  }
+  .sell .rate-stub {
+    margin-block: calc(var(--s2) * -1);
+    font-size: var(--fs-sm);
+  }
+  .sell .rate-stub span {
+    max-height: 5rem;
+  }
+  .sell .rate-info strong,
+  .sell .rate-amount {
+    font-size: var(--fs-lg);
+  }
+  .sell .rates .stepper {
+    align-self: center;
+  }
+  .sell .stepper button {
+    width: 44px;
+    min-height: 44px;
+  }
+  .sell .stepper output {
+    min-width: 28px;
+  }
+}
