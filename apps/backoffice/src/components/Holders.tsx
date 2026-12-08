@@ -1,4 +1,4 @@
-import { SectorPlate, sectorIndex } from '@acceso/design/SectorPlate';
+import { SectorPlate } from '@acceso/design/SectorPlate';
 import { useEffect, useRef, useState } from 'react';
 import { nextIncomplete, type Person } from '../lib/sale';
 import { PersonFields } from './PersonFields';
@@ -60,9 +60,9 @@ export function Holders({
                 className={done ? 'done' : undefined}
                 aria-current={n === current ? 'true' : undefined}
                 aria-label={`Entrada ${x.i + 1}, ${x.sector}, ${done ? x.h.name : 'faltan datos'}`}
-                style={{ borderLeftColor: `var(--sector-${sectorIndex(x.sector)})` }}
                 onClick={() => go(n)}
               >
+                <SectorPlate name={x.sector} size="sm" />
                 <strong>{x.i + 1}</strong>
                 <span>{done ? x.h.name : 'Falta'}</span>
               </button>

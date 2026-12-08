@@ -325,7 +325,7 @@ export function Sell({
           )}
           <ul className="rates">
             {rates.map((r) => (
-              <li key={r.id} className={draft.qty[r.id] ? 'on' : undefined}>
+              <li key={r.id}>
                 {/* El talón es la placa del sector alargada; el nombre se lee al lado. */}
                 <div className="rate-stub" style={{ background: `var(--sector-${sectorIndex(r.sectorName)})` }} aria-hidden="true">
                   <span>{r.sectorName}</span>
