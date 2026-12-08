@@ -1,7 +1,7 @@
 import { verifyTicket } from '@acceso/ticket-crypto';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { type Db, withTenant } from '../../db/client';
-import { checkpoint, scanAttempt, signingKey, ticket } from '../../db/schema';
+import { checkpoint, presence, scanAttempt, signingKey, ticket } from '../../db/schema';
 import { DomainError } from '../../errors';
 import { type CheckInResult, checkIn, type RejectReason } from './check-in';
 
@@ -135,4 +135,53 @@ export async function manualCheckIn(db: Db, i: ManualScanInput): Promise<CheckIn
     tx.select({ revision: ticket.revision }).from(ticket).where(eq(ticket.id, i.ticketId)),
   );
   return checkIn(db, { ...i, revision: t?.revision ?? 0, occurredAt: new Date(), offline: false, manual: true });
+}
+
+// El documento se mira en el momento: pasado este margen ya no se puede liberar una entrada desde la puerta.
+const MISMATCH_WINDOW_MS = 5 * 60_000;
+
+export interface MismatchInput {
+  organizerId: string;
+  id: string;
+  /** El escaneo que dejó ingresar. */
+  scanId: string;
+  sessionId: string;
+  deviceId?: string;
+  operatorId?: string;
+  occurredAt: Date;
+}
+
+/**
+ * El documento no era de la persona: no ingresó. La entrada vuelve a quedar sin usar y queda registrado quién lo marcó.
+ * El registro del ingreso original (entry y scan_attempt) se conserva como historia.
+ */
+export function documentMismatch(db: Db, i: MismatchInput): Promise<{ released: boolean }> {
+  return withTenant(db, i.organizerId, async (tx) => {
+    const original = await tx.query.scanAttempt.findFirst({ where: eq(scanAttempt.id, i.scanId) });
+    if (!original?.ticketId || !original.checkpointId) throw new DomainError('NOT_FOUND', 'Ese ingreso no está registrado');
+    // Solo quien dejó pasar, y en el momento: si no, serviría para volver a usar la entrada de alguien que ya está adentro.
+    if (original.operatorId !== (i.operatorId ?? null)) throw new DomainError('FORBIDDEN', 'Ese ingreso lo registró otra persona');
+    if (i.occurredAt.getTime() - original.occurredAt.getTime() > MISMATCH_WINDOW_MS)
+      throw new DomainError('INVALID_REQUEST', 'Pasó demasiado tiempo desde ese ingreso');
+
+    const prior = await tx.query.scanAttempt.findFirst({ where: eq(scanAttempt.id, i.id) });
+    if (prior) return { released: false };
+    const released = await tx
+      .delete(presence)
+      .where(and(eq(presence.entryId, i.scanId), eq(presence.sessionId, i.sessionId)))
+      .returning({ ticketId: presence.ticketId });
+    await tx.insert(scanAttempt).values({
+      id: i.id,
+      organizerId: i.organizerId,
+      ticketId: original.ticketId,
+      checkpointId: original.checkpointId,
+      deviceId: i.deviceId,
+      operatorId: i.operatorId,
+      result: 'rejected',
+      reason: 'document_mismatch',
+      offline: false,
+      occurredAt: i.occurredAt,
+    });
+    return { released: released.length > 0 };
+  });
 }

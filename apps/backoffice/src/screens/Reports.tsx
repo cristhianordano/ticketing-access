@@ -36,6 +36,7 @@ const REASON: Record<string, string> = {
   already_used: 'Entrada ya usada',
   void: 'Anulada',
   replaced: 'QR reemplazado',
+  document_mismatch: 'Documento no coincide',
   wrong_sector: 'Sector incorrecto',
   wrong_session: 'Otra fecha',
   unknown_ticket: 'No existe',

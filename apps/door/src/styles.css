@@ -369,6 +369,31 @@
 .result.warn .tag {
   background: rgb(0 0 0 / 0.12);
 }
+/* Respuesta al documento: dos botones grandes y bien separados, "Coincide" del lado del pulgar. */
+.doc-answer {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s4);
+  width: min(100%, 26rem);
+  margin-top: var(--s5);
+}
+.doc-answer button {
+  min-height: 4.5rem;
+  border: 3px solid var(--door-warn-ink);
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  line-height: 1.15;
+}
+.doc-answer .no,
+.doc-answer .no:hover:not(:disabled) {
+  background: transparent;
+  color: var(--door-warn-ink);
+}
+.doc-answer .yes,
+.doc-answer .yes:hover:not(:disabled) {
+  background: var(--door-warn-ink);
+  color: #ffffff;
+}
 .doc-check {
   display: grid;
   gap: var(--s1);

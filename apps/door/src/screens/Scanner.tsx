@@ -156,7 +156,13 @@ export function Scanner({ gate, onAuthLost, onReconfigure }: { gate: Gate; onAut
         )}
       </footer>
 
-      {result && <ResultOverlay r={result} onClose={() => setResult(null)} />}
+      {result && (
+        <ResultOverlay
+          r={result}
+          onClose={() => setResult(null)}
+          onMismatch={() => void guarded(() => gate.mismatch(result).finally(() => void gate.sync().catch(() => {})))}
+        />
+      )}
       {panel === 'search' && (
         <Search
           gate={gate}
@@ -180,9 +186,9 @@ export function Scanner({ gate, onAuthLost, onReconfigure }: { gate: Gate; onAut
   );
 }
 
-function ResultOverlay({ r, onClose }: { r: GateResult; onClose: () => void }) {
-  return (
-    <button type="button" className={`result ${r.tone}`} onClick={onClose} aria-live="assertive">
+function ResultOverlay({ r, onClose, onMismatch }: { r: GateResult; onClose: () => void; onMismatch: () => void }) {
+  const body = (
+    <>
       {r.sector && <SectorPlate name={r.sector} size="xl" />}
       <span className="result-title">{r.title}</span>
       {r.holder && <span className="result-holder">{r.holder}</span>}
@@ -194,8 +200,27 @@ function ResultOverlay({ r, onClose }: { r: GateResult; onClose: () => void }) {
       ) : null}
       {r.detail && <span className="result-detail">{r.detail}</span>}
       {r.offline && <span className="tag">Sin conexión</span>}
-      {r.title === 'REVISE DOCUMENTO' && <span className="result-next">Documento revisado: toque para seguir</span>}
-      {r.tone !== 'ok' && r.title !== 'REVISE DOCUMENTO' && <span className="result-next">Toque para seguir</span>}
+    </>
+  );
+  // Revisar el documento pide una respuesta: son dos botones, no "toque en cualquier parte".
+  if (r.title === 'REVISE DOCUMENTO')
+    return (
+      <div className={`result ${r.tone}`} role="alertdialog" aria-label="Revise documento">
+        {body}
+        <div className="doc-answer">
+          <button type="button" className="no" onClick={onMismatch}>
+            No coincide
+          </button>
+          <button type="button" className="yes" onClick={onClose}>
+            Coincide
+          </button>
+        </div>
+      </div>
+    );
+  return (
+    <button type="button" className={`result ${r.tone}`} onClick={onClose} aria-live="assertive">
+      {body}
+      {r.tone !== 'ok' && <span className="result-next">Toque para seguir</span>}
     </button>
   );
 }

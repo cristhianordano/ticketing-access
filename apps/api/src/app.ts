@@ -17,6 +17,7 @@ import {
   inviteUserRequest,
   loginRequest,
   manualScanRequest,
+  mismatchRequest,
   openingAmountRequest,
   openShiftRequest,
   type Permission,
@@ -49,7 +50,7 @@ import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 import { ZodError, z } from 'zod';
 import type { Db } from './db/client';
 import { DomainError } from './errors';
-import { manualCheckIn, recordDeviceRejection, scanQr } from './modules/access/scan';
+import { documentMismatch, manualCheckIn, recordDeviceRejection, scanQr } from './modules/access/scan';
 import { changes, gateContext, snapshot } from './modules/access/sync';
 import * as setup from './modules/admin/setup';
 import { createBatch, printBatch, stock } from './modules/batches';
@@ -648,6 +649,20 @@ export async function buildApp(deps: AppDeps) {
       operatorId: me(req).userId,
       deviceId: me(req).deviceId ?? undefined,
       ...b,
+    });
+  });
+
+  app.post('/v1/scans/:scanId/mismatch', { preHandler: guard('gate.scan', body('session', 'sessionId')) }, async (req) => {
+    const { scanId } = req.params as { scanId: string };
+    const b = mismatchRequest.parse(req.body);
+    return documentMismatch(db, {
+      organizerId: me(req).organizerId,
+      operatorId: me(req).userId,
+      deviceId: me(req).deviceId ?? undefined,
+      id: b.id,
+      scanId: z.uuid().parse(scanId),
+      sessionId: b.sessionId,
+      occurredAt: new Date(b.occurredAt),
     });
   });
 

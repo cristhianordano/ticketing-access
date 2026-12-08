@@ -1,5 +1,5 @@
 import { type TicketClaims, validForSession, verifyTicket } from '@acceso/ticket-crypto';
-import { type Api, NetworkError, type ServerResult, type Snapshot, type SyncPayload } from './api';
+import { type Api, ApiError, NetworkError, type ServerResult, type Snapshot, type SyncPayload } from './api';
 import type { GateConfig, GateDB, LocalTicket, OutboxItem } from './db';
 
 export type Tone = 'ok' | 'bad' | 'warn';
@@ -18,6 +18,9 @@ export interface GateResult {
   offline: boolean;
   /** Firma auténtica pero la entrada no está en la copia local (vendida después de la última sincronización). */
   unverified?: boolean;
+  /** Presentes en un ingreso aceptado: permiten deshacerlo si el documento no coincide. */
+  scanId?: string;
+  ticketId?: string;
 }
 
 export interface SyncReport {
@@ -96,7 +99,9 @@ export class Gate {
       await this.db.tickets.bulkPut(snap.tickets);
       await this.db.entered.bulkPut(snap.entered.map((ticketId) => ({ ticketId })));
       await this.db.entered.bulkPut(
-        pending.filter((p) => p.ticketId).map((p) => ({ ticketId: p.ticketId as string, at: p.occurredAt, checkpointId: p.checkpointId })),
+        pending
+          .filter((p) => p.ticketId && p.localResult === 'accepted' && !pending.some((m) => m.revertsScanId === p.scanId))
+          .map((p) => ({ ticketId: p.ticketId as string, at: p.occurredAt, checkpointId: p.checkpointId })),
       );
       await this.db.setMeta('config', cfg);
     });
@@ -140,6 +145,7 @@ export class Gate {
       const r = await this.api.scan({ scanId, qr, sessionId: c.sessionId, checkpointId: c.checkpointId, occurredAt });
       await this.remember(verified.claims.ticketId, r, occurredAt);
       const result = this.fromServer(r, false);
+      if (result.code === 'accepted') return { ...result, scanId, ticketId: verified.claims.ticketId };
       return result.code === 'wrong_sector' ? this.redirect(result, verified.claims.sectorId) : result;
     } catch (e) {
       if (!(e instanceof NetworkError)) throw e;
@@ -192,6 +198,8 @@ export class Gate {
       await this.db.entered.put({ ticketId: claims.ticketId, at: occurredAt, checkpointId: c.checkpointId });
       await queue('accepted');
       return accepted({
+        scanId,
+        ticketId: claims.ticketId,
         holder: local?.holderName ?? 'Venta reciente',
         sector: c.sectorNames?.[claims.sectorId],
         verifyDocument: c.requireDocumentSectorIds.includes(claims.sectorId) ? (local?.documentLast3 ?? '') : undefined,
@@ -207,7 +215,33 @@ export class Gate {
     const scanId = crypto.randomUUID();
     const r = await this.api.manual({ scanId, ticketId, sessionId: c.sessionId, checkpointId: c.checkpointId });
     await this.remember(ticketId, r, this.now().toISOString());
-    return this.fromServer(r, false);
+    const result = this.fromServer(r, false);
+    return result.code === 'accepted' ? { ...result, scanId, ticketId } : result;
+  }
+
+  /**
+   * El documento no coincide: la persona no pasa y la entrada vuelve a quedar sin usar. Se anota en el celular
+   * (sirve igual sin conexión) y se sube en la próxima sincronización.
+   */
+  async mismatch(r: GateResult): Promise<GateResult> {
+    const c = this.c;
+    const { scanId, ticketId } = r;
+    if (!scanId || !ticketId) throw new Error('Este ingreso no se puede deshacer');
+    await this.db.transaction('rw', this.db.entered, this.db.outbox, async () => {
+      await this.db.entered.delete(ticketId);
+      await this.db.outbox.add({
+        scanId: crypto.randomUUID(),
+        revertsScanId: scanId,
+        ticketId,
+        qr: '',
+        sessionId: c.sessionId,
+        checkpointId: c.checkpointId,
+        occurredAt: this.now().toISOString(),
+        status: 'pending',
+        localResult: 'document_mismatch',
+      });
+    });
+    return this.bad('document_mismatch', 'NO PASA', 'Documento no coincide\nLlame al supervisor', r.offline, 'bad', r.holder);
   }
 
   /** Busca en la copia local por nombre (sin tildes) o por los últimos 3 dígitos del documento. */
@@ -231,10 +265,19 @@ export class Gate {
     this.syncing = true;
     try {
       for (;;) {
-        const batch = (await this.db.outbox.where('status').equals('pending').toArray())
-          .sort((a, b) => a.occurredAt.localeCompare(b.occurredAt))
-          .slice(0, 100);
-        if (batch.length === 0) break;
+        const pending = (await this.db.outbox.where('status').equals('pending').toArray()).sort((a, b) =>
+          a.occurredAt.localeCompare(b.occurredAt),
+        );
+        const first = pending[0];
+        if (!first) break;
+        // Se sube en el orden en que pasó: un "no coincide" va después de su ingreso y antes de un nuevo escaneo.
+        if (first.revertsScanId) {
+          report.alerts += await this.revert(first, first.revertsScanId);
+          report.uploaded++;
+          continue;
+        }
+        const next = pending.findIndex((p) => p.revertsScanId);
+        const batch = pending.slice(0, next === -1 ? 100 : Math.min(next, 100));
         const results = await this.api.syncScans(
           batch.map((b) => ({
             scanId: b.scanId,
@@ -249,10 +292,14 @@ export class Gate {
           })),
         );
         const byId = new Map(results.map((r) => [r.scanId, r]));
+        let settled = 0;
         for (const item of batch) {
-          report.alerts += await this.settle(item, byId.get(item.scanId));
-          report.uploaded++;
+          const r = byId.get(item.scanId);
+          report.alerts += await this.settle(item, r);
+          if (r) settled++;
         }
+        report.uploaded += settled;
+        if (settled === 0) break; // el servidor no devolvió ninguno: se reintenta en la próxima vuelta
       }
       await this.db.outbox.where('status').equals('sent').delete();
       report.applied = await this.pull();
@@ -276,6 +323,26 @@ export class Gate {
     const holder = 'holder' in r && r.holder ? r.holder : 'Entrada desconocida';
     await this.db.alerts.put({ scanId: item.scanId, at: item.occurredAt, holder, message });
     return 1;
+  }
+
+  private async revert(item: OutboxItem, scanId: string): Promise<number> {
+    let alerts = 0;
+    try {
+      await this.api.mismatch(scanId, { id: item.scanId, sessionId: item.sessionId, occurredAt: item.occurredAt });
+    } catch (e) {
+      // Sin red o sesión vencida: queda pendiente. Si el servidor lo rechaza, reintentar no cambia nada: se avisa.
+      if (!(e instanceof ApiError)) throw e;
+      const ticket = item.ticketId ? await this.db.tickets.get(item.ticketId) : undefined;
+      await this.db.alerts.put({
+        scanId: item.scanId,
+        at: item.occurredAt,
+        holder: ticket?.holderName ?? 'Entrada desconocida',
+        message: 'Documento no coincide, pero la entrada quedó como usada.',
+      });
+      alerts = 1;
+    }
+    await this.db.outbox.update(item.scanId, { status: 'sent' });
+    return alerts;
   }
 
   private async pull(): Promise<number> {

@@ -43,6 +43,11 @@ class FakeApi implements Api {
     this.guard();
     return this.scanResult({} as ScanBody);
   }
+  mismatches: string[] = [];
+  async mismatch(scanId: string) {
+    this.guard();
+    this.mismatches.push(scanId);
+  }
   async syncScans(scans: ScanBody[]) {
     this.guard();
     this.uploads.push(scans);
@@ -86,7 +91,9 @@ const local = (c: TicketClaims, over = {}) => ({
 async function setup(tickets: ReturnType<typeof local>[] = [], entered: string[] = []) {
   db = new GateDB(`test-${uid()}`);
   api = new FakeApi();
-  gate = new Gate(db, api, () => new Date('2026-10-25T21:04:00Z'));
+  // Avanza un milisegundo por lectura: el orden de subida depende de la hora.
+  let tick = Date.parse('2026-10-25T21:04:00Z');
+  gate = new Gate(db, api, () => new Date(tick++));
   await gate.install(
     {
       cursor: 'c1',
@@ -393,5 +400,40 @@ describe('búsqueda manual', () => {
     expect(await gate.manual(c.ticketId)).toMatchObject({ tone: 'ok', offline: false });
     api.down = true;
     await expect(gate.manual(c.ticketId)).rejects.toBeInstanceOf(NetworkError);
+  });
+});
+
+describe('el documento no coincide', () => {
+  it('sin conexión: libera la entrada y se sube en el orden en que pasó', async () => {
+    const c = claims();
+    await setup([local(c)]);
+    api.down = true;
+    const code = await qr(c);
+    const first = await gate.scan(code);
+    expect(await gate.mismatch(first)).toMatchObject({ tone: 'bad', title: 'NO PASA', holder: 'Ana Gómez' });
+    expect(await gate.stats()).toMatchObject({ enteredHere: 0 });
+    expect(await gate.scan(code)).toMatchObject({ code: 'accepted' });
+
+    const order: string[] = [];
+    api.down = false;
+    api.mismatch = async (scanId) => void order.push(`deshacer ${scanId}`);
+    api.syncScans = async (scans) => {
+      order.push(...scans.map((s) => `subir ${s.scanId}`));
+      return scans.map(api.batchResult);
+    };
+    await gate.sync();
+    expect(order.slice(0, 2)).toEqual([`subir ${first.scanId}`, `deshacer ${first.scanId}`]);
+    expect(await gate.stats()).toMatchObject({ pending: 0 });
+  });
+
+  it('si el servidor no lo acepta, avisa para el supervisor', async () => {
+    const c = claims();
+    await setup([local(c)]);
+    await gate.mismatch(await gate.scan(await qr(c)));
+    api.mismatch = async () => {
+      throw new ApiError('FORBIDDEN', 'no');
+    };
+    expect(await gate.sync()).toMatchObject({ alerts: 1 });
+    expect(await gate.stats()).toMatchObject({ pending: 0, alerts: 1 });
   });
 });

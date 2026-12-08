@@ -30,6 +30,8 @@ export interface OutboxItem {
   status: 'pending' | 'sent';
   /** Lo que se le mostró al operario. */
   localResult: string;
+  /** Solo en `document_mismatch`: el escaneo cuyo ingreso se deshace. */
+  revertsScanId?: string;
 }
 
 /** Aviso para el supervisor: algo que el celular aceptó pero el servidor no confirma. */
