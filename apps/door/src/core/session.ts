@@ -21,9 +21,36 @@ export async function clearAuth() {
   await clearPin(db);
 }
 
-export async function logout(auth: Auth) {
-  await doorFetch(db, auth.token)('/v1/auth/logout', { method: 'POST' }).catch(() => {});
+/**
+ * Cierra la sesión en el celular y en el servidor. La salida queda anotada hasta que el servidor la confirme:
+ * si no, recargar la página recuperaría la sesión y se saltaría el PIN.
+ */
+export async function logout(auth?: Auth) {
+  await db.setMeta('signOut', { token: auth?.token });
   await clearAuth();
+  await finishSignOut();
+}
+
+/** Completa una salida pendiente. `false` si todavía no se pudo avisar al servidor. */
+export async function finishSignOut(): Promise<boolean> {
+  const pending = await db.getMeta<{ token?: string }>('signOut');
+  if (!pending) return true;
+  const res = await doorFetch(db, pending.token)('/v1/auth/logout', { method: 'POST', signal: AbortSignal.timeout(5000) }).catch(
+    () => null,
+  );
+  if (!res?.ok && res?.status !== 401) return false;
+  await db.meta.delete('signOut');
+  return true;
+}
+
+/** La sesión con la que arranca la app: ninguna si hay una salida pendiente. */
+export async function resume(): Promise<Auth | null> {
+  if (await db.getMeta('signOut')) {
+    await finishSignOut();
+    return null;
+  }
+  // Sin sesión guardada puede haber una recién creada al volver de Google.
+  return (await loadAuth()) ?? (await adoptSession());
 }
 
 export const makeApi = (auth: Auth) => httpApi(doorFetch(db, auth.token));
@@ -65,6 +92,8 @@ export async function login(organizer: string, document: string, secret: string)
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(body.detail ?? 'No se pudo iniciar sesión');
+  // Entrar con credenciales reemplaza cualquier salida que haya quedado pendiente.
+  await db.meta.delete('signOut');
   const auth = await adoptSession(body.token);
   if (!auth) throw new Error('No se pudo iniciar sesión');
   return auth;

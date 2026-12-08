@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Gate } from './core/gate';
 import { hasPin } from './core/lock';
-import { type Auth, adoptSession, clearAuth, db, loadAuth, logout, makeGate } from './core/session';
+import { type Auth, db, logout, makeGate, resume } from './core/session';
 import { Lock } from './screens/Lock';
 import { Login } from './screens/Login';
 import { Scanner } from './screens/Scanner';
@@ -32,15 +32,14 @@ export function App() {
   }, []);
 
   const forget = useCallback(async () => {
-    await clearAuth();
+    await logout(auth);
+    setNotice('Se cerró la sesión. Entre de nuevo.');
     setStage('login');
-  }, []);
+  }, [auth]);
 
   useEffect(() => {
     (async () => {
-      const saved = await loadAuth();
-      // Sin sesión guardada puede haber una recién creada al volver de Google.
-      const a = saved ?? (await adoptSession());
+      const a = await resume();
       if (a) await secure(a);
       else setStage('login');
     })().catch((e: Error) => {
