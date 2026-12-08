@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
 import { dateTime } from '../lib/dates';
+import { LoadError } from './LoadError';
+import { Skeleton } from './Skeleton';
 
 export interface ReportEvent {
   id: string;
@@ -15,9 +17,11 @@ export function EventPicker({ withSession, onChange }: { withSession: boolean; o
   const [eventId, setEventId] = useState('');
   const [sessionId, setSessionId] = useState('');
   const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: se ejecuta una sola vez al abrir la pantalla
+  // biome-ignore lint/correctness/useExhaustiveDependencies: se ejecuta al abrir la pantalla y al reintentar
   useEffect(() => {
+    setError('');
     api<{ events: ReportEvent[] }>('/v1/reports/events')
       .then(({ events }) => {
         setEvents(events);
@@ -26,7 +30,7 @@ export function EventPicker({ withSession, onChange }: { withSession: boolean; o
         if (pick) choose(pick, now);
       })
       .catch(() => setError('No se pudieron cargar los eventos'));
-  }, []);
+  }, [attempt]);
 
   function choose(e: ReportEvent, now = Date.now()) {
     const s = [...e.sessions].sort((a, b) => Math.abs(Date.parse(a.startsAt) - now) - Math.abs(Date.parse(b.startsAt) - now))[0];
@@ -35,13 +39,8 @@ export function EventPicker({ withSession, onChange }: { withSession: boolean; o
     onChange(e.id, s?.id ?? '');
   }
 
-  if (error)
-    return (
-      <p className="error" role="alert">
-        {error}
-      </p>
-    );
-  if (!events) return <p>Cargando…</p>;
+  if (error) return <LoadError text={error} onRetry={() => setAttempt((n) => n + 1)} />;
+  if (!events) return <Skeleton rows={2} />;
   if (events.length === 0) return <p className="panel muted">Todavía no hay eventos.</p>;
   const current = events.find((e) => e.id === eventId);
 

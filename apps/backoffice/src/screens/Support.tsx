@@ -1,9 +1,11 @@
 import type { Permission } from '@acceso/contracts';
 import { SectorPlate } from '@acceso/design/SectorPlate';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Dialog } from '../components/Dialog';
+import { ShareTicket } from '../components/ShareTicket';
 import { TicketSheet } from '../components/TicketSheet';
-import { ApiProblem, api, type PrintableTicket, when } from '../lib/api';
+import { api, errText, gs, type PrintableTicket } from '../lib/api';
+import { shortDate, shortWhen } from '../lib/dates';
 
 interface Hit {
   ticketId: string;
@@ -14,6 +16,10 @@ interface Hit {
   status: 'issued' | 'void';
   revision: number;
   enteredAt: string | null;
+  enteredGate: string | null;
+  eventName: string;
+  startsAt: string | null;
+  price: number;
 }
 type Action = { kind: 'reissue' | 'rename' | 'void'; hit: Hit };
 
@@ -22,58 +28,84 @@ export function Support({ permissions }: { permissions: Permission[] }) {
   const [hits, setHits] = useState<Hit[]>();
   const [error, setError] = useState('');
   const [action, setAction] = useState<Action | null>(null);
+  const [searching, setSearching] = useState(false);
+  const latest = useRef(0);
   const canVoid = permissions.includes('ticket.void');
   const canRename = permissions.includes('ticket.rename');
 
   async function search(e?: React.FormEvent) {
     e?.preventDefault();
+    if (q.trim().length < 3) return;
+    // Solo cuenta la última búsqueda, y mientras tanto no queda nada de la anterior sobre lo que actuar.
+    const turn = ++latest.current;
     setError('');
+    setHits(undefined);
+    setSearching(true);
     try {
-      setHits((await api<{ tickets: Hit[] }>(`/v1/tickets/search?q=${encodeURIComponent(q.trim())}`)).tickets);
+      const found = (await api<{ tickets: Hit[] }>(`/v1/tickets/search?q=${encodeURIComponent(q.trim())}`, { timeoutMs: 15_000 })).tickets;
+      if (turn === latest.current) setHits(found);
     } catch (err) {
-      setError(err instanceof ApiProblem ? err.message : 'Error inesperado');
+      if (turn === latest.current) setError(errText(err));
     }
+    if (turn === latest.current) setSearching(false);
   }
 
   return (
     <section className="stack">
       <form className="panel row" onSubmit={search}>
         <label className="grow">
-          Documento, nombre, n.º de entrada u orden
+          Cédula, nombre o n.º de entrada
           {/* biome-ignore lint/a11y/noAutofocus: es la única acción de la pantalla; el operario empieza a escribir directo */}
-          <input value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" autoFocus />
+          <input type="search" enterKeyHint="search" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" autoFocus />
         </label>
-        <button type="submit" className="primary" disabled={q.trim().length < 3}>
-          Buscar
+        <button type="submit" className="primary" disabled={searching || q.trim().length < 3}>
+          {searching ? 'Buscando…' : 'Buscar'}
         </button>
       </form>
+      {q.trim().length > 0 && q.trim().length < 3 && <p className="muted">Escriba al menos 3 caracteres.</p>}
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
-      {hits && hits.length === 0 && <p className="panel muted">No se encontró ninguna entrada.</p>}
+      <p className={hits?.length ? 'muted' : 'sr-only'} role="status">
+        {hits?.length
+          ? `${hits.length} ${hits.length === 1 ? 'entrada' : 'entradas'}${hits.length === 50 ? ' o más: busque por cédula' : ''}`
+          : ''}
+      </p>
+      {hits && hits.length === 0 && <p className="panel">No aparece. Pruebe con la cédula o el n.º impreso en la entrada.</p>}
       {hits && hits.length > 0 && (
         <ul className="results">
           {hits.map((h) => {
-            const locked = h.status === 'void' ? 'Anulada' : h.enteredAt ? `Ingresó ${when(h.enteredAt)}` : '';
+            const locked =
+              h.status === 'void'
+                ? 'Anulada'
+                : h.enteredAt
+                  ? `Ingresó ${shortWhen(h.enteredAt)}${h.enteredGate ? ` · ${h.enteredGate}` : ''}`
+                  : '';
             return (
               <li key={h.ticketId} className="panel hit">
-                <SectorPlate name={h.sectorName} size="lg" />
-                <div className="hit-body">
-                  <strong>{h.holderName}</strong>{' '}
-                  <span className="muted">
-                    · doc. {h.holderDocument} · {h.sectorName}
-                  </span>
-                  <div className="muted">
-                    N.º {h.ticketId.slice(-8)}
-                    {h.revision > 0 ? ` · reimpresa ${h.revision}×` : ''}
+                <div className="hit-top">
+                  <SectorPlate name={h.sectorName} size="sm" />
+                  <div className="hit-body">
+                    <strong>{h.holderName}</strong>
+                    <div>
+                      {h.sectorName} · doc. {h.holderDocument}
+                    </div>
+                    <div className="muted">
+                      {h.eventName}
+                      {h.startsAt ? ` · ${shortDate(h.startsAt)}` : ''}
+                    </div>
+                    <div className="muted">
+                      N.º {h.ticketId.slice(-8)}
+                      {h.revision > 0 ? ` · reimpresa ${h.revision}×` : ''}
+                    </div>
                   </div>
                 </div>
                 {locked ? (
-                  <span className={`pill ${h.status === 'void' ? 'bad' : 'warn'}`}>{locked}</span>
+                  <p className={`hit-locked ${h.status === 'void' ? 'bad' : 'warn'}`}>{locked}</p>
                 ) : (
-                  <div className="row">
+                  <div className="hit-actions">
                     <button type="button" onClick={() => setAction({ kind: 'reissue', hit: h })}>
                       Reimprimir
                     </button>
@@ -117,7 +149,7 @@ function ActionDialog({ action, onClose }: { action: Action; onClose: () => void
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [reviewing, setReviewing] = useState(false);
-  const [result, setResult] = useState<{ tickets?: PrintableTicket[]; voided?: boolean }>();
+  const [result, setResult] = useState<{ tickets?: PrintableTicket[]; voided?: boolean; refunded?: number }>();
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -133,13 +165,13 @@ function ActionDialog({ action, onClose }: { action: Action; onClose: () => void
           await api(`/v1/tickets/${hit.ticketId}/rename`, { body: { holder: { name: name.trim(), document: document.trim() }, reason } }),
         );
       if (kind === 'void') {
-        await api(`/v1/tickets/${hit.ticketId}/void`, {
+        const done = await api<{ refunded: number }>(`/v1/tickets/${hit.ticketId}/void`, {
           body: { reason, ...(refund ? { refund: { method: refund, ...(reference.trim() ? { reference: reference.trim() } : {}) } } : {}) },
         });
-        setResult({ voided: true });
+        setResult({ voided: true, refunded: done.refunded });
       }
     } catch (err) {
-      setError(err instanceof ApiProblem ? err.message : 'Error inesperado');
+      setError(errText(err));
       setReviewing(false);
     }
     setBusy(false);
@@ -150,41 +182,53 @@ function ActionDialog({ action, onClose }: { action: Action; onClose: () => void
   if (result?.tickets) {
     return (
       <Dialog title={title} onClose={onClose}>
-        <p className="success-line">Listo. El QR anterior ya no sirve en ninguna puerta.</p>
-        <TicketSheet tickets={result.tickets} />
-        <div className="row">
-          <button type="button" className="primary" onClick={() => window.print()}>
+        <p className="success-line" role="status">
+          Listo. Entregue la nueva: la anterior ya no sirve.
+        </p>
+        <div className="row dialog-actions">
+          {result.tickets[0] && <ShareTicket ticket={result.tickets[0]} />}
+          <button type="button" onClick={() => window.print()}>
             Imprimir
           </button>
           <button type="button" onClick={onClose}>
             Cerrar
           </button>
         </div>
+        <TicketSheet tickets={result.tickets} />
       </Dialog>
     );
   }
   if (result?.voided) {
     return (
       <Dialog title={title} onClose={onClose}>
-        <p className="success-line">Entrada anulada{refund ? ' y devolución registrada' : ''}.</p>
-        <button type="button" className="primary" onClick={onClose}>
-          Cerrar
-        </button>
+        <div className="stack" key="anulada">
+          <p className="success-line" role="status">
+            Entrada anulada.
+          </p>
+          {result.refunded ? (
+            <p className="cash-result">
+              {refund === 'cash' ? 'Devuelva' : 'Devolución registrada:'} {gs(result.refunded)}
+            </p>
+          ) : null}
+          <button type="button" className="primary" onClick={onClose} data-autofocus ref={(b) => b?.focus()}>
+            Listo
+          </button>
+        </div>
       </Dialog>
     );
   }
 
   if (kind === 'void' && reviewing) {
     const REFUND = {
-      '': 'No se devuelve dinero',
-      cash: 'En efectivo: sale de su caja',
-      pos: 'Por tarjeta (POS)',
-      transfer: 'Por transferencia',
+      '': 'No se devuelve',
+      cash: `${gs(hit.price)} en efectivo, de su caja`,
+      pos: `${gs(hit.price)} por tarjeta (POS)`,
+      transfer: `${gs(hit.price)} por transferencia`,
     };
     return (
-      <Dialog title="Confirmar anulación" onClose={onClose}>
-        <form className="stack" onSubmit={submit}>
-          <dl className="sum">
+      <Dialog title="Confirmar anulación" onClose={onClose} locked={busy}>
+        <form className="stack" onSubmit={submit} key="revisar">
+          <dl className="sum sum-stack">
             <div>
               <dt>Entrada</dt>
               <dd>
@@ -214,7 +258,7 @@ function ActionDialog({ action, onClose }: { action: Action; onClose: () => void
               {busy ? 'Anulando…' : 'Anular entrada'}
             </button>
             {/* biome-ignore lint/a11y/noAutofocus: en una acción irreversible, el foco inicial va a la salida segura */}
-            <button type="button" autoFocus onClick={() => setReviewing(false)}>
+            <button type="button" autoFocus onClick={() => setReviewing(false)} disabled={busy}>
               Volver
             </button>
           </div>
@@ -224,8 +268,8 @@ function ActionDialog({ action, onClose }: { action: Action; onClose: () => void
   }
 
   return (
-    <Dialog title={title} onClose={onClose}>
-      <form className="stack" onSubmit={submit}>
+    <Dialog title={title} onClose={onClose} locked={busy}>
+      <form className="stack" onSubmit={submit} key="datos">
         <p>
           <strong>{hit.holderName}</strong>{' '}
           <span className="muted">
@@ -235,7 +279,13 @@ function ActionDialog({ action, onClose }: { action: Action; onClose: () => void
         {kind === 'reissue' && (
           <label>
             Documento del titular (compruébelo en persona)
-            <input value={document} onChange={(e) => setDocument(e.target.value)} inputMode="numeric" required autoComplete="off" />
+            <input
+              value={document}
+              onChange={(e) => setDocument(e.target.value)}
+              inputMode={/[a-z]/i.test(hit.holderDocument) ? 'text' : 'numeric'}
+              required
+              autoComplete="off"
+            />
           </label>
         )}
         {kind === 'rename' && (
@@ -246,7 +296,7 @@ function ActionDialog({ action, onClose }: { action: Action; onClose: () => void
             </label>
             <label>
               Nuevo documento
-              <input value={document} onChange={(e) => setDocument(e.target.value)} required inputMode="numeric" autoComplete="off" />
+              <input value={document} onChange={(e) => setDocument(e.target.value)} required autoComplete="off" />
             </label>
           </div>
         )}
@@ -256,7 +306,7 @@ function ActionDialog({ action, onClose }: { action: Action; onClose: () => void
               Devolver el dinero
               <select value={refund} onChange={(e) => setRefund(e.target.value as typeof refund)}>
                 <option value="">No devolver (solo anular)</option>
-                <option value="cash">En efectivo (sale de mi caja)</option>
+                <option value="cash">{gs(hit.price)} en efectivo (de mi caja)</option>
                 <option value="pos">Por tarjeta (POS)</option>
                 <option value="transfer">Por transferencia</option>
               </select>
@@ -273,6 +323,7 @@ function ActionDialog({ action, onClose }: { action: Action; onClose: () => void
           Motivo
           <input value={reason} onChange={(e) => setReason(e.target.value)} required minLength={3} autoComplete="off" />
         </label>
+        {kind !== 'void' && <p className="muted">El QR actual dejará de servir.</p>}
         {error && (
           <p className="error" role="alert">
             {error}
@@ -282,7 +333,7 @@ function ActionDialog({ action, onClose }: { action: Action; onClose: () => void
           <button type="submit" className={kind === 'void' ? 'danger' : 'primary'} disabled={busy}>
             {busy ? 'Procesando…' : kind === 'void' ? 'Revisar anulación' : title}
           </button>
-          <button type="button" onClick={onClose}>
+          <button type="button" onClick={onClose} disabled={busy}>
             Cancelar
           </button>
         </div>

@@ -386,8 +386,13 @@ a.btn:hover {
 
 @media print {
   .sb,
-  .page > *:not(.sold),
+  .page > *:not(.sold, :has(dialog[open])),
   .sold > .panel,
+  /* Reimpresión desde Soporte: la entrada está dentro de una ventana; se imprime solo ella. */
+    .page
+    > :has(dialog[open])
+    > :not(dialog),
+  dialog > :not(.print-area),
   .topbar,
   .sb-toggle,
   .sb-backdrop,
@@ -396,6 +401,19 @@ a.btn:hover {
   }
   .shell {
     padding: 0;
+  }
+  dialog[open] {
+    position: static;
+    max-width: none;
+    max-height: none;
+    overflow: visible;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+  }
+  dialog::backdrop {
+    background: none;
   }
   .print-area,
   .print-area * {
@@ -541,13 +559,44 @@ a.btn:hover {
   gap: var(--s2);
   font-weight: 600;
 }
-.hit {
-  align-items: center;
-  gap: var(--s4);
+.results li.hit {
+  display: grid;
+  gap: var(--s3);
+}
+.hit-top {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s3);
 }
 .hit-body {
-  flex: 1 1 16rem;
+  flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
+}
+.hit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.hit-actions button {
+  flex: 1 1 auto;
+}
+.hit-locked {
+  margin: 0;
+  font-weight: 700;
+}
+.hit-locked.bad {
+  color: var(--color-accent-ink);
+}
+/* Revisión antes de algo irreversible: etiqueta arriba y valor abajo, sin cortar nada. */
+.sum.sum-stack > div {
+  display: grid;
+  gap: 2px;
+}
+.sum.sum-stack dd {
+  white-space: normal;
+  text-align: start;
+  overflow-wrap: anywhere;
 }
 
 /* Título de la pantalla: dice dónde está el operario antes de cualquier dato. */
@@ -1393,6 +1442,7 @@ a.btn.small {
 @media (max-width: 960px) {
   :root {
     --topbar-h: calc(var(--s3) * 2 + var(--sb-hit));
+    --live-top: var(--topbar-h);
   }
   .topbar {
     position: fixed;
@@ -1975,4 +2025,70 @@ button.start {
 .rows .with-plate {
   display: flex;
   flex-wrap: wrap;
+}
+
+/* ---------- Panel en vivo ---------- */
+/* Una sola frase arriba, siempre a la vista: si algo anda mal, qué es. */
+.live-status {
+  position: sticky;
+  top: var(--live-top, 0px);
+  z-index: 4;
+  padding: var(--s3) var(--s4);
+  border: 2px solid currentColor;
+  border-radius: var(--radius);
+  background: var(--color-bg);
+}
+.live-status p {
+  margin: 0;
+  color: var(--color-ink);
+}
+.live-status.good {
+  color: var(--color-ok-ink);
+}
+.live-status.warn {
+  color: var(--color-warn-ink, var(--color-accent-ink));
+}
+.live-status.bad {
+  color: var(--color-accent-ink);
+}
+.live-status strong {
+  font-weight: 800;
+}
+/* Datos viejos: se ven apagados para no confundirlos con los actuales. */
+.stale {
+  filter: grayscale(1);
+}
+.gate-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+.gate-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px var(--s3);
+  padding: var(--s3) 0;
+  border-bottom: 1px solid var(--color-line);
+}
+.gate-list li:last-child {
+  border-bottom: 0;
+}
+.gate-list li > :last-child {
+  grid-column: 1 / -1;
+}
+.gate-list .bad {
+  color: var(--color-accent-ink);
+  font-weight: 700;
+}
+.spark-axis {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s2);
+  margin: var(--s1) 0 0;
+  font-size: var(--fs-sm);
+}
+
+.dialog-actions {
+  margin-block: var(--s3);
 }
