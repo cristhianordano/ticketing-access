@@ -77,7 +77,11 @@ export function useCamera(video: RefObject<HTMLVideoElement | null>, onCode: (co
         raf = requestAnimationFrame(loop);
       } catch (e) {
         const denied = e instanceof DOMException && e.name === 'NotAllowedError';
-        setError(denied ? 'Sin permiso de cámara. Actívelo en los ajustes.' : 'No se pudo abrir la cámara.');
+        setError(
+          denied
+            ? 'Sin permiso de cámara. Permítalo en el navegador para este sitio y toque Reintentar.'
+            : 'No se pudo abrir la cámara. Cierre otras apps que la usen y toque Reintentar.',
+        );
       }
     })();
 

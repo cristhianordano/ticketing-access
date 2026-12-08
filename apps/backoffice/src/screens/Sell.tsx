@@ -106,7 +106,7 @@ export function Sell({
       setEvents(events);
       setDraft((d) => (d.eventId || events.length !== 1 ? d : { ...d, eventId: events[0]?.id ?? '' }));
     } catch (e) {
-      setLoadError(e instanceof Error ? e.message : 'Error inesperado');
+      setLoadError(e instanceof Error ? e.message : 'Algo falló. Intente de nuevo; si se repite, avise al administrador.');
     }
   }, []);
   useEffect(() => {
@@ -180,7 +180,7 @@ export function Sell({
           ? e.status === 0
             ? `${e.message} Puede reintentar: la venta no se duplica.`
             : e.message
-          : 'Error inesperado',
+          : 'Algo falló. Intente de nuevo; si se repite, avise al administrador.',
       );
     }
     setBusy(false);

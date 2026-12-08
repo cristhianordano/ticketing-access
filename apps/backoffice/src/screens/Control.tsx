@@ -25,7 +25,8 @@ interface Board {
     openShift: boolean;
   }[];
 }
-const errText = (e: unknown) => (e instanceof ApiProblem ? e.message : 'Error inesperado');
+const errText = (e: unknown) =>
+  e instanceof ApiProblem ? e.message : 'Algo falló. Intente de nuevo; si se repite, avise al administrador.';
 
 /** Control de entradas físicas: qué números tiene cada cajero, cuántos vendió y cuánto debe rendir. */
 export function Control({ permissions }: { permissions: Permission[] }) {

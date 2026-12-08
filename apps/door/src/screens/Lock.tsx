@@ -1,14 +1,34 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { confirmLeave } from '../core/leave';
 import { MAX_ATTEMPTS, pinAttempts, pinWait, setPin, tryPin, validPin } from '../core/lock';
 import { type Auth, db } from '../core/session';
 import { unlockAudio } from '../lib/feedback';
 
 /** Crea el PIN de este celular o lo pide para seguir. */
-export function Lock({ auth, create, onDone, onForget }: { auth: Auth; create: boolean; onDone: () => void; onForget: () => void }) {
+export function Lock({
+  auth,
+  create,
+  onDone,
+  onForget,
+}: {
+  auth: Auth;
+  create: boolean;
+  onDone: () => void;
+  onForget: (reason?: string) => void;
+}) {
   const [pin, setValue] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  /** Segundos que faltan cuando hay que esperar para probar otra vez. */
+  const [wait, setWait] = useState(0);
+  useEffect(() => {
+    if (!create) void pinWait(db).then((ms) => setWait(Math.ceil(ms / 1000)));
+  }, [create]);
+  useEffect(() => {
+    if (!wait) return;
+    const t = setTimeout(() => setWait(wait - 1), 1000);
+    return () => clearTimeout(t);
+  }, [wait]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -22,13 +42,12 @@ export function Lock({ auth, create, onDone, onForget }: { auth: Auth; create: b
     setBusy(true);
     const result = await tryPin(db, pin);
     if (result === 'ok') return onDone();
-    if (result === 'locked') return onForget();
+    if (result === 'locked') return onForget('Se cerró la sesión por demasiados PIN errados. Entre de nuevo; lo escaneado no se pierde.');
     setBusy(false);
     setValue('');
     if (result === 'wait') {
-      const s = Math.ceil((await pinWait(db)) / 1000);
-      const wait = s > 60 ? `${Math.ceil(s / 60)} minutos` : `${s} segundos`;
-      return setError(`Demasiados intentos y no hay conexión. Espere ${wait} y pruebe otra vez.`);
+      setWait(Math.ceil((await pinWait(db)) / 1000));
+      return setError('Demasiados intentos y no hay conexión. Espere y pruebe otra vez, o llame al supervisor.');
     }
     const left = MAX_ATTEMPTS - (await pinAttempts(db));
     setError(`PIN incorrecto. ${left === 1 ? 'Queda 1 intento' : `Quedan ${left} intentos`} antes de bloquear.`);
@@ -57,8 +76,8 @@ export function Lock({ auth, create, onDone, onForget }: { auth: Auth; create: b
             {error}
           </p>
         )}
-        <button type="submit" className="primary" disabled={busy}>
-          {create ? 'Guardar' : 'Desbloquear'}
+        <button type="submit" className="primary" disabled={busy || wait > 0}>
+          {create ? 'Guardar' : wait > 0 ? `Espere ${Math.floor(wait / 60)}:${String(wait % 60).padStart(2, '0')}` : 'Desbloquear'}
         </button>
         <button type="button" className="link" onClick={() => confirmLeave() && onForget()}>
           {create ? 'Cancelar' : 'No soy yo'}
