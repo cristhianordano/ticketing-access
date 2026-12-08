@@ -17,6 +17,7 @@ beforeAll(async () => {
   await new Promise<void>((r) => printer.listen(0, '127.0.0.1', () => r()));
   printerPort = (printer.address() as { port: number }).port;
   app = await buildApp({
+    devLogin: true,
     db: t.db,
     keys: { secretKey: (org) => secrets.get(org) },
     loginRateMax: 1000,
@@ -143,6 +144,7 @@ describe('lotes de entradas físicas: registro e impresión', () => {
     const w = await world();
     const admin = await login(w, 'admin');
     const down = await buildApp({
+      devLogin: true,
       db: t.db,
       keys: { secretKey: (org) => secrets.get(org) },
       loginRateMax: 1000,
@@ -183,7 +185,7 @@ describe('lotes de entradas físicas: registro e impresión', () => {
       ).statusCode,
     ).toBe(403);
     const admin = await login(w, 'admin');
-    const none = await buildApp({ db: t.db, keys: { secretKey: (org) => secrets.get(org) }, loginRateMax: 1000 });
+    const none = await buildApp({ devLogin: true, db: t.db, keys: { secretKey: (org) => secrets.get(org) }, loginRateMax: 1000 });
     const res = await none.inject({
       method: 'POST',
       url: `/v1/admin/rates/${w.generalRateId}/batches`,

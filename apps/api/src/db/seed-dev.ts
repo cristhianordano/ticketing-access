@@ -42,20 +42,27 @@ await db.insert(s.appUser).values([
     organizerId: id.org,
     name: 'Administrador',
     document: '100',
-    role: 'admin',
     passwordHash: await hashSecret('admin-demo'),
   },
-  { id: uuidv7(), organizerId: id.org, name: 'Cajero Demo', document: '200', role: 'cashier', passwordHash: await hashSecret('caja-demo') },
-  { id: uuidv7(), organizerId: id.org, name: 'Puerta Demo', document: '300', role: 'gate', pinHash: await hashSecret('1234') },
+  { id: uuidv7(), organizerId: id.org, name: 'Cajero Demo', document: '200', passwordHash: await hashSecret('caja-demo') },
+  { id: uuidv7(), organizerId: id.org, name: 'Puerta Demo', document: '300', pinHash: await hashSecret('1234') },
   {
     id: uuidv7(),
     organizerId: id.org,
     name: 'Supervisor Demo',
     document: '400',
-    role: 'supervisor',
     passwordHash: await hashSecret('super-demo'),
   },
 ]);
+const roleByDocument = { '100': 'admin', '200': 'cashier', '300': 'gate', '400': 'supervisor' } as const;
+await db.insert(s.roleAssignment).values(
+  (await db.select().from(s.appUser).where(eq(s.appUser.organizerId, id.org))).map((u) => ({
+    id: uuidv7(),
+    organizerId: id.org,
+    userId: u.id,
+    role: roleByDocument[u.document as keyof typeof roleByDocument],
+  })),
+);
 await db.insert(s.venue).values({ id: id.venue, organizerId: id.org, name: 'Estadio Demo' });
 await db.insert(s.sector).values([
   { id: id.general, organizerId: id.org, venueId: id.venue, name: 'General', capacity: 5000 },

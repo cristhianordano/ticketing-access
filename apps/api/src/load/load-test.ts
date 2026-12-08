@@ -101,10 +101,13 @@ async function setup() {
       organizerId: id.org,
       name: 'Cajero',
       document: '1',
-      role: 'cashier',
       passwordHash: await hashSecret('carga-cajero-1'),
     },
-    { id: id.gateUser, organizerId: id.org, name: 'Puerta', document: '2', role: 'gate', pinHash: await hashSecret('1234') },
+    { id: id.gateUser, organizerId: id.org, name: 'Puerta', document: '2', pinHash: await hashSecret('1234') },
+  ]);
+  await db.insert(s.roleAssignment).values([
+    { id: uuidv7(), organizerId: id.org, userId: id.cashier, role: 'cashier' },
+    { id: uuidv7(), organizerId: id.org, userId: id.gateUser, role: 'gate' },
   ]);
   await db.insert(s.cashShift).values({ id: uuidv7(), organizerId: id.org, userId: id.cashier });
   await db.insert(s.venue).values({ id: id.venue, organizerId: id.org, name: 'Estadio de carga' });

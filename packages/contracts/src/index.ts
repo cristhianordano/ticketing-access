@@ -1,10 +1,20 @@
 import { z } from 'zod';
+import { roles } from './permissions';
 
 // Contratos de la API v1. Los usan el servidor (validación) y las apps (formularios y tipos).
 
 export const uuid = z.string().uuid();
 const text = z.string().trim().min(1).max(200);
-const person = z.object({ name: text, document: text });
+/** Una cédula escrita "4.560.099" y "4560099" es la misma: se guarda sin puntos. Pasaportes y otros quedan igual. */
+export const normalizeDocument = (document: string) => {
+  const trimmed = document.trim();
+  return /^\d[\d. ]*$/.test(trimmed) ? trimmed.replace(/[. ]/g, '') : trimmed;
+};
+const documentId = text.transform(normalizeDocument);
+const person = z.object({ name: text, document: documentId });
+
+/** Para autocompletar el nombre en la venta. Solo número exacto de cédula. */
+export const buyerLookupRequest = z.object({ eventId: uuid, document: documentId.pipe(z.string().min(5).max(20)) });
 
 export const loginRequest = z.object({
   organizer: z.string().trim().min(1).max(60),
@@ -13,8 +23,7 @@ export const loginRequest = z.object({
   secret: z.string().min(4).max(200),
 });
 
-export const roles = ['admin', 'cashier', 'gate', 'supervisor', 'support', 'auditor', 'external_organizer'] as const;
-export type Role = (typeof roles)[number];
+export * from './permissions';
 
 /** `openingAmount` solo lo puede indicar el administrador; el resto abre con el efectivo predeterminado. */
 export const openShiftRequest = z.object({ openingAmount: z.number().int().min(0).optional() });
@@ -40,6 +49,11 @@ export const saleRequest = z.object({
     .max(10),
 });
 
+export const registerDeviceRequest = z.object({
+  publicKey: z.object({ kty: z.literal('EC'), crv: z.literal('P-256'), x: z.string().max(100), y: z.string().max(100) }),
+  label: z.string().trim().min(1).max(120),
+});
+
 export const scanRequest = z.object({
   /** Lo genera el celular (UUID v7) por escaneo: reenviarlo no duplica. */
   scanId: uuid,
@@ -63,7 +77,7 @@ export const voidTicketRequest = z.object({
   reason,
   refund: z.object({ method: z.enum(['cash', 'pos', 'transfer']), reference: z.string().trim().max(100).optional() }).optional(),
 });
-export const reissueTicketRequest = z.object({ holderDocument: text, reason });
+export const reissueTicketRequest = z.object({ holderDocument: documentId, reason });
 export const renameTicketRequest = z.object({ holder: person, reason });
 
 export const syncQuery = z.object({ checkpointId: uuid, sessionId: uuid });
@@ -112,6 +126,16 @@ export const updateRateRequest = z.object({
   validUntil: isoDate.nullable().optional(),
 });
 export const sectorPolicyRequest = z.object({ requireDocument: z.boolean() });
+
+const grant = z.object({ role: z.enum(roles), eventId: uuid.nullable().default(null), expiresAt: isoDate.nullable().optional() });
+const grants = z.array(grant).min(1).max(50);
+export const inviteUserRequest = z.object({
+  name,
+  email: z.string().trim().toLowerCase().email().max(200),
+  grants,
+  expiresAt: isoDate.nullable().optional(),
+});
+export const setGrantsRequest = z.object({ grants: z.array(grant).max(50) });
 
 const pin = z.string().regex(/^\d{4,8}$/, 'El PIN debe tener de 4 a 8 números');
 const password = z.string().min(8, 'La contraseña debe tener al menos 8 caracteres').max(200);

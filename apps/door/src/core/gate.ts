@@ -26,9 +26,25 @@ export interface SyncReport {
   applied: number;
 }
 
-// Espacios no separables: "01:51 a. m." no debe partirse en la pantalla de resultado.
 const time = (iso?: string) =>
-  iso ? new Date(iso).toLocaleTimeString('es-PY', { hour: '2-digit', minute: '2-digit' }).replace(/\s/g, '\u00a0') : undefined;
+  iso ? new Date(iso).toLocaleTimeString('es-PY', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : undefined;
+/** Motivos del servidor en palabras del operario: [título, detalle, tono]. */
+const REJECTIONS: Record<string, [string, string | undefined, Tone]> = {
+  invalid_qr: ['NO VÁLIDA', 'QR falso', 'bad'],
+  unknown_ticket: ['NO EXISTE', undefined, 'bad'],
+  not_sold: ['NO VENDIDA', 'Impresa, sin vender', 'bad'],
+  void: ['ANULADA', undefined, 'bad'],
+  replaced: ['QR REEMPLAZADO', 'Pida la entrada nueva', 'bad'],
+  wrong_session: ['OTRA FECHA', undefined, 'warn'],
+  wrong_sector: ['OTRA PUERTA', 'Su sector no entra por aquí', 'warn'],
+};
+
+/** Ingreso aceptado. Si hay que mirar el documento, la pantalla es de advertencia y no se va sola. */
+function accepted(r: Omit<GateResult, 'tone' | 'code' | 'title'>): GateResult {
+  const check = r.verifyDocument !== undefined || r.unverified;
+  return { ...r, tone: check ? 'warn' : 'ok', code: 'accepted', title: check ? 'REVISE DOCUMENTO' : 'PASE' };
+}
+
 const plain = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 export class Gate {
@@ -70,6 +86,8 @@ export class Gate {
       cursor: snap.cursor,
       keys: snap.publicKeys,
       checkpointNames,
+      sectorNames: snap.sectorNames,
+      sectorGates: snap.sectorGates,
     };
     const pending = await this.db.outbox.where('status').equals('pending').toArray();
     await this.db.transaction('rw', this.db.tickets, this.db.entered, this.db.meta, async () => {
@@ -115,13 +133,14 @@ export class Gate {
         status: 'pending',
         localResult: 'invalid_qr',
       });
-      return this.bad('invalid_qr', 'ENTRADA NO VÁLIDA', 'El código no es auténtico', false);
+      return this.rejected('invalid_qr', false);
     }
 
     try {
       const r = await this.api.scan({ scanId, qr, sessionId: c.sessionId, checkpointId: c.checkpointId, occurredAt });
       await this.remember(verified.claims.ticketId, r, occurredAt);
-      return this.fromServer(r, false);
+      const result = this.fromServer(r, false);
+      return result.code === 'wrong_sector' ? this.redirect(result, verified.claims.sectorId) : result;
     } catch (e) {
       if (!(e instanceof NetworkError)) throw e;
     }
@@ -146,22 +165,22 @@ export class Gate {
 
       if (!c.sectorIds.includes(claims.sectorId)) {
         await queue('wrong_sector');
-        return this.bad('wrong_sector', 'SECTOR INCORRECTO', 'Esta puerta no acepta ese sector', true, 'warn');
+        return this.redirect(this.rejected('wrong_sector', true), claims.sectorId);
       }
       if (!validForSession(claims, c.sessionIdx)) {
         await queue('wrong_session');
-        return this.bad('wrong_session', 'NO VÁLIDA PARA ESTA FECHA', undefined, true, 'warn');
+        return this.rejected('wrong_session', true);
       }
 
       const local = await this.db.tickets.get(claims.ticketId);
       if (local?.status === 'void') {
         await queue('void');
-        return this.bad('void', 'ENTRADA ANULADA', undefined, true, 'bad', local.holderName);
+        return this.rejected('void', true, local.holderName);
       }
       // Un QR de revisión anterior fue reemplazado. Uno de revisión posterior es válido: la copia local está desactualizada.
       if (local && claims.revision < local.revision) {
         await queue('replaced');
-        return this.bad('replaced', 'QR REEMPLAZADO', 'Pedir la entrada nueva', true, 'bad', local.holderName);
+        return this.rejected('replaced', true, local.holderName);
       }
 
       const already = await this.db.entered.get(claims.ticketId);
@@ -172,16 +191,13 @@ export class Gate {
 
       await this.db.entered.put({ ticketId: claims.ticketId, at: occurredAt, checkpointId: c.checkpointId });
       await queue('accepted');
-      return {
-        tone: 'ok',
-        code: 'accepted',
-        title: 'ACCESO PERMITIDO',
-        holder: local?.holderName ?? 'Entrada sin verificar',
+      return accepted({
+        holder: local?.holderName ?? 'Venta reciente',
+        sector: c.sectorNames?.[claims.sectorId],
         verifyDocument: c.requireDocumentSectorIds.includes(claims.sectorId) ? (local?.documentLast3 ?? '') : undefined,
-        detail: local ? undefined : 'Auténtica, pero vendida después de la última sincronización',
         offline: true,
         unverified: !local,
-      };
+      });
     });
   }
 
@@ -252,10 +268,10 @@ export class Gate {
     await this.db.outbox.update(item.scanId, { status: 'sent' });
     const acceptedHere = item.localResult === 'accepted';
     let message: string | undefined;
-    if ('error' in r) message = `El servidor no pudo procesar un escaneo: ${r.detail}`;
-    else if (r.result === 'conflict')
-      message = `Ingresó dos veces: ya había entrado a las ${time(r.first.at)} por ${this.where(r.first.checkpointId)}`;
-    else if (r.result === 'rejected' && acceptedHere) message = `Se dejó pasar sin conexión, pero el servidor la rechaza (${r.reason})`;
+    if ('error' in r) message = 'Un escaneo no se pudo registrar.';
+    else if (r.result === 'conflict') message = `Entró dos veces. Primera: ${time(r.first.at)}, ${this.where(r.first.checkpointId)}.`;
+    else if (r.result === 'rejected' && acceptedHere)
+      message = `Pasó sin conexión, pero la entrada no valía: ${(REJECTIONS[r.reason]?.[0] ?? 'rechazada').toLowerCase()}.`;
     if (!message) return 0;
     const holder = 'holder' in r && r.holder ? r.holder : 'Entrada desconocida';
     await this.db.alerts.put({ scanId: item.scanId, at: item.occurredAt, holder, message });
@@ -279,7 +295,7 @@ export class Gate {
     const c = this.c;
     return {
       pending: await this.db.outbox.where('status').equals('pending').count(),
-      alerts: await this.db.alerts.count(),
+      alerts: await this.db.alerts.filter((a) => !a.seen).count(),
       enteredHere: await this.db.entered.filter((e) => e.checkpointId === c.checkpointId).count(),
     };
   }
@@ -306,7 +322,7 @@ export class Gate {
     return this.bad(
       'already_used',
       'YA INGRESÓ',
-      when ? `A las ${when} por ${this.where(checkpointId)}` : 'Ya fue usada en otra puerta',
+      when ? `${when} · ${this.where(checkpointId)}` : 'En otra puerta',
       offline,
       'bad',
       holder,
@@ -314,29 +330,23 @@ export class Gate {
   }
 
   private fromServer(r: ServerResult, offline: boolean): GateResult {
-    if (r.result === 'accepted')
-      return {
-        tone: 'ok',
-        code: 'accepted',
-        title: 'ACCESO PERMITIDO',
-        holder: r.holder,
-        sector: r.sector,
-        verifyDocument: r.verifyDocument,
-        offline,
-      };
+    if (r.result === 'accepted') return accepted({ holder: r.holder, sector: r.sector, verifyDocument: r.verifyDocument, offline });
     if (r.result === 'conflict') return this.alreadyUsed(r.first.at, r.first.checkpointId, r.holder, offline);
     if (r.reason === 'already_used') return this.alreadyUsed(r.first?.at, r.first?.checkpointId, r.holder, offline);
-    const text: Record<string, [string, string | undefined, Tone]> = {
-      invalid_qr: ['ENTRADA NO VÁLIDA', 'El código no es auténtico', 'bad'],
-      unknown_ticket: ['ENTRADA NO EXISTE', undefined, 'bad'],
-      not_sold: ['NO VENDIDA', 'Esta entrada numerada está impresa pero aún no se vendió', 'bad'],
-      void: ['ENTRADA ANULADA', undefined, 'bad'],
-      replaced: ['QR REEMPLAZADO', 'Pedir la entrada nueva', 'bad'],
-      wrong_session: ['NO VÁLIDA PARA ESTA FECHA', undefined, 'warn'],
-      wrong_sector: ['SECTOR INCORRECTO', 'Esta puerta no acepta ese sector', 'warn'],
-    };
-    const [title, detail, tone] = text[r.reason] ?? ['RECHAZADA', r.reason, 'bad'];
-    return this.bad(r.reason, title, detail, offline, tone, r.holder);
+    return this.rejected(r.reason, offline, r.holder);
+  }
+
+  /** Dice qué sector es la entrada y por qué puerta entra. Sin esos datos queda el mensaje genérico. */
+  private redirect(result: GateResult, sectorId: string): GateResult {
+    const name = this.c.sectorNames?.[sectorId];
+    const gates = this.c.sectorGates?.[sectorId];
+    if (!name || !gates?.length) return result;
+    return { ...result, detail: `Entrada ${name}\nVaya a ${gates.join(' o ')}` };
+  }
+
+  private rejected(reason: string, offline: boolean, holder?: string): GateResult {
+    const [title, detail, tone] = REJECTIONS[reason] ?? ['RECHAZADA', 'Llame al supervisor', 'bad'];
+    return this.bad(reason, title, detail, offline, tone, holder);
   }
 }
 

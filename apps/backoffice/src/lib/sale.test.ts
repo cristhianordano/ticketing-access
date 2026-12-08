@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { change, emptyDraft, holdersFor, idempotencyKey, type Rate, type SaleDraft, ticketCount, toRequest, total, validate } from './sale';
+import {
+  change,
+  emptyDraft,
+  holdersFor,
+  idempotencyKey,
+  quickCash,
+  type Rate,
+  type SaleDraft,
+  ticketCount,
+  toRequest,
+  total,
+  validate,
+} from './sale';
 
 const rates: Rate[] = [
   { id: 'g', sectorName: 'General', stage: 'general', price: 50_000, available: 10 },
@@ -71,6 +83,17 @@ describe('venta', () => {
     expect(await idempotencyKey('n1', toRequest(draft(), rates))).toBe(k1);
     expect(await idempotencyKey('n1', toRequest(draft({ qty: { g: 1 } }), rates))).not.toBe(k1);
     expect(await idempotencyKey('n2', a)).not.toBe(k1);
+  });
+
+  it('frena la venta que pasa el máximo por comprador', () => {
+    expect(validate(draft(), rates, 2)).toBe('Máximo 2 entradas por comprador');
+    expect(validate(draft(), rates, 3)).toBeNull();
+  });
+
+  it('ofrece solo montos que alcanzan para pagar', () => {
+    expect(quickCash(210_000)).toEqual([220_000, 250_000, 300_000]);
+    expect(quickCash(50_000)).toEqual([60_000, 100_000]);
+    expect(quickCash(0)).toEqual([]);
   });
 
   it('calcula el vuelto', () => {

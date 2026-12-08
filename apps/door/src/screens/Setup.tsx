@@ -1,8 +1,8 @@
 import { ThemeSwitch } from '@acceso/design/ThemeSwitch';
 import { useEffect, useState } from 'react';
-import { httpApi } from '../core/api';
 import type { Gate } from '../core/gate';
-import { type Auth, clearAuth, type GateContext, loadContext } from '../core/session';
+import { confirmLeave } from '../core/leave';
+import { type Auth, type GateContext, loadContext, makeApi } from '../core/session';
 
 const fmt = (iso: string) =>
   new Date(iso).toLocaleString('es-PY', { weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -14,17 +14,21 @@ export function Setup({ auth, gate, onDone, onLogout }: { auth: Auth; gate: Gate
   const [checkpointId, setCheckpointId] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` vuelve a pedir la lista al reintentar
   useEffect(() => {
-    loadContext(auth.token)
+    setError('');
+    loadContext(auth)
       .then((list) => {
         setEvents(list);
         const only = list.length === 1 ? list[0] : undefined;
         if (only) setEventId(only.id);
         if (only?.sessions.length === 1) setSessionId(only.sessions[0]?.id ?? '');
+        if (only?.checkpoints.length === 1) setCheckpointId(only.checkpoints[0]?.id ?? '');
       })
-      .catch((e: Error) => setError(e.message));
-  }, [auth.token]);
+      .catch((e: Error) => setError(e instanceof TypeError ? 'Sin internet.' : e.message));
+  }, [auth, attempt]);
 
   const event = events?.find((e) => e.id === eventId);
 
@@ -33,7 +37,7 @@ export function Setup({ auth, gate, onDone, onLogout }: { auth: Auth; gate: Gate
     setBusy(true);
     setError('');
     try {
-      const snap = await httpApi(auth.token).snapshot({ checkpointId, sessionId });
+      const snap = await makeApi(auth).snapshot({ checkpointId, sessionId });
       await gate.install(snap, Object.fromEntries(event.checkpoints.map((c) => [c.id, c.name])));
       onDone();
     } catch (e) {
@@ -46,10 +50,8 @@ export function Setup({ auth, gate, onDone, onLogout }: { auth: Auth; gate: Gate
     <main className="screen">
       <ThemeSwitch className="screen-theme" />
       <div className="card">
-        <h1>Configurar celular</h1>
-        <p className="muted">
-          Sesión de {auth.name}. Elija dónde va a trabajar; se descargan las entradas para poder validar aunque se corte internet.
-        </p>
+        <h1>Elija su puerta</h1>
+        <p className="muted">{auth.name}</p>
         {!events && !error && <p>Cargando eventos…</p>}
         {events?.length === 0 && <p>No hay eventos abiertos.</p>}
         {events && events.length > 0 && (
@@ -105,17 +107,20 @@ export function Setup({ auth, gate, onDone, onLogout }: { auth: Auth; gate: Gate
             {error}
           </p>
         )}
+        {error && !events && (
+          <button type="button" onClick={() => setAttempt((n) => n + 1)}>
+            Reintentar
+          </button>
+        )}
         <button type="button" className="primary" disabled={!sessionId || !checkpointId || busy} onClick={download}>
-          {busy ? 'Descargando entradas…' : 'Descargar y empezar'}
+          {busy ? 'Descargando…' : 'Empezar'}
         </button>
-        <button
-          type="button"
-          className="link"
-          onClick={async () => {
-            await clearAuth();
-            onLogout();
-          }}
-        >
+        {gate.config && (
+          <button type="button" disabled={busy} onClick={onDone}>
+            Volver a {gate.config.checkpointName}
+          </button>
+        )}
+        <button type="button" className="link" onClick={() => confirmLeave() && onLogout()}>
           Cerrar sesión
         </button>
       </div>

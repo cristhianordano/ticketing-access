@@ -4,6 +4,7 @@ Plan completo en [PLAN.md](PLAN.md). Decisiones de arquitectura en [docs/adr](do
 
 - **Para probar con celulares reales: [docs/PILOTO.md](docs/PILOTO.md)** (pasos, guion del ensayo y qué anotar).
 - **Para instalar el entorno (Windows y Linux, paso a paso): [docs/INSTALACION.md](docs/INSTALACION.md)**.
+- **Inicio de sesión con Google, invitaciones y roles: [docs/ACCESO.md](docs/ACCESO.md)**.
 - **Para entender el proyecto desde cero: [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md)** (componentes, modelo de datos y flujos con diagramas).
 - **Plan de mejoras y migración a Kubernetes: [docs/PLAN-MEJORAS.md](docs/PLAN-MEJORAS.md)**.
 - Resultados de rendimiento: [docs/CARGA.md](docs/CARGA.md).
@@ -73,7 +74,8 @@ pnpm --filter @acceso/door dev          # http://localhost:5173/puerta/  (la cá
 pnpm --filter @acceso/door dev:phone    # HTTPS con certificado autofirmado, para un celular de la misma red
 ```
 
-Usuarios de demostración (organizador `demo`; solo para desarrollo):
+Usuarios de demostración (organizador `demo`; solo para desarrollo, con `AUTH_DEV_LOGIN=true`; para entrar con Google ver
+[docs/ACCESO.md](docs/ACCESO.md)):
 
 | Rol | Documento | Clave | Pantallas |
 |---|---|---|---|
@@ -88,13 +90,18 @@ los ingresos cuando vuelve la conexión. Abre aunque se recargue la página sin 
 ## API v1
 
 Errores en formato `application/problem+json` con el mensaje en español. Token por `Authorization: Bearer <token>` o cookie `session`.
-Cada ruta se vuelve a comprobar por rol en el servidor; los roles de la tabla son los únicos que pasan.
+Cada ruta comprueba en el servidor un **permiso**, y el alcance de la asignación (organizador o evento). La columna de roles
+resume quién lo tiene; la definición está en `packages/contracts/src/permissions.ts`.
 
 **Sesión y caja**
 
 | Ruta | Roles | Qué hace |
 |---|---|---|
-| `POST /v1/auth/login` | — | `{organizer, document, secret}` → token (la puerta entra con PIN). Límite de intentos por IP y usuario |
+| `GET /v1/auth/config` | — | Qué formas de entrar están activas |
+| `GET /v1/auth/google/start`, `…/callback` | — | Inicio con Google (`?app=panel\|puerta`, `?invite=`) |
+| `GET /v1/auth/memberships`, `POST /v1/auth/select` | — | Elegir organizador cuando hay más de uno |
+| `POST /v1/auth/login` | — | Solo desarrollo: `{organizer, document, secret}` → token. Límite de intentos por IP y usuario |
+| `POST /v1/devices` | puerta, supervisor | Registra el celular; desde entonces sus peticiones van firmadas (`x-device-proof`) |
 | `GET /v1/auth/me`, `POST /v1/auth/logout` | todos | Sesión actual / cerrarla |
 | `GET /v1/shifts/current` | cajero, supervisor, admin | Turno abierto con lo que lleva, o `null` |
 | `POST /v1/shifts/open`, `POST /v1/shifts/close` | cajero, supervisor, admin | Abrir; cerrar con arqueo (esperado vs. declarado). Solo el admin puede indicar `openingAmount`; el resto abre con el efectivo inicial predeterminado |
@@ -112,7 +119,7 @@ Cada ruta se vuelve a comprobar por rol en el servidor; los roles de la tabla so
 | `GET /v1/tickets/search?q=` | cajero, soporte, supervisor, admin | Por documento, nombre, n.º de entrada u orden (mín. 3 caracteres) |
 | `POST /v1/tickets/:id/reissue` | cajero, soporte, supervisor, admin | Reimpresión por pérdida: exige el documento del titular; el QR anterior deja de valer |
 | `POST /v1/tickets/:id/rename` | soporte, supervisor, admin | Cambio de nombre oficial; mismo efecto sobre el QR anterior |
-| `POST /v1/tickets/:id/void` | supervisor, admin | Anula con motivo; `refund` opcional devuelve el dinero (el efectivo sale de la caja de quien anula) |
+| `POST /v1/tickets/:id/void` | supervisor, admin | Anula con motivo (nunca una venta propia); `refund` opcional devuelve el dinero (el efectivo sale de la caja de quien anula) |
 
 **Puerta**
 
@@ -132,7 +139,10 @@ Cada ruta se vuelve a comprobar por rol en el servidor; los roles de la tabla so
 | `GET/POST /v1/admin/venues`, `POST …/:id/sectors`, `POST …/:id/checkpoints`, `PUT /v1/admin/checkpoints/:id` | admin (leer: también supervisor) | Sedes, sectores y puertas con los sectores que cada una acepta |
 | `GET/POST /v1/admin/events`, `GET/PATCH /v1/admin/events/:id`, `POST …/sessions`, `POST …/rates` | admin (leer: también supervisor) | Eventos, fechas, tarifas (la suma de cupos no supera la capacidad del sector) y puesta a la venta |
 | `PATCH /v1/admin/rates/:id`, `PUT /v1/admin/events/:id/sectors/:sectorId` | admin | Precio, cupo (no menor a lo vendido), vigencia; documento obligatorio por sector |
-| `GET/POST /v1/admin/users`, `PATCH …/:id`, `POST …/:id/reset-secret` | admin | Usuarios, vencimiento de personal eventual, desactivar y reiniciar clave (cierra sus sesiones) |
+| `GET /v1/admin/users`, `PATCH …/:id` | admin | Usuarios, vencimiento y desactivar (cierra sus sesiones) |
+| `POST /v1/admin/invitations`, `POST /v1/admin/users/:id/invitation` | admin | Invitar o generar un enlace nuevo |
+| `PUT /v1/admin/users/:id/grants` | admin | Asignaciones: rol, evento (opcional) y vencimiento |
+| `POST /v1/admin/users`, `POST …/:id/reset-secret` | admin | Solo desarrollo: usuarios con documento y clave |
 
 **Reportes**
 

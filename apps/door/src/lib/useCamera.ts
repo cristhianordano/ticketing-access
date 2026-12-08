@@ -6,11 +6,13 @@ const SCAN_EVERY_MS = 90;
 /** Abre la cámara trasera, lee QR continuamente y mantiene la pantalla encendida. */
 export function useCamera(video: RefObject<HTMLVideoElement | null>, onCode: (code: string) => void) {
   const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
   const [torch, setTorch] = useState<{ supported: boolean; on: boolean }>({ supported: false, on: false });
   const track = useRef<MediaStreamTrack | undefined>(undefined);
   const handler = useRef(onCode);
   handler.current = onCode;
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` reabre la cámara al reintentar
   useEffect(() => {
     let stopped = false;
     let stream: MediaStream | undefined;
@@ -50,7 +52,7 @@ export function useCamera(video: RefObject<HTMLVideoElement | null>, onCode: (co
 
     (async () => {
       if (!navigator.mediaDevices?.getUserMedia) {
-        setError('Este navegador no permite usar la cámara. Abra la app desde una dirección segura (https).');
+        setError('Este navegador no permite la cámara. Abra la app con https.');
         return;
       }
       try {
@@ -75,7 +77,7 @@ export function useCamera(video: RefObject<HTMLVideoElement | null>, onCode: (co
         raf = requestAnimationFrame(loop);
       } catch (e) {
         const denied = e instanceof DOMException && e.name === 'NotAllowedError';
-        setError(denied ? 'Permita el acceso a la cámara en el navegador y recargue.' : 'No se pudo abrir la cámara.');
+        setError(denied ? 'Sin permiso de cámara. Actívelo en los ajustes.' : 'No se pudo abrir la cámara.');
       }
     })();
 
@@ -86,7 +88,7 @@ export function useCamera(video: RefObject<HTMLVideoElement | null>, onCode: (co
       for (const t of stream?.getTracks() ?? []) t.stop();
       void wake?.release();
     };
-  }, [video]);
+  }, [video, attempt]);
 
   async function toggleTorch() {
     const next = !torch.on;
@@ -98,5 +100,10 @@ export function useCamera(video: RefObject<HTMLVideoElement | null>, onCode: (co
     }
   }
 
-  return { error, torch, toggleTorch };
+  const retry = () => {
+    setError('');
+    setAttempt((n) => n + 1);
+  };
+
+  return { error, torch, toggleTorch, retry };
 }

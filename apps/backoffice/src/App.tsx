@@ -1,10 +1,11 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { can, type Permission, ROLE_NAMES } from '@acceso/contracts';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Icon, Sidebar } from './components/Sidebar';
 import { Skeleton } from './components/Skeleton';
 import { api, type ShiftSummary, setUnauthorizedHandler, type User } from './lib/api';
 import { Login } from './screens/Login';
 import { Puesto } from './screens/Puesto';
-import { Sell } from './screens/Sell';
+import { type SaleMemory, Sell } from './screens/Sell';
 import { Shift } from './screens/Shift';
 import { Support } from './screens/Support';
 
@@ -33,15 +34,24 @@ const LABEL: Record<Tab, string> = {
   control: 'Control físico',
 };
 
-/** Qué pantallas ve cada rol. La API vuelve a comprobarlo en cada pedido: esto solo ordena la interfaz. */
-const TABS: Record<string, Tab[]> = {
-  cashier: ['puesto', 'sell', 'shift', 'support'],
-  support: ['support'],
-  supervisor: ['puesto', 'control', 'sell', 'shift', 'support', 'live', 'reports', 'batches'],
-  admin: ['puesto', 'control', 'sell', 'shift', 'support', 'live', 'reports', 'events', 'venues', 'users', 'batches'],
-  auditor: ['live', 'reports'],
-  external_organizer: ['live', 'reports'],
-};
+/** Qué permiso abre cada pantalla, en el orden en que se elige la inicial. La API vuelve a comprobarlo en cada pedido. */
+const TABS: [Tab, Permission][] = [
+  ['puesto', 'physical.sell'],
+  ['control', 'physical.control'],
+  ['sell', 'sale.create'],
+  ['shift', 'shift.operate'],
+  ['support', 'ticket.read'],
+  ['live', 'report.view'],
+  ['reports', 'report.view'],
+  ['events', 'event.manage'],
+  ['venues', 'event.manage'],
+  ['users', 'user.manage'],
+  ['batches', 'batch.manage'],
+];
+/** Sedes y usuarios no pertenecen a un evento: hace falta el permiso en todo el organizador. */
+const ORG_ONLY: Tab[] = ['venues', 'users'];
+const tabsFor = (user: User | null | undefined): Tab[] =>
+  user ? TABS.filter(([tab, p]) => (ORG_ONLY.includes(tab) ? can(user.grants, p) : user.permissions.includes(p))).map(([tab]) => tab) : [];
 /** Cómo se agrupa la navegación: lo que se hace a diario, lo que se consulta y lo que se administra. */
 const GROUPS: { name: string; ids: Tab[] }[] = [
   { name: 'Operar', ids: ['puesto', 'sell', 'shift', 'support'] },
@@ -50,15 +60,7 @@ const GROUPS: { name: string; ids: Tab[] }[] = [
 ];
 /** Rótulos cortos para la barra inferior, donde cada botón es angosto. */
 const QUICK_LABEL: Record<string, string> = { support: 'Buscar' };
-const ROLE_NAME: Record<string, string> = {
-  cashier: 'Cajero',
-  supervisor: 'Supervisor',
-  admin: 'Administrador',
-  support: 'Soporte',
-  auditor: 'Contador',
-  external_organizer: 'Organizador',
-};
-const SELLERS = ['cashier', 'supervisor', 'admin'];
+const roleNames = (user: User) => [...new Set(user.grants.map((g) => ROLE_NAMES[g.role]))].join(' · ') || 'Sin permisos';
 
 export function App() {
   const [user, setUser] = useState<User | null | undefined>(undefined);
@@ -81,12 +83,19 @@ export function App() {
   // true si no se pudo consultar el turno: no es lo mismo que turno cerrado, y no se debe ofrecer abrir otro.
   const [shiftUnverified, setShiftUnverified] = useState(false);
 
+  // La venta a medio cargar vive aquí para no perderse al cambiar de pantalla.
+  const saleMemory = useRef<SaleMemory>(undefined);
+  const [selling, setSelling] = useState(false);
+
   useEffect(() => {
-    setUnauthorizedHandler(() => setUser(null));
+    setUnauthorizedHandler(() => {
+      saleMemory.current = undefined;
+      setUser(null);
+    });
     api<User>('/v1/auth/me').then(setUser, () => setUser(null));
   }, []);
 
-  const seller = !!user && SELLERS.includes(user.role);
+  const seller = !!user && user.permissions.includes('shift.operate');
   // Si no se puede saber, no se deja vender (prudente), pero se avisa que el turno no se pudo verificar.
   const loadShift = useCallback(async () => {
     try {
@@ -99,7 +108,7 @@ export function App() {
   }, []);
   useEffect(() => {
     if (seller) void loadShift();
-    setTab(TABS[user?.role ?? '']?.[0] ?? 'support');
+    setTab(tabsFor(user)[0] ?? 'support');
   }, [user, seller, loadShift]);
 
   // Los totales de caja cambian desde otras pantallas (por ejemplo, una devolución): se piden de nuevo al abrir Caja.
@@ -115,10 +124,10 @@ export function App() {
     );
   if (!user) return <Login onDone={setUser} />;
 
-  const tabs = TABS[user.role] ?? [];
-  // Acceso rápido en celular: lo que se hace a diario, a un toque. En Venta lo reemplaza la barra de cobro.
+  const tabs = tabsFor(user);
+  // Acceso rápido en celular: lo que se hace a diario, a un toque. Con una venta en curso lo reemplaza la barra de cobro.
   const quickNav = (GROUPS[0]?.ids ?? []).filter((id) => tabs.includes(id)).slice(0, 4);
-  const showQuickNav = quickNav.length > 1 && tab !== 'sell';
+  const showQuickNav = quickNav.length > 1 && !(tab === 'sell' && selling);
   const groups = GROUPS.map((g) => ({ ...g, ids: g.ids.filter((id) => tabs.includes(id)) })).filter((g) => g.ids.length > 0);
 
   return (
@@ -179,10 +188,11 @@ export function App() {
             if (narrow()) setRailOpen(false);
           }}
           userName={user.name}
-          roleName={ROLE_NAME[user.role] ?? user.role}
+          roleName={roleNames(user)}
           hints={{ shift: shiftUnverified ? 'turno sin verificar' : shift === null ? 'turno cerrado' : undefined }}
           onLogout={async () => {
             await api('/v1/auth/logout', { method: 'POST' });
+            saleMemory.current = undefined;
             setUser(null);
           }}
         />
@@ -196,25 +206,28 @@ export function App() {
             )}
             {tab === 'sell' && seller && (
               <Sell
-                canCourtesy={user.role !== 'cashier'}
+                canCourtesy={user.permissions.includes('sale.courtesy')}
                 shiftOpen={!!shift}
                 shiftUnverified={shiftUnverified}
+                shiftLoading={shift === undefined}
+                memory={saleMemory}
+                onCart={setSelling}
                 onGoShift={() => setTab('shift')}
                 onSold={loadShift}
               />
             )}
-            {tab === 'shift' && seller && <Shift role={user.role} shift={shift} unverified={shiftUnverified} onChange={loadShift} />}
-            {tab === 'support' && tabs.includes('support') && <Support role={user.role} />}
-            {tab === 'live' && tabs.includes('live') && <Live />}
-            {tab === 'reports' && tabs.includes('reports') && <Reports role={user.role} />}
-            {tab === 'events' && user.role === 'admin' && <Events />}
-            {tab === 'venues' && user.role === 'admin' && <Venues />}
-            {tab === 'users' && user.role === 'admin' && <Users selfId={user.userId} />}
-            {tab === 'batches' && (user.role === 'admin' || user.role === 'supervisor') && <Batches />}
-            {tab === 'puesto' && (user.role === 'cashier' || user.role === 'supervisor' || user.role === 'admin') && (
-              <Puesto role={user.role} />
+            {tab === 'shift' && seller && (
+              <Shift permissions={user.permissions} shift={shift} unverified={shiftUnverified} onChange={loadShift} />
             )}
-            {tab === 'control' && (user.role === 'admin' || user.role === 'supervisor') && <Control role={user.role} />}
+            {tab === 'support' && tabs.includes('support') && <Support permissions={user.permissions} />}
+            {tab === 'live' && tabs.includes('live') && <Live />}
+            {tab === 'reports' && tabs.includes('reports') && <Reports permissions={user.permissions} />}
+            {tab === 'events' && tabs.includes('events') && <Events />}
+            {tab === 'venues' && tabs.includes('venues') && <Venues />}
+            {tab === 'users' && tabs.includes('users') && <Users selfId={user.userId} />}
+            {tab === 'batches' && tabs.includes('batches') && <Batches />}
+            {tab === 'puesto' && tabs.includes('puesto') && <Puesto permissions={user.permissions} />}
+            {tab === 'control' && tabs.includes('control') && <Control permissions={user.permissions} />}
           </Suspense>
         </main>
       </div>

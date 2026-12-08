@@ -35,6 +35,12 @@ services:
       DATABASE_URL: postgres://acceso:acceso_dev@db:5432/acceso
       PORT: "3000"
       SIGNING_KEYS_FILE: /keys/signing-keys.json
+      # Inicio de sesión (docs/ACCESO.md). Las credenciales de Google se toman del entorno: nunca se escriben aquí.
+      PUBLIC_URL: ${PUBLIC_URL:-https://localhost:8443}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      # Acceso con documento y clave para desarrollo. La API no arranca con esto fuera de localhost.
+      AUTH_DEV_LOGIN: ${AUTH_DEV_LOGIN:-true}
       # Impresora térmica Honeywell PM45 (red, ZPL II, puerto raw). Sin PRINTER_HOST la impresión directa queda desactivada.
       PRINTER_HOST: ${PRINTER_HOST:-}
       PRINTER_PORT: ${PRINTER_PORT:-9100}

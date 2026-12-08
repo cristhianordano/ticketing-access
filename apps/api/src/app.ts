@@ -1,6 +1,9 @@
 import {
   addSessionRequest,
   assignNumbersRequest,
+  buyerLookupRequest,
+  can,
+  canAnywhere,
   changesQuery,
   checkpointRequest,
   closeShiftRequest,
@@ -10,14 +13,18 @@ import {
   createSectorRequest,
   createUserRequest,
   createVenueRequest,
+  eventsWith,
+  inviteUserRequest,
   loginRequest,
   manualScanRequest,
   openingAmountRequest,
   openShiftRequest,
+  type Permission,
   passwordRule,
+  permissionsOf,
   physicalSaleRequest,
   pinRule,
-  type Role,
+  registerDeviceRequest,
   reissueTicketRequest,
   renameTicketRequest,
   resetSecretRequest,
@@ -25,6 +32,7 @@ import {
   saleRequest,
   scanRequest,
   sectorPolicyRequest,
+  setGrantsRequest,
   syncQuery,
   syncScansRequest,
   updateEventRequest,
@@ -49,6 +57,9 @@ import { closeShift, correctOpening, currentShift, openingDefault, openShift, se
 import { saleCatalog } from './modules/catalog';
 import * as usersAdmin from './modules/identity/admin';
 import { type AuthUser, authenticate, login, logout } from './modules/identity/auth';
+import { bindDevice, extendForEvent, verifyProof } from './modules/identity/device';
+import { APPS, type GoogleDeps, googleRoutes } from './modules/identity/google';
+import { eventOf, type Resource } from './modules/identity/scope';
 import {
   assignNumbers,
   control as physicalControl,
@@ -59,7 +70,7 @@ import {
 } from './modules/physical';
 import { type PrinterConfig, printOrder } from './modules/printing';
 import * as reports from './modules/reports';
-import { sell } from './modules/sales/sell';
+import { lastNameFor, sell } from './modules/sales/sell';
 import type { KeyStore } from './modules/tickets/keys';
 import { reissueTicket, renameTicket, searchTickets, voidTicket } from './modules/tickets/manage';
 import { printableTickets } from './modules/tickets/print';
@@ -77,12 +88,18 @@ export interface AppDeps {
   sessionTtlHours?: number;
   loginRateMax?: number;
   secureCookies?: boolean;
+  /** Acceso con documento y clave (desarrollo y pruebas). */
+  devLogin?: boolean;
+  google?: GoogleDeps;
+  publicUrl?: string;
   logger?: boolean;
 }
 
 const STATUS: Record<DomainError['code'], number> = {
   INVALID_REQUEST: 400,
   UNAUTHENTICATED: 401,
+  DEVICE_PROOF: 401,
+  DEVICE_REQUIRED: 403,
   FORBIDDEN: 403,
   NOT_FOUND: 404,
   EVENT_NOT_ON_SALE: 409,
@@ -104,7 +121,6 @@ const STATUS: Record<DomainError['code'], number> = {
 
 z.config(z.locales.es()); // mensajes de validación en español, porque los lee el operario
 
-const COOKIE = 'session';
 const uuidSchema = z.string().uuid();
 
 export async function buildApp(deps: AppDeps) {
@@ -115,6 +131,11 @@ export async function buildApp(deps: AppDeps) {
   await app.register(compress); // la descarga inicial de un estadio pesa varios MB
   await app.register(cookie);
   await app.register(rateLimit, { global: false });
+
+  const publicUrl = (deps.publicUrl ?? 'https://localhost:8443').replace(/\/$/, '');
+  const secureCookies = deps.secureCookies ?? false;
+  /** La puerta usa su propia cookie para no pisar la sesión del panel en el mismo equipo. */
+  const cookieOf = (req: FastifyRequest) => APPS[req.headers['x-acceso-app'] === 'puerta' ? 'puerta' : 'panel'].cookie;
 
   // Errores en formato RFC 9457 (Problem Details). `detail` está en español porque lo lee el operario.
   const problem = (reply: FastifyReply, status: number, code: string, detail: string) =>
@@ -138,16 +159,49 @@ export async function buildApp(deps: AppDeps) {
     return problem(reply, 500, 'INTERNAL', 'Error interno');
   });
 
-  /** Acepta el token en `Authorization: Bearer` (apps de puerta) o en la cookie de sesión (panel web). */
-  const guard = (...allowed: Role[]) =>
-    async function requireRole(req: FastifyRequest) {
+  /** De dónde sale el evento de una petición. */
+  type Scope = 'any' | ((req: FastifyRequest) => Promise<string | null>);
+  const from =
+    (resource: Resource, pick: (req: FastifyRequest) => unknown): Scope =>
+    (req) =>
+      eventOf(db, (req.auth as AuthUser).organizerId, resource, pick(req));
+  const param = (resource: Resource) => from(resource, (req) => (req.params as { id?: string }).id);
+  const query = (resource: Resource, key: string) => from(resource, (req) => (req.query as Record<string, string>)[key]);
+  const body = (resource: Resource, key: string) => from(resource, (req) => (req.body as Record<string, unknown> | undefined)?.[key]);
+
+  /**
+   * Acepta el token en `Authorization: Bearer` (apps de puerta) o en la cookie de sesión (panel web).
+   * Sin `scope` el permiso se exige en todo el organizador; con 'any' basta tenerlo en algún evento (la ruta filtra
+   * lo que devuelve); con un resolvedor, en el evento del recurso pedido.
+   */
+  const guard = (permission?: Permission, scope?: Scope) =>
+    async function requirePermission(req: FastifyRequest) {
       const header = req.headers.authorization;
-      const token = header?.startsWith('Bearer ') ? header.slice(7) : req.cookies[COOKIE];
+      const token = header?.startsWith('Bearer ') ? header.slice(7) : req.cookies[cookieOf(req)];
       const user = token ? await authenticate(db, token) : null;
       if (!user) throw new DomainError('UNAUTHENTICATED', 'Inicie sesión');
-      if (!allowed.includes(user.role as Role)) throw new DomainError('FORBIDDEN', 'No tiene permiso para esta acción');
       req.auth = user;
+      // Una sesión atada a un celular solo vale firmada por ese celular.
+      if (user.deviceKey && !(await verifyProof(user.deviceKey, req.headers['x-device-proof'], req.method, req.url)))
+        throw new DomainError('DEVICE_PROOF', 'No se pudo comprobar el celular. Revise la fecha y hora, o vuelva a entrar.');
+      if (!permission) return;
+      // Con Google, escanear exige un celular registrado.
+      if (permission === 'gate.scan' && user.authMethod === 'google' && !user.deviceId)
+        throw new DomainError('DEVICE_REQUIRED', 'Registre este celular desde la app de puerta');
+      const forbidden = () => new DomainError('FORBIDDEN', 'No tiene permiso para esta acción');
+      // Primero lo barato: quien no tiene el permiso en ningún lado no llega a consultar la base.
+      if (!canAnywhere(user.grants, permission)) throw forbidden();
+      if (scope === 'any' || can(user.grants, permission)) return;
+      if (!scope) throw forbidden();
+      const eventId = await scope(req);
+      // Recurso inexistente: la ruta contesta "no existe".
+      if (eventId && !can(user.grants, permission, eventId)) throw forbidden();
     };
+  /** Solo los elementos de eventos donde tiene el permiso. */
+  const visible = <T>(req: FastifyRequest, permission: Permission, items: T[], eventId: (item: T) => string): T[] => {
+    const allowed = eventsWith((req.auth as AuthUser).grants, permission);
+    return allowed ? items.filter((item) => allowed.includes(eventId(item))) : items;
+  };
   const me = (req: FastifyRequest) => req.auth as AuthUser;
 
   // Sirve para el balanceador y para saber si la base responde.
@@ -160,7 +214,14 @@ export async function buildApp(deps: AppDeps) {
     }
   });
 
+  const devOnly = () => {
+    if (!deps.devLogin) throw new DomainError('NOT_FOUND', 'El acceso con contraseña no está disponible');
+  };
+
   // ---------- sesión ----------
+  app.get('/v1/auth/config', async () => ({ google: !!deps.google, devLogin: !!deps.devLogin }));
+  if (deps.google) googleRoutes(app, { db, google: deps.google, publicUrl, secureCookies, ttlHours });
+
   app.post(
     '/v1/auth/login',
     {
@@ -176,13 +237,14 @@ export async function buildApp(deps: AppDeps) {
       },
     },
     async (req, reply) => {
+      devOnly();
       const body = loginRequest.parse(req.body);
       const result = await login(db, body, ttlHours);
       if (!result) throw new DomainError('UNAUTHENTICATED', 'Documento o clave incorrectos');
-      reply.setCookie(COOKIE, result.token, {
+      reply.setCookie(cookieOf(req), result.token, {
         httpOnly: true,
         sameSite: 'strict',
-        secure: deps.secureCookies ?? false,
+        secure: secureCookies,
         path: '/',
         expires: result.expiresAt,
       });
@@ -190,69 +252,84 @@ export async function buildApp(deps: AppDeps) {
     },
   );
 
-  app.get(
-    '/v1/auth/me',
-    { preHandler: guard('admin', 'cashier', 'gate', 'supervisor', 'support', 'auditor', 'external_organizer') },
-    async (req) => {
-      const u = me(req);
-      return { userId: u.userId, organizerId: u.organizerId, name: u.name, role: u.role };
-    },
-  );
+  app.get('/v1/auth/me', { preHandler: guard() }, async (req) => {
+    const u = me(req);
+    return {
+      userId: u.userId,
+      organizerId: u.organizerId,
+      name: u.name,
+      grants: u.grants,
+      permissions: permissionsOf(u.grants),
+      authMethod: u.authMethod,
+      device: !!u.deviceId,
+    };
+  });
 
-  app.post(
-    '/v1/auth/logout',
-    { preHandler: guard('admin', 'cashier', 'gate', 'supervisor', 'support', 'auditor', 'external_organizer') },
-    async (req, reply) => {
-      await logout(db, me(req));
-      reply.clearCookie(COOKIE, { path: '/' });
-      return reply.code(204).send();
-    },
-  );
+  app.post('/v1/auth/logout', { preHandler: guard() }, async (req, reply) => {
+    await logout(db, me(req));
+    reply.clearCookie(cookieOf(req), { path: '/' });
+    return reply.code(204).send();
+  });
+
+  app.post('/v1/devices', { preHandler: guard() }, async (req, reply) => {
+    if (!canAnywhere(me(req).grants, 'gate.scan')) throw new DomainError('FORBIDDEN', 'Este usuario no opera la puerta');
+    return reply.code(201).send(await bindDevice(db, me(req), registerDeviceRequest.parse(req.body)));
+  });
 
   // ---------- caja ----------
-  const sellers: Role[] = ['cashier', 'supervisor', 'admin'];
-
-  app.get('/v1/shifts/current', { preHandler: guard(...sellers) }, async (req) => ({
+  app.get('/v1/shifts/current', { preHandler: guard('shift.operate', 'any') }, async (req) => ({
     shift: await currentShift(db, { organizerId: me(req).organizerId, userId: me(req).userId }),
   }));
 
-  app.get('/v1/shifts/opening-default', { preHandler: guard(...sellers) }, async (req) => ({
+  app.get('/v1/shifts/opening-default', { preHandler: guard('shift.operate', 'any') }, async (req) => ({
     openingAmount: await openingDefault(db, me(req).organizerId),
   }));
 
-  app.put('/v1/admin/opening-default', { preHandler: guard('admin') }, async (req) => {
+  app.put('/v1/admin/opening-default', { preHandler: guard('shift.manage_opening') }, async (req) => {
     const body = openingAmountRequest.parse(req.body);
     const u = me(req);
     return { openingAmount: await setOpeningDefault(db, { organizerId: u.organizerId, actorId: u.userId, amount: body.openingAmount }) };
   });
 
-  app.post('/v1/shifts/open', { preHandler: guard(...sellers) }, async (req, reply) => {
+  app.post('/v1/shifts/open', { preHandler: guard('shift.operate', 'any') }, async (req, reply) => {
     const body = openShiftRequest.parse(req.body ?? {});
     const u = me(req);
     const standard = await openingDefault(db, u.organizerId);
     // Solo el administrador define el efectivo inicial; el resto abre siempre con el predeterminado.
-    if (u.role !== 'admin' && body.openingAmount !== undefined && body.openingAmount !== standard)
+    if (!can(u.grants, 'shift.manage_opening') && body.openingAmount !== undefined && body.openingAmount !== standard)
       throw new DomainError('FORBIDDEN', 'Solo el administrador puede cambiar el efectivo inicial');
     const shift = await openShift(db, { organizerId: u.organizerId, userId: u.userId, openingAmount: body.openingAmount ?? standard });
     return reply.code(201).send({ shiftId: shift.id, openedAt: shift.openedAt });
   });
 
-  app.patch('/v1/shifts/:id/opening', { preHandler: guard('admin') }, async (req) => {
+  app.patch('/v1/shifts/:id/opening', { preHandler: guard('shift.manage_opening') }, async (req) => {
     const body = openingAmountRequest.parse(req.body);
     const { id } = z.object({ id: uuidSchema }).parse(req.params);
     const u = me(req);
     return correctOpening(db, { organizerId: u.organizerId, actorId: u.userId, shiftId: id, amount: body.openingAmount });
   });
 
-  app.post('/v1/shifts/close', { preHandler: guard(...sellers) }, async (req) => {
+  app.post('/v1/shifts/close', { preHandler: guard('shift.operate', 'any') }, async (req) => {
     const body = closeShiftRequest.parse(req.body);
     return closeShift(db, { organizerId: me(req).organizerId, userId: me(req).userId, declaredAmount: body.declaredAmount });
   });
 
   // ---------- ventas ----------
-  app.get('/v1/catalog/sale', { preHandler: guard(...sellers) }, async (req) => ({ events: await saleCatalog(db, me(req).organizerId) }));
+  app.get('/v1/catalog/sale', { preHandler: guard('sale.create', 'any') }, async (req) => ({
+    events: visible(req, 'sale.create', await saleCatalog(db, me(req).organizerId), (e) => e.id),
+  }));
 
-  app.post('/v1/sales', { preHandler: guard(...sellers) }, async (req, reply) => {
+  // POST para que el documento no quede en las direcciones registradas. El límite frena a quien quiera recorrer números.
+  app.post(
+    '/v1/sales/buyer-lookup',
+    {
+      preHandler: guard('sale.create', body('event', 'eventId')),
+      config: { rateLimit: { max: 60, timeWindow: '1 minute' } },
+    },
+    async (req) => ({ name: await lastNameFor(db, me(req).organizerId, buyerLookupRequest.parse(req.body).document) }),
+  );
+
+  app.post('/v1/sales', { preHandler: guard('sale.create', body('event', 'eventId')) }, async (req, reply) => {
     const body = saleRequest.parse(req.body);
     const key = req.headers['idempotency-key'];
     if (typeof key !== 'string' || !key.trim() || key.length > 100)
@@ -267,7 +344,7 @@ export async function buildApp(deps: AppDeps) {
       items: body.items,
       payments: body.payments,
       idempotencyKey: key.trim(),
-      canIssueCourtesy: u.role === 'supervisor' || u.role === 'admin',
+      canIssueCourtesy: can(u.grants, 'sale.courtesy', body.eventId),
     });
     const tickets = await printableTickets(db, keys, { organizerId: u.organizerId, orderId: result.orderId });
     return reply
@@ -276,7 +353,7 @@ export async function buildApp(deps: AppDeps) {
   });
 
   // Impresión directa a la impresora térmica. Si falla, el cajero puede usar la impresión del navegador: la venta no se pierde.
-  app.post('/v1/orders/:id/print', { preHandler: guard('cashier', 'supervisor', 'admin', 'support') }, async (req) => {
+  app.post('/v1/orders/:id/print', { preHandler: guard('ticket.print', param('order')) }, async (req) => {
     const { id } = req.params as { id: string };
     return printOrder(db, keys, deps.printer ?? { port: 9100, dpi: 203, widthMm: 80, heightMm: 60 }, {
       organizerId: me(req).organizerId,
@@ -285,32 +362,32 @@ export async function buildApp(deps: AppDeps) {
     });
   });
 
-  app.get('/v1/orders/:id/tickets', { preHandler: guard('cashier', 'support', 'supervisor', 'admin') }, async (req) => {
+  app.get('/v1/orders/:id/tickets', { preHandler: guard('ticket.read', param('order')) }, async (req) => {
     const { id } = req.params as { id: string };
     return { tickets: await printableTickets(db, keys, { organizerId: me(req).organizerId, orderId: id }) };
   });
 
   // ---------- después de la venta ----------
-  const desk: Role[] = ['cashier', 'support', 'supervisor', 'admin'];
   const idParam = (req: FastifyRequest) => uuidSchema.parse((req.params as { id: string }).id);
 
-  app.get('/v1/tickets/search', { preHandler: guard(...desk) }, async (req) => {
+  app.get('/v1/tickets/search', { preHandler: guard('ticket.read', 'any') }, async (req) => {
     const { q, eventId } = req.query as { q?: string; eventId?: string };
     const hits = await searchTickets(db, {
       organizerId: me(req).organizerId,
       q: q ?? '',
       eventId: eventId ? uuidSchema.parse(eventId) : undefined,
+      eventIds: eventsWith(me(req).grants, 'ticket.read') ?? undefined,
     });
     return { tickets: hits };
   });
 
   // Anular y devolver dinero: solo supervisor o administrador.
-  app.post('/v1/tickets/:id/void', { preHandler: guard('supervisor', 'admin') }, async (req) => {
+  app.post('/v1/tickets/:id/void', { preHandler: guard('ticket.void', param('ticket')) }, async (req) => {
     const body = voidTicketRequest.parse(req.body);
     return voidTicket(db, { organizerId: me(req).organizerId, actorId: me(req).userId, ticketId: idParam(req), ...body });
   });
 
-  app.post('/v1/tickets/:id/reissue', { preHandler: guard(...desk) }, async (req) => {
+  app.post('/v1/tickets/:id/reissue', { preHandler: guard('ticket.reissue', param('ticket')) }, async (req) => {
     const body = reissueTicketRequest.parse(req.body);
     const u = me(req);
     const ticketId = idParam(req);
@@ -318,7 +395,7 @@ export async function buildApp(deps: AppDeps) {
     return { tickets: await printableTickets(db, keys, { organizerId: u.organizerId, ticketId }) };
   });
 
-  app.post('/v1/tickets/:id/rename', { preHandler: guard('support', 'supervisor', 'admin') }, async (req) => {
+  app.post('/v1/tickets/:id/rename', { preHandler: guard('ticket.rename', param('ticket')) }, async (req) => {
     const body = renameTicketRequest.parse(req.body);
     const u = me(req);
     const ticketId = idParam(req);
@@ -327,48 +404,69 @@ export async function buildApp(deps: AppDeps) {
   });
 
   // ---------- administración (solo administrador) ----------
-  const admin = guard('admin');
   const ctx = (req: FastifyRequest) => ({ organizerId: me(req).organizerId, actorId: me(req).userId });
   const created = (reply: FastifyReply, body: unknown) => reply.code(201).send(body);
 
-  app.get('/v1/admin/venues', { preHandler: guard('admin', 'supervisor') }, async (req) => ({
+  app.get('/v1/admin/venues', { preHandler: guard('event.read') }, async (req) => ({
     venues: await setup.listVenues(db, me(req).organizerId),
   }));
-  app.post('/v1/admin/venues', { preHandler: admin }, async (req, reply) =>
+  app.post('/v1/admin/venues', { preHandler: guard('event.manage') }, async (req, reply) =>
     created(reply, await setup.createVenue(db, ctx(req), createVenueRequest.parse(req.body))),
   );
-  app.post('/v1/admin/venues/:id/sectors', { preHandler: admin }, async (req, reply) =>
+  app.post('/v1/admin/venues/:id/sectors', { preHandler: guard('event.manage') }, async (req, reply) =>
     created(reply, await setup.addSector(db, ctx(req), idParam(req), createSectorRequest.parse(req.body))),
   );
-  app.post('/v1/admin/venues/:id/checkpoints', { preHandler: admin }, async (req, reply) =>
+  app.post('/v1/admin/venues/:id/checkpoints', { preHandler: guard('event.manage') }, async (req, reply) =>
     created(reply, await setup.addCheckpoint(db, ctx(req), idParam(req), checkpointRequest.parse(req.body))),
   );
-  app.put('/v1/admin/checkpoints/:id', { preHandler: admin }, async (req) =>
+  app.put('/v1/admin/checkpoints/:id', { preHandler: guard('event.manage') }, async (req) =>
     setup.updateCheckpoint(db, ctx(req), idParam(req), checkpointRequest.parse(req.body)),
   );
 
-  app.get('/v1/admin/events', { preHandler: guard('admin', 'supervisor') }, async (req) => ({
-    events: await setup.listEvents(db, me(req).organizerId),
+  app.patch('/v1/admin/venues/:id', { preHandler: guard('event.manage') }, async (req) =>
+    setup.updateVenue(db, ctx(req), idParam(req), createVenueRequest.parse(req.body)),
+  );
+  app.delete('/v1/admin/venues/:id', { preHandler: guard('event.manage') }, async (req) => setup.deleteVenue(db, ctx(req), idParam(req)));
+  app.patch('/v1/admin/sectors/:id', { preHandler: guard('event.manage') }, async (req) =>
+    setup.updateSector(db, ctx(req), idParam(req), createSectorRequest.parse(req.body)),
+  );
+  app.delete('/v1/admin/sectors/:id', { preHandler: guard('event.manage') }, async (req) => setup.deleteSector(db, ctx(req), idParam(req)));
+  app.delete('/v1/admin/checkpoints/:id', { preHandler: guard('event.manage') }, async (req) =>
+    setup.deleteCheckpoint(db, ctx(req), idParam(req)),
+  );
+  const sessionParam = (req: FastifyRequest) => uuidSchema.parse((req.params as { sessionId: string }).sessionId);
+  app.patch('/v1/admin/events/:id/sessions/:sessionId', { preHandler: guard('event.manage', param('event')) }, async (req) =>
+    setup.updateSession(db, ctx(req), idParam(req), sessionParam(req), addSessionRequest.parse(req.body)),
+  );
+  app.delete('/v1/admin/events/:id/sessions/:sessionId', { preHandler: guard('event.manage', param('event')) }, async (req) =>
+    setup.deleteSession(db, ctx(req), idParam(req), sessionParam(req)),
+  );
+  app.delete('/v1/admin/rates/:id', { preHandler: guard('event.manage', param('rate')) }, async (req) =>
+    setup.deleteRate(db, ctx(req), idParam(req)),
+  );
+
+  app.get('/v1/admin/events', { preHandler: guard('event.read', 'any') }, async (req) => ({
+    events: visible(req, 'event.read', await setup.listEvents(db, me(req).organizerId), (e) => e.id),
   }));
-  app.post('/v1/admin/events', { preHandler: admin }, async (req, reply) =>
+  app.post('/v1/admin/events', { preHandler: guard('event.manage') }, async (req, reply) =>
     created(reply, await setup.createEvent(db, ctx(req), createEventRequest.parse(req.body))),
   );
-  app.get('/v1/admin/events/:id', { preHandler: guard('admin', 'supervisor') }, async (req) =>
+  app.get('/v1/admin/events/:id', { preHandler: guard('event.read', param('event')) }, async (req) =>
     setup.getEvent(db, me(req).organizerId, idParam(req)),
   );
-  app.patch('/v1/admin/events/:id', { preHandler: admin }, async (req) =>
+  app.patch('/v1/admin/events/:id', { preHandler: guard('event.manage', param('event')) }, async (req) =>
     setup.updateEvent(db, ctx(req), idParam(req), updateEventRequest.parse(req.body)),
   );
-  app.post('/v1/admin/events/:id/sessions', { preHandler: admin }, async (req, reply) =>
+  app.post('/v1/admin/events/:id/sessions', { preHandler: guard('event.manage', param('event')) }, async (req, reply) =>
     created(reply, await setup.addSession(db, ctx(req), idParam(req), addSessionRequest.parse(req.body))),
   );
-  app.post('/v1/admin/events/:id/rates', { preHandler: admin }, async (req, reply) =>
+  app.post('/v1/admin/events/:id/rates', { preHandler: guard('event.manage', param('event')) }, async (req, reply) =>
     created(reply, await setup.addRate(db, ctx(req), idParam(req), createRateRequest.parse(req.body))),
   );
-  app.patch('/v1/admin/rates/:id', { preHandler: admin }, async (req) =>
+  app.patch('/v1/admin/rates/:id', { preHandler: guard('event.manage', param('rate')) }, async (req) =>
     setup.updateRate(db, ctx(req), idParam(req), updateRateRequest.parse(req.body)),
   );
-  app.put('/v1/admin/events/:id/sectors/:sectorId', { preHandler: admin }, async (req) => {
+  app.put('/v1/admin/events/:id/sectors/:sectorId', { preHandler: guard('event.manage', param('event')) }, async (req) => {
     const { sectorId } = req.params as { sectorId: string };
     return setup.setSectorPolicy(
       db,
@@ -379,18 +477,34 @@ export async function buildApp(deps: AppDeps) {
     );
   });
 
-  app.get('/v1/admin/users', { preHandler: admin }, async (req) => ({ users: await usersAdmin.listUsers(db, me(req).organizerId) }));
-  app.post('/v1/admin/users', { preHandler: admin }, async (req, reply) =>
-    created(reply, await usersAdmin.createUser(db, ctx(req), createUserRequest.parse(req.body))),
+  app.get('/v1/admin/users', { preHandler: guard('user.manage') }, async (req) => ({
+    users: await usersAdmin.listUsers(db, me(req).organizerId),
+  }));
+  const invitationLink = (token: string) => `${publicUrl}/?invitacion=${token}`;
+  app.post('/v1/admin/invitations', { preHandler: guard('user.manage') }, async (req, reply) => {
+    const { id, token } = await usersAdmin.inviteUser(db, ctx(req), inviteUserRequest.parse(req.body));
+    return created(reply, { id, link: invitationLink(token) });
+  });
+  app.post('/v1/admin/users/:id/invitation', { preHandler: guard('user.manage') }, async (req) => {
+    const { id, token } = await usersAdmin.reinvite(db, ctx(req), idParam(req));
+    return { id, link: invitationLink(token) };
+  });
+  app.put('/v1/admin/users/:id/grants', { preHandler: guard('user.manage') }, async (req) =>
+    usersAdmin.setGrants(db, ctx(req), idParam(req), setGrantsRequest.parse(req.body).grants),
   );
-  app.patch('/v1/admin/users/:id', { preHandler: admin }, async (req) =>
+  app.post('/v1/admin/users', { preHandler: guard('user.manage') }, async (req, reply) => {
+    devOnly();
+    return created(reply, await usersAdmin.createUser(db, ctx(req), createUserRequest.parse(req.body)));
+  });
+  app.patch('/v1/admin/users/:id', { preHandler: guard('user.manage') }, async (req) =>
     usersAdmin.updateUser(db, ctx(req), idParam(req), updateUserRequest.parse(req.body)),
   );
-  app.post('/v1/admin/users/:id/reset-secret', { preHandler: admin }, async (req, reply) => {
+  app.post('/v1/admin/users/:id/reset-secret', { preHandler: guard('user.manage') }, async (req, reply) => {
+    devOnly();
     const { secret } = resetSecretRequest.parse(req.body);
     const id = idParam(req);
-    const role = (await usersAdmin.listUsers(db, me(req).organizerId)).find((u) => u.id === id)?.role;
-    const rule = role === 'gate' ? pinRule : passwordRule;
+    const usesPin = (await usersAdmin.listUsers(db, me(req).organizerId)).find((u) => u.id === id)?.usesPin;
+    const rule = usesPin ? pinRule : passwordRule;
     const ok = rule.safeParse(secret);
     if (!ok.success) throw new DomainError('INVALID_REQUEST', ok.error.issues[0]?.message ?? 'Clave inválida');
     await usersAdmin.resetSecret(db, ctx(req), id, secret);
@@ -399,8 +513,6 @@ export async function buildApp(deps: AppDeps) {
 
   // ---------- reportes ----------
   // Los agregados (sin datos personales) los ven también contador y organizador externo; las listas con nombres y documentos, no.
-  const viewers: Role[] = ['admin', 'supervisor', 'auditor', 'external_organizer'];
-  const exporters: Role[] = ['admin', 'auditor'];
   const csv = (reply: FastifyReply, name: string, body: string) =>
     reply.header('content-type', 'text/csv; charset=utf-8').header('content-disposition', `attachment; filename="${name}"`).send(body);
   const rangeQuery = z.object({ from: z.string().datetime().optional(), to: z.string().datetime().optional() });
@@ -409,83 +521,86 @@ export async function buildApp(deps: AppDeps) {
     return { from: q.from ? new Date(q.from) : undefined, to: q.to ? new Date(q.to) : undefined };
   };
 
-  app.get('/v1/reports/events', { preHandler: guard(...viewers) }, async (req) => ({
-    events: await reports.reportEvents(db, me(req).organizerId),
+  app.get('/v1/reports/events', { preHandler: guard('report.view', 'any') }, async (req) => ({
+    events: visible(req, 'report.view', await reports.reportEvents(db, me(req).organizerId), (e) => e.id),
   }));
-  app.get('/v1/reports/live', { preHandler: guard(...viewers) }, async (req) => {
+  app.get('/v1/reports/live', { preHandler: guard('report.view', query('event', 'eventId')) }, async (req) => {
     const q = z.object({ eventId: uuidSchema, sessionId: uuidSchema }).parse(req.query);
     return reports.liveStats(db, me(req).organizerId, q.eventId, q.sessionId);
   });
-  app.get('/v1/reports/event/:id', { preHandler: guard(...viewers) }, async (req) =>
+  app.get('/v1/reports/event/:id', { preHandler: guard('report.view', param('event')) }, async (req) =>
     reports.eventReport(db, me(req).organizerId, idParam(req)),
   );
-  app.get('/v1/reports/cash', { preHandler: guard('admin', 'supervisor', 'auditor') }, async (req) => ({
+  app.get('/v1/reports/cash', { preHandler: guard('report.cash') }, async (req) => ({
     shifts: await reports.cashReport(db, me(req).organizerId, parseRange(req)),
   }));
-  app.get('/v1/reports/tickets.csv', { preHandler: guard(...exporters) }, async (req, reply) => {
+  app.get('/v1/reports/tickets.csv', { preHandler: guard('report.export', query('event', 'eventId')) }, async (req, reply) => {
     const { eventId } = z.object({ eventId: uuidSchema }).parse(req.query);
     return csv(reply, 'entradas.csv', await reports.ticketsCsv(db, me(req).organizerId, eventId));
   });
-  app.get('/v1/reports/sales.csv', { preHandler: guard(...exporters) }, async (req, reply) => {
+  app.get('/v1/reports/sales.csv', { preHandler: guard('report.export', query('event', 'eventId')) }, async (req, reply) => {
     const { eventId } = z.object({ eventId: uuidSchema }).parse(req.query);
     return csv(reply, 'ventas.csv', await reports.salesCsv(db, me(req).organizerId, eventId));
   });
-  app.get('/v1/reports/cash.csv', { preHandler: guard(...exporters) }, async (req, reply) =>
+  app.get('/v1/reports/cash.csv', { preHandler: guard('report.export') }, async (req, reply) =>
     csv(reply, 'caja.csv', await reports.cashCsv(db, me(req).organizerId, parseRange(req))),
   );
 
   // ---------- control de entradas físicas (puestos de cajero) ----------
-  const physicalAdmin: Role[] = ['admin', 'supervisor'];
-  const physicalSellers: Role[] = ['cashier', 'supervisor', 'admin'];
-  const actorOf = (req: FastifyRequest) => ({ organizerId: me(req).organizerId, actorId: me(req).userId, role: me(req).role });
+  const actorOf = (req: FastifyRequest, eventId: string) => ({
+    organizerId: me(req).organizerId,
+    actorId: me(req).userId,
+    staff: can(me(req).grants, 'physical.assign', eventId),
+  });
 
   // Entrega números de la bodega a un cajero (su puesto).
-  app.post('/v1/physical/assign', { preHandler: guard(...physicalAdmin) }, async (req) =>
-    assignNumbers(db, actorOf(req), assignNumbersRequest.parse(req.body)),
-  );
+  app.post('/v1/physical/assign', { preHandler: guard('physical.assign', body('event', 'eventId')) }, async (req) => {
+    const b = assignNumbersRequest.parse(req.body);
+    return assignNumbers(db, actorOf(req, b.eventId), b);
+  });
 
   // El cajero devuelve números que no vendió.
-  app.post('/v1/physical/return', { preHandler: guard(...physicalSellers) }, async (req) =>
-    returnNumbers(db, actorOf(req), returnNumbersRequest.parse(req.body)),
-  );
+  app.post('/v1/physical/return', { preHandler: guard('physical.sell', body('event', 'eventId')) }, async (req) => {
+    const b = returnNumbersRequest.parse(req.body);
+    return returnNumbers(db, actorOf(req, b.eventId), b);
+  });
 
   // Dañada, perdida o error de impresión: queda anulada con su motivo.
-  app.post('/v1/physical/void', { preHandler: guard(...physicalSellers) }, async (req) =>
-    voidNumbers(db, actorOf(req), voidNumbersRequest.parse(req.body)),
-  );
+  app.post('/v1/physical/void', { preHandler: guard('physical.sell', body('event', 'eventId')) }, async (req) => {
+    const b = voidNumbersRequest.parse(req.body);
+    return voidNumbers(db, actorOf(req, b.eventId), b);
+  });
 
   // El cajero registra lo que vendió en el papel: números, medio de pago y, si quiere, los titulares.
-  app.post('/v1/physical/sales', { preHandler: guard(...physicalSellers) }, async (req, reply) => {
+  app.post('/v1/physical/sales', { preHandler: guard('physical.sell', body('event', 'eventId')) }, async (req, reply) => {
     const body = physicalSaleRequest.parse(req.body);
     const key = req.headers['idempotency-key'];
     if (typeof key !== 'string' || !key.trim()) throw new DomainError('INVALID_REQUEST', 'Falta el encabezado Idempotency-Key');
     const u = me(req);
-    const result = await registerPhysicalSale(db, actorOf(req), {
+    const result = await registerPhysicalSale(db, actorOf(req, body.eventId), {
       ...body,
       idempotencyKey: key.trim(),
-      canIssueCourtesy: u.role === 'supervisor' || u.role === 'admin',
+      canIssueCourtesy: can(u.grants, 'sale.courtesy', body.eventId),
     });
     return reply.code(result.replayed ? 200 : 201).send(result);
   });
 
   // Tablero del administrador: por cajero, cuántos tiene sin rendir, cuántos vendió y cuánto debe.
-  app.get('/v1/physical/control', { preHandler: guard(...physicalAdmin) }, async (req) => {
+  app.get('/v1/physical/control', { preHandler: guard('physical.control', query('event', 'eventId')) }, async (req) => {
     const { eventId } = z.object({ eventId: uuidSchema }).parse(req.query);
     return physicalControl(db, me(req).organizerId, eventId);
   });
 
   // Lo que el propio cajero tiene en su puesto y lo que ya vendió.
-  app.get('/v1/physical/mine', { preHandler: guard(...physicalSellers) }, async (req) => {
+  app.get('/v1/physical/mine', { preHandler: guard('physical.sell', query('event', 'eventId')) }, async (req) => {
     const { eventId } = z.object({ eventId: uuidSchema }).parse(req.query);
     return physicalMine(db, me(req).organizerId, me(req).userId, eventId);
   });
 
   // ---------- lotes de entradas físicas ----------
   const printerConfig = () => deps.printer ?? { port: 9100, dpi: 203, widthMm: 80, heightMm: 60 };
-  const batchStaff: Role[] = ['admin', 'supervisor'];
-
   // Registra un lote de entradas numeradas para una tarifa: el lote es el stock y se imprime en la misma operación.
-  app.post('/v1/admin/rates/:id/batches', { preHandler: guard(...batchStaff) }, async (req, reply) => {
+  app.post('/v1/admin/rates/:id/batches', { preHandler: guard('batch.manage', param('rate')) }, async (req, reply) => {
     const body = createBatchRequest.parse(req.body ?? {});
     const u = me(req);
     const result = await createBatch(
@@ -499,23 +614,24 @@ export async function buildApp(deps: AppDeps) {
   });
 
   // Reimprime las etiquetas que quedan disponibles de un lote (por ejemplo, si la impresora estaba apagada).
-  app.post('/v1/batches/:id/print', { preHandler: guard(...batchStaff) }, async (req) => {
+  app.post('/v1/batches/:id/print', { preHandler: guard('batch.manage', param('batch')) }, async (req) => {
     const u = me(req);
     return printBatch(db, keys, printerConfig(), { organizerId: u.organizerId, actorId: u.userId }, idParam(req));
   });
 
   // Stock por tarifa: emitido, vendido y disponible.
-  app.get('/v1/batches/stock', { preHandler: guard('cashier', ...batchStaff) }, async (req) => {
+  app.get('/v1/batches/stock', { preHandler: guard('batch.stock', query('event', 'eventId')) }, async (req) => {
     const { eventId } = z.object({ eventId: uuidSchema }).parse(req.query);
     return { stock: await stock(db, me(req).organizerId, eventId) };
   });
 
   // ---------- puerta ----------
-  app.post('/v1/scans', { preHandler: guard('gate', 'supervisor') }, async (req) => {
+  app.post('/v1/scans', { preHandler: guard('gate.scan', body('session', 'sessionId')) }, async (req) => {
     const b = scanRequest.parse(req.body);
     return scanQr(db, {
       organizerId: me(req).organizerId,
       operatorId: me(req).userId,
+      deviceId: me(req).deviceId ?? undefined,
       scanId: b.scanId,
       qr: b.qr,
       sessionId: b.sessionId,
@@ -525,22 +641,29 @@ export async function buildApp(deps: AppDeps) {
     });
   });
 
-  app.post('/v1/scans/manual', { preHandler: guard('gate', 'supervisor') }, async (req) => {
+  app.post('/v1/scans/manual', { preHandler: guard('gate.scan', body('session', 'sessionId')) }, async (req) => {
     const b = manualScanRequest.parse(req.body);
-    return manualCheckIn(db, { organizerId: me(req).organizerId, operatorId: me(req).userId, ...b });
+    return manualCheckIn(db, {
+      organizerId: me(req).organizerId,
+      operatorId: me(req).userId,
+      deviceId: me(req).deviceId ?? undefined,
+      ...b,
+    });
   });
 
   // ---------- sincronización de la app de puerta ----------
-  const gates: Role[] = ['gate', 'supervisor'];
+  app.get('/v1/sync/context', { preHandler: guard('gate.scan', 'any') }, async (req) => ({
+    events: visible(req, 'gate.scan', await gateContext(db, me(req).organizerId), (e) => e.id),
+  }));
 
-  app.get('/v1/sync/context', { preHandler: guard(...gates) }, async (req) => ({ events: await gateContext(db, me(req).organizerId) }));
-
-  app.get('/v1/sync/snapshot', { preHandler: guard(...gates) }, async (req) => {
+  app.get('/v1/sync/snapshot', { preHandler: guard('gate.scan', query('session', 'sessionId')) }, async (req) => {
     const q = syncQuery.parse(req.query);
-    return snapshot(db, { organizerId: me(req).organizerId, ...q });
+    const data = await snapshot(db, { organizerId: me(req).organizerId, ...q });
+    if (me(req).deviceId) await extendForEvent(db, me(req), q.sessionId);
+    return data;
   });
 
-  app.get('/v1/sync/changes', { preHandler: guard(...gates) }, async (req) => {
+  app.get('/v1/sync/changes', { preHandler: guard('gate.scan', query('session', 'sessionId')) }, async (req) => {
     const q = changesQuery.parse(req.query);
     return changes(db, {
       organizerId: me(req).organizerId,
@@ -551,15 +674,27 @@ export async function buildApp(deps: AppDeps) {
   });
 
   // Escaneos hechos sin conexión. Un error en uno no tumba el lote: el celular reintenta solo los que fallaron.
-  app.post('/v1/sync/scans', { preHandler: guard(...gates) }, async (req) => {
+  app.post('/v1/sync/scans', { preHandler: guard('gate.scan', 'any') }, async (req) => {
     const { scans } = syncScansRequest.parse(req.body);
+    const allowed = new Map<string, boolean>();
+    for (const sessionId of new Set(scans.map((x) => x.sessionId))) {
+      const eventId = await eventOf(db, me(req).organizerId, 'session', sessionId);
+      allowed.set(sessionId, !eventId || can(me(req).grants, 'gate.scan', eventId));
+    }
+    // Sin permiso sobre ninguno se rechaza todo: el celular conserva los escaneos y los sube quien sí pueda.
+    if (![...allowed.values()].some(Boolean)) throw new DomainError('FORBIDDEN', 'No tiene permiso para este evento');
     const ordered = [...scans].sort((a, b) => (a.occurredAt ?? '').localeCompare(b.occurredAt ?? ''));
     const byScan = new Map<string, unknown>();
     for (const b of ordered) {
+      if (!allowed.get(b.sessionId)) {
+        byScan.set(b.scanId, { scanId: b.scanId, error: 'FORBIDDEN', detail: 'No tiene permiso para este evento' });
+        continue;
+      }
       try {
         const common = {
           organizerId: me(req).organizerId,
           operatorId: me(req).userId,
+          deviceId: me(req).deviceId ?? undefined,
           scanId: b.scanId,
           qr: b.qr,
           checkpointId: b.checkpointId,

@@ -106,12 +106,21 @@ beforeEach(async () => {
 });
 
 describe('sin conexión', () => {
+  it('con un sector de otra puerta dice cuál es y adónde ir', async () => {
+    const vip = claims({ sectorId: 'a0000000-0000-4000-8000-000000000009' });
+    await setup();
+    const cfg = gate.config;
+    if (cfg) Object.assign(cfg, { sectorNames: { [vip.sectorId]: 'VIP' }, sectorGates: { [vip.sectorId]: ['Puerta 2'] } });
+    api.down = true;
+    expect(await gate.scan(await qr(vip))).toMatchObject({ code: 'wrong_sector', detail: 'Entrada VIP\nVaya a Puerta 2' });
+  });
+
   it('acepta una entrada válida con los datos del celular y la deja en cola', async () => {
     const c = claims();
     await setup([local(c)]);
     api.down = true;
     const r = await gate.scan(await qr(c));
-    expect(r).toMatchObject({ tone: 'ok', title: 'ACCESO PERMITIDO', holder: 'Ana Gómez', offline: true });
+    expect(r).toMatchObject({ tone: 'ok', title: 'PASE', holder: 'Ana Gómez', offline: true });
     expect(await gate.stats()).toMatchObject({ pending: 1, enteredHere: 1 });
   });
 
@@ -146,7 +155,7 @@ describe('sin conexión', () => {
     expect(await gate.scan(await qr(vip))).toMatchObject({ tone: 'warn', code: 'wrong_sector' });
     expect(await gate.scan(await qr(otherDay))).toMatchObject({ tone: 'warn', code: 'wrong_session' });
     expect(await gate.scan(await qr(voided))).toMatchObject({ tone: 'bad', code: 'void' });
-    expect(await gate.scan(await qr(replaced))).toMatchObject({ tone: 'bad', code: 'replaced', detail: 'Pedir la entrada nueva' });
+    expect(await gate.scan(await qr(replaced))).toMatchObject({ tone: 'bad', code: 'replaced', detail: 'Pida la entrada nueva' });
   });
 
   it('un QR de revisión más nueva que la copia local es válido (la copia está atrasada)', async () => {
@@ -160,7 +169,7 @@ describe('sin conexión', () => {
     const c = claims();
     await setup([]);
     api.down = true;
-    expect(await gate.scan(await qr(c))).toMatchObject({ tone: 'ok', unverified: true });
+    expect(await gate.scan(await qr(c))).toMatchObject({ tone: 'warn', unverified: true });
   });
 
   it('un QR con firma falsa se rechaza sin preguntar al servidor, pero queda registrado', async () => {
@@ -205,14 +214,14 @@ describe('comprobar documento', () => {
     const c = claims();
     await withPolicy(c, [local(c, { documentLast3: '321' })]);
     api.down = true;
-    expect(await gate.scan(await qr(c))).toMatchObject({ tone: 'ok', verifyDocument: '321' });
+    expect(await gate.scan(await qr(c))).toMatchObject({ tone: 'warn', verifyDocument: '321' });
   });
 
   it('una entrada desconocida en un sector que exige documento lo pide sin dígitos', async () => {
     const c = claims();
     await withPolicy(c, []);
     api.down = true;
-    expect(await gate.scan(await qr(c))).toMatchObject({ tone: 'ok', unverified: true, verifyDocument: '' });
+    expect(await gate.scan(await qr(c))).toMatchObject({ tone: 'warn', unverified: true, verifyDocument: '' });
   });
 
   it('con conexión usa lo que dice el servidor; sin exigencia no aparece nada', async () => {
@@ -287,7 +296,7 @@ describe('sincronización', () => {
     expect(api.uploads[0]?.every((s) => s.offline)).toBe(true);
     const stats = await gate.stats();
     expect(stats).toMatchObject({ pending: 0, alerts: 1 });
-    expect((await db.alerts.toArray())[0]?.message).toMatch(/Ingresó dos veces.*Puerta 2/);
+    expect((await db.alerts.toArray())[0]?.message).toMatch(/Entró dos veces.*Puerta 2/);
     expect(gate.config?.cursor).toBe('c2');
     expect((await db.tickets.get(a.ticketId))?.status).toBe('void');
   });
@@ -315,7 +324,7 @@ describe('sincronización', () => {
     api.down = false;
     api.batchResult = (s) => ({ scanId: s.scanId, result: 'rejected', reason: 'void', holder: 'Ana Gómez' });
     expect((await gate.sync()).alerts).toBe(1);
-    expect((await db.alerts.toArray())[0]?.message).toMatch(/servidor la rechaza \(void\)/);
+    expect((await db.alerts.toArray())[0]?.message).toMatch(/no valía: anulada/);
   });
 
   it('si se corta la red a mitad, nada se pierde y se reintenta', async () => {

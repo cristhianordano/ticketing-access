@@ -10,7 +10,7 @@ const secrets = new Map<string, Uint8Array>();
 
 beforeAll(async () => {
   t = await startTestDb();
-  app = await buildApp({ db: t.db, keys: { secretKey: (org) => secrets.get(org) }, loginRateMax: 1000 });
+  app = await buildApp({ devLogin: true, db: t.db, keys: { secretKey: (org) => secrets.get(org) }, loginRateMax: 1000 });
 });
 afterAll(async () => {
   await app.close();
@@ -31,7 +31,7 @@ async function loginAs(w: World, who: keyof typeof DOCS) {
   });
   return res.json().token as string;
 }
-const call = (token: string, method: 'GET' | 'POST' | 'PATCH' | 'PUT', url: string, payload?: unknown) =>
+const call = (token: string, method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', url: string, payload?: unknown) =>
   app.inject({ method, url, headers: auth(token), ...(payload === undefined ? {} : { payload: payload as object }) });
 
 const HOUR = 3_600_000;
@@ -48,6 +48,88 @@ async function buildVenue(w: World, admin: string) {
   ).json().id as string;
   return { venue, general, vip, gate };
 }
+
+describe('puertas', () => {
+  it('el administrador cambia los sectores que acepta una puerta', async () => {
+    const w = await world();
+    const admin = await loginAs(w, 'admin');
+    const v = await buildVenue(w, admin);
+    for (const sectorIds of [[v.general], [v.general, v.vip]]) {
+      const res = await call(admin, 'PUT', `/v1/admin/checkpoints/${v.gate}`, { name: 'Puerta Sur', sectorIds });
+      expect(res.statusCode, res.body).toBe(200);
+    }
+  });
+});
+
+describe('corregir y borrar', () => {
+  it('borra y corrige lo que no se usó', async () => {
+    const w = await world();
+    const admin = await loginAs(w, 'admin');
+    const v = await buildVenue(w, admin);
+    const event = (
+      await call(admin, 'POST', '/v1/admin/events', { venueId: v.venue, name: 'Prueba', sessions: [session(1, 2), session(25, 26)] })
+    ).json().id as string;
+    const rate = (
+      await call(admin, 'POST', `/v1/admin/events/${event}/rates`, {
+        sectorId: v.general,
+        stage: 'General',
+        price: 1000,
+        quota: 50,
+        sessionIdxs: [0, 1],
+      })
+    ).json().id as string;
+    const ok = async (method: 'PATCH' | 'DELETE', url: string, body?: unknown) => {
+      const res = await call(admin, method, url, body);
+      expect(res.statusCode, `${method} ${url} ${res.body}`).toBe(200);
+    };
+    const dates = (await call(admin, 'GET', `/v1/admin/events/${event}`)).json().sessions as { id: string }[];
+    await ok('PATCH', `/v1/admin/events/${event}/sessions/${dates[0]?.id}`, session(3, 4));
+    await ok('DELETE', `/v1/admin/events/${event}/sessions/${dates[1]?.id}`);
+    expect((await call(admin, 'GET', `/v1/admin/events/${event}`)).json().rates[0].sessionMask).toBe(1);
+    await ok('PATCH', `/v1/admin/sectors/${v.general}`, { name: 'Gradas', capacity: 80 });
+    expect((await call(admin, 'PATCH', `/v1/admin/sectors/${v.general}`, { name: 'Gradas', capacity: 10 })).statusCode).toBe(400);
+    expect((await call(admin, 'DELETE', `/v1/admin/sectors/${v.general}`)).statusCode).toBe(400);
+    expect((await call(admin, 'DELETE', `/v1/admin/venues/${v.venue}`)).statusCode).toBe(400);
+    await ok('DELETE', `/v1/admin/rates/${rate}`);
+    await ok('DELETE', `/v1/admin/sectors/${v.vip}`);
+    await ok('PATCH', `/v1/admin/venues/${v.venue}`, { name: 'Otro nombre' });
+    await ok('DELETE', `/v1/admin/checkpoints/${v.gate}`);
+
+    const empty = await buildVenue(w, admin);
+    await ok('DELETE', `/v1/admin/venues/${empty.venue}`);
+  });
+
+  it('no borra nada que ya tenga ventas, y solo el administrador puede', async () => {
+    const w = await world();
+    const admin = await loginAs(w, 'admin');
+    const cashier = await loginAs(w, 'cashier');
+    await call(cashier, 'POST', '/v1/shifts/open', {});
+    const sold = await app.inject({
+      method: 'POST',
+      url: '/v1/sales',
+      headers: { ...auth(cashier), 'idempotency-key': crypto.randomUUID() },
+      payload: {
+        eventId: w.eventId,
+        buyer: { name: 'Ana', document: '1234567' },
+        items: [{ rateId: w.generalRateId, holders: [{ name: 'Ana', document: '1234567' }] }],
+        payments: [{ method: 'cash', amount: 50_000 }],
+      },
+    });
+    expect(sold.statusCode, sold.body).toBeLessThan(300);
+    const detail = (await call(admin, 'GET', `/v1/admin/events/${w.eventId}`)).json();
+    const sector = detail.rates.find((r: { id: string }) => r.id === w.generalRateId).sectorId as string;
+    for (const url of [
+      `/v1/admin/rates/${w.generalRateId}`,
+      `/v1/admin/sectors/${sector}`,
+      `/v1/admin/venues/${detail.venueId}`,
+      `/v1/admin/events/${w.eventId}/sessions/${detail.sessions[0].id}`,
+    ]) {
+      const res = await call(admin, 'DELETE', url);
+      expect(res.statusCode, `${url} ${res.body}`).toBe(400);
+    }
+    expect((await call(cashier, 'DELETE', `/v1/admin/rates/${w.generalRateId}`)).statusCode).toBe(403);
+  });
+});
 
 describe('permisos', () => {
   it('solo el administrador crea; el supervisor puede ver; los demás no entran', async () => {

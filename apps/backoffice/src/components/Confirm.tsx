@@ -44,8 +44,8 @@ export function Confirm({ spec, onClose }: { spec: ConfirmSpec; onClose: () => v
           >
             {busy ? 'Procesando…' : spec.label}
           </button>
-          {/* biome-ignore lint/a11y/noAutofocus: en una acción irreversible, el foco inicial va a la salida segura */}
-          <button type="button" onClick={onClose} autoFocus={spec.danger}>
+          {/* En una acción irreversible, el foco inicial va a la salida segura. */}
+          <button type="button" onClick={onClose} data-autofocus={spec.danger || undefined}>
             Cancelar
           </button>
         </div>

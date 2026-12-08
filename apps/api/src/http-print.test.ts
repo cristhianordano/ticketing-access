@@ -17,6 +17,7 @@ beforeAll(async () => {
   await new Promise<void>((r) => printer.listen(0, '127.0.0.1', () => r()));
   printerPort = (printer.address() as { port: number }).port;
   app = await buildApp({
+    devLogin: true,
     db: t.db,
     keys: { secretKey: (org) => secrets.get(org) },
     loginRateMax: 1000,
@@ -84,6 +85,7 @@ describe('impresión directa a la impresora térmica', () => {
     const w = await world();
     const { cashier, orderId, tickets } = await soldOrder(w, [{ name: 'Marta', document: '3333' }]);
     const down = await buildApp({
+      devLogin: true,
       db: t.db,
       keys: { secretKey: (org) => secrets.get(org) },
       loginRateMax: 1000,
@@ -102,7 +104,7 @@ describe('impresión directa a la impresora térmica', () => {
   it('sin impresora configurada lo dice claramente', async () => {
     const w = await world();
     const { cashier, orderId } = await soldOrder(w, [{ name: 'Pablo', document: '4444' }]);
-    const none = await buildApp({ db: t.db, keys: { secretKey: (org) => secrets.get(org) }, loginRateMax: 1000 });
+    const none = await buildApp({ devLogin: true, db: t.db, keys: { secretKey: (org) => secrets.get(org) }, loginRateMax: 1000 });
     const res = await none.inject({ method: 'POST', url: `/v1/orders/${orderId}/print`, headers: auth(cashier) });
     await none.close();
     expect(res.statusCode).toBe(503);
