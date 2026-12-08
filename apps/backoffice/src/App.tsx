@@ -6,7 +6,7 @@ import { Skeleton } from './components/Skeleton';
 import { api, type ShiftSummary, setUnauthorizedHandler, type User } from './lib/api';
 import { Login } from './screens/Login';
 import { Puesto } from './screens/Puesto';
-import { type SaleMemory, Sell } from './screens/Sell';
+import { forgetSale, loadSale, type SaleMemory, Sell } from './screens/Sell';
 import { Shift } from './screens/Shift';
 import { Support } from './screens/Support';
 
@@ -104,7 +104,8 @@ export function App() {
   const [shiftUnverified, setShiftUnverified] = useState(false);
 
   // La venta a medio cargar vive aquí para no perderse al cambiar de pantalla.
-  const saleMemory = useRef<SaleMemory>(undefined);
+  // También en sessionStorage, para que recargar la página no la borre.
+  const saleMemory = useRef<SaleMemory>(loadSale());
   const [selling, setSelling] = useState(false);
 
   // Redibuja las placas cuando llegan los colores elegidos.
@@ -122,7 +123,7 @@ export function App() {
 
   useEffect(() => {
     setUnauthorizedHandler(() => {
-      saleMemory.current = undefined;
+      forgetSale(saleMemory);
       setUser(null);
     });
     api<User>('/v1/auth/me').then(setUser, () => setUser(null));
@@ -146,7 +147,9 @@ export function App() {
     setLanded(undefined);
     if (!user) return;
     let current = true;
-    void initialTab(user).then((first) => {
+    // La sección va en la dirección: recargar se queda donde estaba.
+    const wanted = window.location.hash.slice(1) as Tab;
+    void (tabsFor(user).includes(wanted) ? Promise.resolve(wanted) : initialTab(user)).then((first) => {
       if (!current) return;
       setTab(first);
       setLanded(user.userId);
@@ -154,6 +157,20 @@ export function App() {
     return () => {
       current = false;
     };
+  }, [user]);
+
+  // Cada sección queda en el historial: "Atrás" del celular vuelve a la anterior en vez de salir.
+  useEffect(() => {
+    if (!user || landed !== user.userId || window.location.hash === `#${tab}`) return;
+    window.history[window.location.hash ? 'pushState' : 'replaceState'](null, '', `#${tab}`);
+  }, [tab, user, landed]);
+  useEffect(() => {
+    const onBack = () => {
+      const t = window.location.hash.slice(1) as Tab;
+      if (user && tabsFor(user).includes(t)) setTab(t);
+    };
+    window.addEventListener('popstate', onBack);
+    return () => window.removeEventListener('popstate', onBack);
   }, [user]);
 
   // Los totales de caja cambian desde otras pantallas (por ejemplo, una devolución): se piden de nuevo al abrir Caja.
@@ -242,7 +259,8 @@ export function App() {
           hints={{ shift: shiftUnverified ? 'turno sin verificar' : shift === null ? 'turno cerrado' : undefined }}
           onLogout={async () => {
             await api('/v1/auth/logout', { method: 'POST' });
-            saleMemory.current = undefined;
+            forgetSale(saleMemory);
+            window.history.replaceState(null, '', window.location.pathname);
             setUser(null);
           }}
         />
