@@ -336,7 +336,10 @@ export function Sell({
                     <Icon name="minus" />
                   </button>
                   <output aria-label={`Cantidad ${r.sectorName}`} style={{ color: `var(--sector-${sectorIndex(r.sectorName)})` }}>
-                    {draft.qty[r.id] ?? 0}
+                    {/* La clave reinicia la animación cada vez que cambia la cantidad. */}
+                    <span key={draft.qty[r.id] ?? 0} className={draft.qty[r.id] ? 'tick' : undefined}>
+                      {draft.qty[r.id] ?? 0}
+                    </span>
                   </output>
                   <button
                     type="button"
@@ -390,7 +393,9 @@ export function Sell({
         <section className="total-plate" aria-label="Resumen de la venta">
           <p className="total-label">Total</p>
           <p className="total" aria-live="polite">
-            {gs(sum)}
+            <span key={sum} className={sum ? 'tick' : undefined}>
+              {gs(sum)}
+            </span>
           </p>
           <p className="total-meta">{breakdown || 'Sin entradas todavía'}</p>
         </section>

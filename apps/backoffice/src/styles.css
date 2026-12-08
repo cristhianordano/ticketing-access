@@ -2411,3 +2411,15 @@ h2.sb-heading {
     padding-top: var(--s1);
   }
 }
+
+@media (prefers-reduced-motion: no-preference) and (min-width: 961px) {
+  /* El menú se contrae y expande en vez de saltar. */
+  .body {
+    transition: grid-template-columns 320ms var(--ease-out);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rates li {
+    transition: outline-color 160ms var(--ease-out);
+  }
+}
