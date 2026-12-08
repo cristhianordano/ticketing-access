@@ -144,7 +144,7 @@ function Board({ stats, age, failed }: { stats: Stats; age: number; failed: bool
 
   return (
     <>
-      <div className={`live-status ${stale ? 'bad' : problems.length ? 'warn' : 'good'}`}>
+      <div className={`live-status ${stale ? 'bad' : problems.length ? 'warn' : entered ? 'good' : ''}`}>
         {stale ? (
           <p role="alert">
             <strong>Sin conexión</strong> · datos de las {time(stats.at)}. Se reintenta solo.
@@ -155,7 +155,7 @@ function Board({ stats, age, failed }: { stats: Stats; age: number; failed: bool
           </p>
         ) : (
           <p role="status">
-            <strong>Todo en orden</strong> · actualizado {time(stats.at)}
+            <strong>{entered ? 'Todo en orden' : 'Sin ingresos todavía'}</strong> · actualizado {time(stats.at)}
           </p>
         )}
       </div>

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { confirmLeave } from '../core/leave';
-import { setPin, tryPin, validPin } from '../core/lock';
+import { MAX_ATTEMPTS, pinAttempts, pinWait, setPin, tryPin, validPin } from '../core/lock';
 import { type Auth, db } from '../core/session';
 import { unlockAudio } from '../lib/feedback';
 
@@ -25,7 +25,13 @@ export function Lock({ auth, create, onDone, onForget }: { auth: Auth; create: b
     if (result === 'locked') return onForget();
     setBusy(false);
     setValue('');
-    setError('PIN incorrecto. Con varios errores se cierra la sesión.');
+    if (result === 'wait') {
+      const s = Math.ceil((await pinWait(db)) / 1000);
+      const wait = s > 60 ? `${Math.ceil(s / 60)} minutos` : `${s} segundos`;
+      return setError(`Demasiados intentos y no hay conexión. Espere ${wait} y pruebe otra vez.`);
+    }
+    const left = MAX_ATTEMPTS - (await pinAttempts(db));
+    setError(`PIN incorrecto. ${left === 1 ? 'Queda 1 intento' : `Quedan ${left} intentos`} antes de bloquear.`);
   }
 
   return (
@@ -35,7 +41,16 @@ export function Lock({ auth, create, onDone, onForget }: { auth: Auth; create: b
         <p className="muted">{create ? `${auth.name} · 4 a 8 números` : auth.name}</p>
         <label>
           PIN
-          <input type="password" inputMode="numeric" autoComplete="off" value={pin} onChange={(e) => setValue(e.target.value)} required />
+          <input
+            // biome-ignore lint/a11y/noAutofocus: la pantalla solo pide el PIN; se escribe sin tocar antes
+            autoFocus
+            type="password"
+            inputMode="numeric"
+            autoComplete="off"
+            value={pin}
+            onChange={(e) => setValue(e.target.value)}
+            required
+          />
         </label>
         {error && (
           <p className="error" role="alert">

@@ -68,35 +68,6 @@
   font-size: var(--fs-md);
 }
 /* Selector de tema: tres iconos iguales de 44 px; el indicador usa la misma medida que cada botón. */
-.screen-theme.segmented {
-  margin: 0;
-  padding: 2px;
-  border: 0;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--color-ink) 6%, transparent);
-}
-.screen-theme.segmented button {
-  display: grid;
-  place-items: center;
-  width: var(--touch);
-  padding: 0;
-  border: 0;
-  color: var(--color-ink-3);
-}
-.screen-theme.segmented button:hover:not(:disabled) {
-  background: transparent;
-  color: var(--color-ink);
-}
-.screen-theme.segmented button[aria-pressed="true"] {
-  color: var(--color-ink);
-}
-.screen-theme .segmented-thumb {
-  inset: 2px auto 2px 2px;
-  width: calc((100% - 4px) / 3);
-  border-radius: 6px;
-  background: var(--color-surface);
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--color-ink) 18%, transparent);
-}
 
 /* ---------- Escáner ---------- */
 
@@ -279,6 +250,18 @@
 }
 .camera-error p {
   margin: 0;
+}
+/* Sobre el rojo: el primero lleno en blanco y el otro con borde; el hover no cambia cuál es cuál. */
+.camera-error button,
+.camera-error button:hover:not(:disabled) {
+  border-color: #ffffff;
+  background: transparent;
+  color: #ffffff;
+}
+.camera-error button:first-of-type,
+.camera-error button:first-of-type:hover:not(:disabled) {
+  background: #ffffff;
+  color: #101418;
 }
 
 /* ---------- Resultado: a pleno color ---------- */
@@ -516,4 +499,11 @@ button.primary.small {
   to {
     opacity: 1;
   }
+}
+
+.sheet .list .with-plate {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin-top: var(--s1);
 }

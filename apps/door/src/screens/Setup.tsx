@@ -5,7 +5,14 @@ import { confirmLeave } from '../core/leave';
 import { type Auth, type GateContext, loadContext, makeApi } from '../core/session';
 
 const fmt = (iso: string) =>
-  new Date(iso).toLocaleString('es-PY', { weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+  new Date(iso).toLocaleString('es-PY', {
+    weekday: 'short',
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  });
 
 export function Setup({ auth, gate, onDone, onLogout }: { auth: Auth; gate: Gate; onDone: () => void; onLogout: () => void }) {
   const [events, setEvents] = useState<GateContext[]>();

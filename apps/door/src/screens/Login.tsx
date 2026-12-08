@@ -1,7 +1,7 @@
 import { LOGIN_ERRORS } from '@acceso/contracts';
 import { ThemeSwitch } from '@acceso/design/ThemeSwitch';
 import { useEffect, useState } from 'react';
-import { type Auth, login } from '../core/session';
+import { type Auth, finishSignOut, login } from '../core/session';
 import { unlockAudio } from '../lib/feedback';
 
 interface Options {
@@ -77,7 +77,14 @@ export function Login({ onDone, notice }: { onDone: (a: Auth) => void; notice?: 
           </button>
         ))}
         {options?.google && (
-          <button type="button" className="primary" onClick={() => window.location.assign('/v1/auth/google/start?app=puerta')}>
+          <button
+            type="button"
+            className="primary"
+            onClick={async () => {
+              if (await finishSignOut()) window.location.assign('/v1/auth/google/start?app=puerta');
+              else setError('No hay conexión con el servidor');
+            }}
+          >
             Entrar con Google
           </button>
         )}

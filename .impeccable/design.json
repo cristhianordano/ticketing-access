@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-20T12:00:00Z",
+  "generatedAt": "2026-12-08T20:00:00Z",
   "title": "Design System: Acceso",
   "extensions": {
     "colorMeta": {
@@ -247,7 +247,7 @@
       "refersTo": "button-primary",
       "description": "Acción principal en tinta llena; una por pantalla.",
       "html": "<button class=\"ds-btn-primary\">Cobrar</button>",
-      "css": ".ds-btn-primary { min-height: 44px; padding: 0 16px; border: 1px solid var(--color-action, #101418); border-radius: 4px; background: var(--color-action, #101418); color: var(--color-on-action, #fff); font: inherit; font-weight: 600; cursor: pointer; transition: background-color 140ms; } .ds-btn-primary:hover { background: color-mix(in srgb, var(--color-action, #101418) 82%, var(--color-bg, #e9ebec)); } .ds-btn-primary:focus-visible { outline: 3px solid var(--color-focus, #1f5fd1); outline-offset: 2px; }"
+      "css": ".ds-btn-primary { min-height: 44px; padding: 0 16px; border: 1px solid var(--color-action, #101418); border-radius: 10px; background: var(--color-action, #101418); color: var(--color-on-action, #fff); font: inherit; font-weight: 600; cursor: pointer; transition: background-color 140ms; } .ds-btn-primary:hover { background: color-mix(in srgb, var(--color-action, #101418) 82%, var(--color-bg, #e9ebec)); } .ds-btn-primary:focus-visible { outline: 3px solid var(--color-focus, #1f5fd1); outline-offset: 2px; }"
     },
     {
       "name": "Botón secundario",
@@ -255,7 +255,7 @@
       "refersTo": "button-secondary",
       "description": "Contorno de tinta para acciones de apoyo.",
       "html": "<button class=\"ds-btn-secondary\">Imprimir</button>",
-      "css": ".ds-btn-secondary { min-height: 44px; padding: 0 16px; border: 1px solid var(--color-ink, #101418); border-radius: 4px; background: transparent; color: var(--color-ink, #101418); font: inherit; font-weight: 600; cursor: pointer; } .ds-btn-secondary:hover { background: var(--color-surface-2, #dde0e2); } .ds-btn-secondary:focus-visible { outline: 3px solid var(--color-focus, #1f5fd1); outline-offset: 2px; }"
+      "css": ".ds-btn-secondary { min-height: 44px; padding: 0 16px; border: 1px solid var(--color-ink, #101418); border-radius: 10px; background: transparent; color: var(--color-ink, #101418); font: inherit; font-weight: 600; cursor: pointer; } .ds-btn-secondary:hover { background: var(--color-surface-2, #dde0e2); } .ds-btn-secondary:focus-visible { outline: 3px solid var(--color-focus, #1f5fd1); outline-offset: 2px; }"
     },
     {
       "name": "Botón destructivo",
@@ -263,7 +263,7 @@
       "refersTo": "button-danger",
       "description": "Rojo reservado a acciones destructivas.",
       "html": "<button class=\"ds-btn-danger\">Anular venta</button>",
-      "css": ".ds-btn-danger { min-height: 44px; padding: 0 16px; border: 1px solid var(--color-accent, #d7261e); border-radius: 4px; background: transparent; color: var(--color-accent-ink, #8e1510); font: inherit; font-weight: 600; cursor: pointer; } .ds-btn-danger:hover { background: var(--color-accent-soft, #fbe6e4); } .ds-btn-danger:focus-visible { outline: 3px solid var(--color-focus, #1f5fd1); outline-offset: 2px; }"
+      "css": ".ds-btn-danger { min-height: 44px; padding: 0 16px; border: 1px solid var(--color-accent, #d7261e); border-radius: 10px; background: transparent; color: var(--color-accent-ink, #8e1510); font: inherit; font-weight: 600; cursor: pointer; } .ds-btn-danger:hover { background: var(--color-accent-soft, #fbe6e4); } .ds-btn-danger:focus-visible { outline: 3px solid var(--color-focus, #1f5fd1); outline-offset: 2px; }"
     },
     {
       "name": "Campo",
@@ -271,7 +271,7 @@
       "refersTo": "input",
       "description": "Campo de texto de 44px con borde de 3:1.",
       "html": "<input class=\"ds-input\" placeholder=\"Documento\">",
-      "css": ".ds-input { width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--color-field, #6b737d); border-radius: 4px; background: var(--color-surface, #fff); color: var(--color-ink, #101418); font: inherit; } .ds-input:hover { border-color: var(--color-ink-2, #3f4650); } .ds-input:focus-visible { outline: 3px solid var(--color-focus, #1f5fd1); outline-offset: 2px; }"
+      "css": ".ds-input { width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--color-field, #6b737d); border-radius: 10px; background: var(--color-surface, #fff); color: var(--color-ink, #101418); font: inherit; } .ds-input:hover { border-color: var(--color-ink-2, #3f4650); } .ds-input:focus-visible { outline: 3px solid var(--color-focus, #1f5fd1); outline-offset: 2px; }"
     },
     {
       "name": "Placa de sector",
@@ -279,7 +279,7 @@
       "refersTo": "sector-plate",
       "description": "Firma del sistema: letra del sector sobre su color, siempre con el nombre al lado.",
       "html": "<span class=\"ds-with-plate\"><span class=\"ds-plate\" style=\"background: var(--sector-4, #0a79a3)\">P</span>Platea</span>",
-      "css": ".ds-with-plate { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; } .ds-plate { display: inline-grid; place-items: center; width: 56px; height: 56px; border-radius: 6px; color: var(--plate-ink, #fff); font-family: var(--font-display, 'Barlow Semi Condensed', sans-serif); font-weight: 800; font-size: 31px; line-height: 1; }"
+      "css": ".ds-with-plate { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; } .ds-plate { display: inline-grid; place-items: center; width: 56px; height: 56px; border-radius: 16px; color: var(--plate-ink, #fff); font-family: var(--font-display, 'Barlow Semi Condensed', sans-serif); font-weight: 800; font-size: 31px; line-height: 1; }"
     },
     {
       "name": "Placa del total",
@@ -287,7 +287,7 @@
       "refersTo": "total-plate",
       "description": "Bloque de tinta con el total; lo primero que se lee al cobrar.",
       "html": "<div class=\"ds-total\"><span>Total</span><strong>$ 45.000</strong><span>2 Platea · 1 Popular</span></div>",
-      "css": ".ds-total { display: grid; gap: 8px; padding: 24px; border-radius: 6px; background: var(--color-ink, #101418); color: var(--color-bg, #e9ebec); } .ds-total span { font-size: 0.875rem; font-weight: 600; opacity: 0.8; } .ds-total strong { font-family: var(--font-display, 'Barlow Semi Condensed', sans-serif); font-size: clamp(2.75rem, 4.2vw, 4rem); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }"
+      "css": ".ds-total { display: grid; gap: 8px; padding: 24px; border-radius: 16px; background: var(--color-ink, #101418); color: var(--color-bg, #e9ebec); } .ds-total span { font-size: 0.875rem; font-weight: 600; opacity: 0.8; } .ds-total strong { font-family: var(--font-display, 'Barlow Semi Condensed', sans-serif); font-size: clamp(2.75rem, 4.2vw, 4rem); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }"
     },
     {
       "name": "Píldora de estado",
@@ -295,7 +295,7 @@
       "refersTo": "pill-ok",
       "description": "Estado con fondo suave y siempre con texto.",
       "html": "<span class=\"ds-pill\">Válida</span>",
-      "css": ".ds-pill { display: inline-flex; padding: 2px 8px; border-radius: 4px; background: var(--color-ok-soft, #dcf2e6); color: var(--color-ok-ink, #0b5a36); font-size: 0.875rem; font-weight: 600; white-space: nowrap; }"
+      "css": ".ds-pill { display: inline-flex; padding: 2px 8px; border-radius: 10px; background: var(--color-ok-soft, #dcf2e6); color: var(--color-ok-ink, #0b5a36); font-size: 0.875rem; font-weight: 600; white-space: nowrap; }"
     },
     {
       "name": "Barra superior",
@@ -303,7 +303,7 @@
       "refersTo": "topbar",
       "description": "Barra de tinta con marca, pestañas de grupo, usuario y píldora de turno.",
       "html": "<header class=\"ds-topbar\"><span class=\"ds-brand\">Taquilla · Acceso</span><nav class=\"ds-tabs\"><button class=\"ds-tab on\">Operar</button><button class=\"ds-tab\">Consultar</button></nav><span class=\"ds-who\">Ana · Cajero <button class=\"ds-shift\"><span class=\"ds-dot\"></span>Turno abierto desde las 08:00</button></span></header>",
-      "css": ".ds-topbar { display: flex; align-items: center; gap: 8px 24px; padding: 0 24px; background: var(--color-ink, #101418); color: var(--color-bg, #e9ebec); } .ds-brand { padding: 12px 0; font-family: var(--font-display, 'Barlow Semi Condensed', sans-serif); font-size: 1.125rem; font-weight: 800; } .ds-tabs { display: flex; align-self: stretch; gap: 4px; } .ds-tab { position: relative; min-height: 44px; padding: 0 16px; border: 0; background: transparent; color: color-mix(in srgb, var(--color-bg, #e9ebec) 68%, transparent); font: inherit; font-weight: 600; cursor: pointer; } .ds-tab.on { color: var(--color-bg, #e9ebec); font-weight: 700; } .ds-tab.on::after { content: ''; position: absolute; left: 16px; right: 16px; bottom: 0; height: 3px; background: var(--color-bg, #e9ebec); } .ds-tab:focus-visible, .ds-shift:focus-visible { outline: 3px solid var(--color-focus, #1f5fd1); outline-offset: 2px; } .ds-who { display: flex; align-items: center; gap: 12px; margin-left: auto; font-size: 0.875rem; } .ds-shift { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border: 1px solid color-mix(in srgb, var(--color-bg, #e9ebec) 35%, transparent); border-radius: 4px; background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: pointer; } .ds-shift:hover { background: color-mix(in srgb, var(--color-bg, #e9ebec) 14%, transparent); } .ds-dot { width: 9px; height: 9px; border-radius: 50%; background: #2fd17f; }"
+      "css": ".ds-topbar { display: flex; align-items: center; gap: 8px 24px; padding: 0 24px; background: var(--color-ink, #101418); color: var(--color-bg, #e9ebec); } .ds-brand { padding: 12px 0; font-family: var(--font-display, 'Barlow Semi Condensed', sans-serif); font-size: 1.125rem; font-weight: 800; } .ds-tabs { display: flex; align-self: stretch; gap: 4px; } .ds-tab { position: relative; min-height: 44px; padding: 0 16px; border: 0; background: transparent; color: color-mix(in srgb, var(--color-bg, #e9ebec) 68%, transparent); font: inherit; font-weight: 600; cursor: pointer; } .ds-tab.on { color: var(--color-bg, #e9ebec); font-weight: 700; } .ds-tab.on::after { content: ''; position: absolute; left: 16px; right: 16px; bottom: 0; height: 3px; background: var(--color-bg, #e9ebec); } .ds-tab:focus-visible, .ds-shift:focus-visible { outline: 3px solid var(--color-focus, #1f5fd1); outline-offset: 2px; } .ds-who { display: flex; align-items: center; gap: 12px; margin-left: auto; font-size: 0.875rem; } .ds-shift { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border: 1px solid color-mix(in srgb, var(--color-bg, #e9ebec) 35%, transparent); border-radius: 10px; background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: pointer; } .ds-shift:hover { background: color-mix(in srgb, var(--color-bg, #e9ebec) 14%, transparent); } .ds-dot { width: 9px; height: 9px; border-radius: 50%; background: #2fd17f; }"
     },
     {
       "name": "Elemento de navegación",
@@ -311,7 +311,7 @@
       "refersTo": "button-secondary",
       "description": "Ítem del riel claro; el activo se rellena de tinta.",
       "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-item\" aria-current=\"page\">Venta</a><a class=\"ds-nav-item\">Caja</a></nav>",
-      "css": ".ds-nav { display: grid; width: 232px; padding: 16px 12px; background: var(--color-surface); border-right: 1px solid var(--color-line); } .ds-nav-item { display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-bottom: 1px solid var(--color-line, #c3c8cc); color: var(--color-ink-2, #3f4650); font-weight: 500; text-decoration: none; } .ds-nav-item:hover { color: var(--color-ink, #101418); } .ds-nav-item[aria-current=\"page\"] { background: var(--color-ink, #101418); color: var(--color-bg, #e9ebec); font-weight: 700; } .ds-nav-item:focus-visible { outline: 3px solid var(--color-focus, #1f5fd1); outline-offset: -3px; }"
+      "css": ".ds-nav { display: grid; width: 260px; padding: 16px 12px; background: var(--color-surface); } .ds-nav-item { display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-bottom: 1px solid var(--color-line, #c3c8cc); color: var(--color-ink-2, #3f4650); font-weight: 500; text-decoration: none; } .ds-nav-item:hover { color: var(--color-ink, #101418); } .ds-nav-item[aria-current=\"page\"] { background: var(--color-ink, #101418); color: var(--color-bg, #e9ebec); font-weight: 700; } .ds-nav-item:focus-visible { outline: 3px solid var(--color-focus, #1f5fd1); outline-offset: -3px; }"
     },
     {
       "name": "Resultado de puerta",
@@ -327,7 +327,7 @@
       "refersTo": "panel",
       "description": "Hoja blanca con borde de 1px y esquinas de 6px; sin regla superior ni anidado.",
       "html": "<section class=\"ds-panel\"><h2>2. Comprador</h2><input class=\"ds-input\" placeholder=\"Documento\"></section>",
-      "css": ".ds-panel { display: grid; gap: 16px; padding: 24px; background: var(--color-surface, #fff); border: 1px solid var(--color-line, #c3c8cc); border-radius: 6px; } .ds-panel h2 { margin: 0; font-family: var(--font-display, 'Barlow Semi Condensed', sans-serif); font-size: 1.5rem; font-weight: 700; line-height: 1.1; }"
+      "css": ".ds-panel { display: grid; gap: 16px; padding: 16px 24px; background: var(--color-surface, #fff); border-radius: 16px; } .ds-panel h2 { margin: 0; font-family: var(--font-display, 'Barlow Semi Condensed', sans-serif); font-size: 1.5rem; font-weight: 700; line-height: 1.1; }"
     },
     {
       "name": "Fila de tarifa",
@@ -335,7 +335,7 @@
       "refersTo": "sector-plate",
       "description": "Placa de sector, nombre, disponibilidad, precio a la derecha y cantidad en el color del sector.",
       "html": "<div class=\"ds-rate\"><span class=\"ds-plate\" style=\"background: var(--sector-3, #6d3fc5)\">P</span><div><strong>Platea</strong><div class=\"ds-left\">Quedan 12 <span class=\"ds-warn\">Quedan pocas</span></div></div><span class=\"ds-amount\">Gs. 45.000</span><output style=\"color: var(--sector-3, #6d3fc5)\">2</output></div>",
-      "css": ".ds-rate { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--color-line, #c3c8cc); } .ds-plate { display: inline-grid; place-items: center; width: 56px; height: 56px; border-radius: 6px; color: var(--plate-ink, #fff); font-family: var(--font-display, 'Barlow Semi Condensed', sans-serif); font-weight: 800; font-size: 31px; line-height: 1; } .ds-rate strong, .ds-amount, .ds-rate output { font-family: var(--font-display, 'Barlow Semi Condensed', sans-serif); font-size: 1.5rem; font-weight: 700; line-height: 1.1; white-space: nowrap; } .ds-rate output { font-weight: 800; } .ds-left { font-size: 0.875rem; color: var(--color-ink-2, #3f4650); } .ds-warn { display: inline-flex; padding: 2px 8px; border-radius: 4px; background: var(--color-warn-soft, #fcefc9); color: var(--color-warn-ink, #5c3700); font-weight: 600; }"
+      "css": ".ds-rate { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 16px; padding: 16px; border: 1px solid var(--color-line, #c3c8cc); border-radius: 16px; } .ds-plate { display: inline-grid; place-items: center; width: 56px; height: 56px; border-radius: 16px; color: var(--plate-ink, #fff); font-family: var(--font-display, 'Barlow Semi Condensed', sans-serif); font-weight: 800; font-size: 31px; line-height: 1; } .ds-rate strong, .ds-amount, .ds-rate output { font-family: var(--font-display, 'Barlow Semi Condensed', sans-serif); font-size: 1.5rem; font-weight: 700; line-height: 1.1; white-space: nowrap; } .ds-rate output { font-weight: 800; } .ds-left { font-size: 0.875rem; color: var(--color-ink-2, #3f4650); } .ds-warn { display: inline-flex; padding: 2px 8px; border-radius: 10px; background: var(--color-warn-soft, #fcefc9); color: var(--color-warn-ink, #5c3700); font-weight: 600; }"
     },
     {
       "name": "Esqueleto de carga",
@@ -343,16 +343,16 @@
       "refersTo": "panel",
       "description": "Forma de la pantalla mientras llegan los datos; pulsa solo sin movimiento reducido.",
       "html": "<div class=\"ds-skeleton\"><span class=\"ds-bar ds-title\"></span><span class=\"ds-bar\" style=\"width: 88%\"></span><span class=\"ds-bar\" style=\"width: 79%\"></span></div>",
-      "css": ".ds-skeleton { display: grid; gap: 12px; padding: 24px; background: var(--color-surface, #fff); border: 1px solid var(--color-line, #c3c8cc); border-radius: 6px; } .ds-bar { display: block; height: 18px; border-radius: 4px; background: var(--color-surface-2, #dde0e2); } .ds-title { width: 38%; height: 28px; } @media (prefers-reduced-motion: no-preference) { .ds-bar { animation: ds-pulse 1.4s ease-in-out infinite; } } @keyframes ds-pulse { 50% { opacity: 0.5; } }"
+      "css": ".ds-skeleton { display: grid; gap: 12px; padding: 16px 24px; background: var(--color-surface, #fff); border-radius: 16px; } .ds-bar { display: block; height: 18px; border-radius: 10px; background: var(--color-surface-2, #dde0e2); } .ds-title { width: 38%; height: 28px; } @media (prefers-reduced-motion: no-preference) { .ds-bar { animation: ds-pulse 1.4s ease-in-out infinite; } } @keyframes ds-pulse { 50% { opacity: 0.5; } }"
     }
   ],
   "narrative": {
     "northStar": "Señalética de estadio",
-    "overview": "**Creative North Star: \"Señalética de estadio\"**\n\nAcceso se parece a los letreros de un estadio: superficies planas, tipografía condensada y contundente, y una placa de color por sector con su letra. Ese color viaja por toda la interfaz: el mismo sector tiene la misma placa en la taquilla y en la puerta, junto a su nombre escrito. La taquilla trabaja con la cabeza gacha y sin pausa; la puerta trabaja al sol, con una mano y a medio segundo por persona. Por eso el sistema es claro por defecto y el color fuerte se reserva para lo que hay que reconocer de un vistazo.\n\nLa pantalla es hormigón claro con hojas blancas, tinta casi negra para texto y acciones, y una barra superior de tinta que ancla la sesión, y secciones que son tarjetas planas (hoja blanca, borde fino, esquina de 6px). Sin sombras ni degradados: la jerarquía sale del tamaño, del peso condensado y de los bloques de tinta (la barra superior, la placa del total). El rojo no es de marca: significa error, rechazo o acción destructiva.",
+    "overview": "**Creative North Star: \"Señalética de estadio\"**\n\nAcceso se parece a los letreros de un estadio: superficies planas, tipografía condensada y contundente, y una placa de color por sector con su letra. Ese color viaja por toda la interfaz: el mismo sector tiene la misma placa en la taquilla y en la puerta, junto a su nombre escrito. La taquilla trabaja con la cabeza gacha y sin pausa; la puerta trabaja al sol, con una mano y a medio segundo por persona. Por eso el sistema es claro por defecto y el color fuerte se reserva para lo que hay que reconocer de un vistazo.\n\nLa pantalla es hormigón claro con hojas blancas sin borde, tinta casi negra para texto y acciones, un riel de iconos que se expande y secciones con esquinas amplias (16px en el panel). Sin sombras ni degradados: la jerarquía sale del tamaño, del peso condensado y de los bloques de tinta (la placa del total). El rojo no es de marca: significa error, rechazo o acción destructiva.",
     "keyCharacteristics": [
       "Cada sector es una placa cuadrada de color con su letra; el nombre completo siempre va al lado en texto.",
       "Acción primaria en tinta; el color fuerte de una pantalla lo ponen las placas, no los botones.",
-      "Plano: sin sombras ni degradados; bordes y reglas de 1 px, y bloques de tinta.",
+      "Plano: sin sombras ni degradados; tarjetas sin borde, reglas de 1 px y bloques de tinta.",
       "Objetivos táctiles de 44 px como mínimo.",
       "Claro por defecto; oscuro por sistema o por elección manual."
     ],
@@ -379,7 +379,7 @@
       },
       {
         "name": "La regla del plano",
-        "body": "Ninguna sombra ni degradado en la interfaz; la jerarquía se dice con tamaño, peso y bloques de tinta.",
+        "body": "Ninguna sombra ni degradado en la interfaz; la jerarquía se dice con tamaño, peso y bloques de tinta. Excepciones: el menú del avatar y el botón de tema.",
         "section": "elevation"
       }
     ],
@@ -389,7 +389,7 @@
       "Do usar tinta (#101418) para la acción primaria y para los bloques de énfasis (barra superior, total).",
       "Do mantener 44px de alto táctil mínimo y anillo de foco visible de 3px.",
       "Do acompañar todo estado con palabra además de color.",
-      "Do usar esquinas de 4px y placas de 6px, secciones como tarjetas planas con borde de 1px y relleno de 24px, filas con reglas de 1px."
+      "Do usar en el panel esquinas de 10px y 16px (la puerta, 4px y 6px) y secciones como tarjetas planas sin borde."
     ],
     "donts": [
       "Don't usar un color de sector como acento, fondo de sección o color de estado, ni verde, rojo o ámbar para un sector.",

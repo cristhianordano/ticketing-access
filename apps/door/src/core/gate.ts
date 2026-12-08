@@ -250,7 +250,7 @@ export class Gate {
     if (needle.length < 2) return [];
     const hits = await this.db.tickets
       .filter((t) => t.status === 'issued' && (plain(t.holderName).includes(needle) || t.documentLast3 === needle))
-      .limit(20)
+      .limit(21) // uno de más: la pantalla muestra 20 y avisa si hay más
       .toArray();
     const entered = new Set((await this.db.entered.bulkGet(hits.map((h) => h.id))).filter(Boolean).map((e) => e?.ticketId));
     return hits.map((ticket) => ({ ticket, entered: entered.has(ticket.id) }));

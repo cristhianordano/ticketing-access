@@ -321,7 +321,7 @@ export function Sell({
           )}
           <ul className="rates">
             {rates.map((r) => (
-              <li key={r.id}>
+              <li key={r.id} className={draft.qty[r.id] ? 'on' : undefined}>
                 <SectorPlate name={r.sectorName} />
                 <div className="rate-info">
                   <strong>{r.sectorName}</strong>
@@ -347,6 +347,15 @@ export function Sell({
                     <Icon name="plus" />
                   </button>
                 </div>
+                {/* Atajo para puntero y dedo: todo el bloque suma una. Teclado y lector de pantalla usan el botón "+". */}
+                <button
+                  type="button"
+                  className="rate-add"
+                  tabIndex={-1}
+                  aria-hidden="true"
+                  onClick={() => setQty(r, 1)}
+                  disabled={(draft.qty[r.id] ?? 0) >= Math.min(r.available, 50)}
+                />
               </li>
             ))}
           </ul>

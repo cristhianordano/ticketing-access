@@ -51,6 +51,9 @@ DATABASE_URL=postgres://acceso:acceso_dev@localhost:5432/acceso pnpm --filter @a
 | Panel (taquilla, soporte, administración, reportes) | https://localhost:8443/ |
 | App de puerta | https://localhost:8443/puerta/ |
 
+En Windows el puerto 8443 puede estar reservado (`netsh interface ipv4 show excludedportrange protocol=tcp`). En ese caso
+publique `web` en otro, por ejemplo `9443:8443`, y use esa dirección también en `PUBLIC_URL` y en la redirección de Google.
+
 El navegador avisará que el certificado no es de confianza: es el de Caddy, firmado por su propia autoridad local. Para
 quitar el aviso, instale su certificado raíz una sola vez (se conserva entre reinicios):
 

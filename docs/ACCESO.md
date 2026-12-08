@@ -20,7 +20,7 @@ La API **no arranca** si `AUTH_DEV_LOGIN=true` y `PUBLIC_URL` no es `localhost`,
    *usuarios de prueba*.
 3. **Credenciales → Crear credenciales → ID de cliente de OAuth → Aplicación web**.
 4. En **URI de redireccionamiento autorizados** agregue exactamente:
-   `https://localhost:8443/v1/auth/google/callback`
+   `https://localhost:8443/v1/auth/google/callback` (con el mismo puerto que use en `PUBLIC_URL`)
 5. Copie el identificador y el secreto. **No los escriba en el repositorio ni los pegue en un chat.**
 
 Google no admite una dirección IP como redirección: para entrar con Google desde celulares hace falta un dominio, y entonces
@@ -78,8 +78,10 @@ para personal eventual, vencimiento. Copie el enlace y envíelo. Sirve una vez, 
 2. En `/puerta/` pulsa **Entrar con Google**. El celular queda registrado y crea un **PIN local**.
 3. Elige evento, fecha y puerta. La sesión dura hasta 6 horas después de la última fecha del evento (máximo 8 días).
 
-El PIN se pide al abrir la app o tras 5 minutos en segundo plano, también sin conexión. Cinco intentos fallidos obligan a
-entrar de nuevo con Google; los escaneos pendientes de subir se conservan. El PIN **no cifra** los datos del celular (H12).
+El PIN se pide al abrir la app o tras 5 minutos en segundo plano, también sin conexión. Tras cinco intentos fallidos se
+cierra la sesión y hay que volver a entrar. Si el servidor no responde, la sesión no se cierra: se espera 30 segundos y
+el doble en cada error siguiente, hasta 15 minutos. Los escaneos pendientes de subir se conservan. El PIN **no cifra**
+los datos del celular (H12).
 
 Si el reloj del celular está muy desfasado, la app lo compensa con la hora del servidor.
 

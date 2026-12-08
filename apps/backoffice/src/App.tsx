@@ -36,10 +36,10 @@ const LABEL: Record<Tab, string> = {
 
 /** Qué permiso abre cada pantalla, en el orden en que se elige la inicial. La API vuelve a comprobarlo en cada pedido. */
 const TABS: [Tab, Permission][] = [
-  ['puesto', 'physical.sell'],
-  ['control', 'physical.control'],
   ['sell', 'sale.create'],
   ['shift', 'shift.operate'],
+  ['puesto', 'physical.sell'],
+  ['control', 'physical.control'],
   ['support', 'ticket.read'],
   ['live', 'report.view'],
   ['reports', 'report.view'],
@@ -60,16 +60,35 @@ const GROUPS: { name: string; ids: Tab[] }[] = [
 ];
 /** Rótulos cortos para la barra inferior, donde cada botón es angosto. */
 const QUICK_LABEL: Record<string, string> = { support: 'Buscar' };
+/** Quien tiene entradas de papel a su cargo empieza en Mi puesto. Si no se puede saber, en la primera pantalla. */
+async function initialTab(user: User): Promise<Tab> {
+  const tabs = tabsFor(user);
+  const first = tabs[0] ?? 'support';
+  if (first === 'puesto' || !tabs.includes('puesto')) return first;
+  try {
+    const { events } = await api<{ events: { id: string }[] }>('/v1/catalog/sale');
+    const mine = await Promise.all(events.map((e) => api<{ pending: number[] }>(`/v1/physical/mine?eventId=${e.id}`)));
+    return mine.some((m) => m.pending.length > 0) ? 'puesto' : first;
+  } catch {
+    return first;
+  }
+}
 const roleNames = (user: User) => [...new Set(user.grants.map((g) => ROLE_NAMES[g.role]))].join(' · ') || 'Sin permisos';
 
 export function App() {
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [tab, setTab] = useState<Tab>('sell');
+  // Hasta saber dónde aterriza este usuario no se muestra ninguna pantalla: cambiarla después le quitaría el clic.
+  const [landed, setLanded] = useState<string>();
   // En pantallas chicas el menú es un panel: arranca cerrado y se cierra al elegir una sección o con Escape.
-  const [railOpen, setRailOpen] = useState(() => window.matchMedia('(min-width: 961px)').matches);
+  // En escritorio arranca como riel de iconos y recuerda si se lo dejó expandido.
+  const [railOpen, setRailOpen] = useState(
+    () => window.matchMedia('(min-width: 961px)').matches && localStorage.getItem('acceso-rail') === 'open',
+  );
   const narrow = () => window.matchMedia('(max-width: 960px)').matches;
   const toggleRail = (open: boolean) => {
     setRailOpen(open);
+    if (!narrow()) localStorage.setItem('acceso-rail', open ? 'open' : 'closed');
     // El botón es el mismo en ambos estados: conserva el foco.
     requestAnimationFrame(() => document.querySelector<HTMLElement>('.sb-toggle')?.focus());
   };
@@ -108,15 +127,27 @@ export function App() {
   }, []);
   useEffect(() => {
     if (seller) void loadShift();
-    setTab(tabsFor(user)[0] ?? 'support');
-  }, [user, seller, loadShift]);
+  }, [seller, loadShift]);
+  useEffect(() => {
+    setLanded(undefined);
+    if (!user) return;
+    let current = true;
+    void initialTab(user).then((first) => {
+      if (!current) return;
+      setTab(first);
+      setLanded(user.userId);
+    });
+    return () => {
+      current = false;
+    };
+  }, [user]);
 
   // Los totales de caja cambian desde otras pantallas (por ejemplo, una devolución): se piden de nuevo al abrir Caja.
   useEffect(() => {
     if (tab === 'shift' && seller) void loadShift();
   }, [tab, seller, loadShift]);
 
-  if (user === undefined)
+  if (user === undefined || (user && landed !== user.userId))
     return (
       <main className="center">
         <Skeleton />
@@ -170,6 +201,7 @@ export function App() {
                 type="button"
                 className={`shift-pill ${shift ? 'open' : shiftUnverified ? 'warn' : 'closed'}`}
                 onClick={() => setTab('shift')}
+                title={shift ? 'Turno abierto' : shiftUnverified ? 'Turno sin verificar' : 'Turno cerrado'}
               >
                 <span className="shift-dot" aria-hidden="true" />
                 {shift

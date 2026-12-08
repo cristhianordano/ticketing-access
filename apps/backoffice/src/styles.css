@@ -37,6 +37,10 @@
 .panel h2 {
   margin-bottom: var(--s1);
 }
+/* .panel es grid y gana a .row: sin esto el botón del buscador cae a otra línea. */
+.panel.row {
+  display: flex;
+}
 .panel.narrow {
   max-width: 760px;
 }
@@ -962,48 +966,6 @@ a.btn:hover {
 }
 .sb-shift .shift-pill:hover:not(:disabled) {
   background: color-mix(in srgb, var(--color-ink) 6%, transparent);
-}
-.sb-menu .segmented {
-  display: flex;
-  border: 0;
-  border-radius: 8px;
-  padding: 2px;
-  background: color-mix(in srgb, var(--color-ink) 8%, transparent);
-}
-.sb-menu .segmented button {
-  min-height: var(--sb-hit);
-  padding: 0 8px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--color-ink-2);
-  font-size: var(--fs-xs);
-}
-.sb-menu .segmented button + button {
-  border-left: 0;
-}
-.sb-menu .segmented button:hover:not(:disabled) {
-  background: transparent;
-  color: var(--color-ink);
-}
-.sb-menu .segmented button[aria-pressed="true"] {
-  background: transparent;
-  color: var(--color-ink);
-  font-weight: 600;
-}
-.sb-menu .segmented-thumb {
-  inset: 2px auto 2px 2px;
-  width: calc((100% - 4px) / 3);
-  border-radius: 6px;
-  background: var(--color-surface);
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--color-ink) 18%, transparent);
-}
-.rail-toggle {
-  color: var(--color-on-bar);
-}
-.rail-toggle:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--color-on-bar) 16%, transparent);
-  color: var(--color-on-bar);
 }
 .rail-closed {
   grid-template-columns: minmax(0, 1fr);
@@ -2091,4 +2053,275 @@ button.start {
 
 .dialog-actions {
   margin-block: var(--s3);
+}
+
+/* Con un número impar de medios de pago, el último no deja un hueco. */
+.pay-method:last-of-type:nth-of-type(odd) {
+  grid-column: 1 / -1;
+}
+
+/* ---------- Rediseño limpio: riel de iconos y tarjetas suaves, con los mismos colores ---------- */
+:root {
+  --radius: 10px;
+  --radius-plate: 16px;
+  --rail: 76px;
+}
+.plate {
+  border-radius: 10px;
+}
+.panel {
+  border-color: transparent;
+  padding: var(--s4) var(--s5);
+}
+.stack,
+.kpis,
+.two-col,
+.puesto-grid {
+  gap: var(--s4);
+}
+.table th {
+  background: color-mix(in srgb, var(--color-ink) 5%, transparent);
+}
+.sb {
+  background: transparent;
+  border-right: 0;
+}
+.sb-item {
+  border-radius: 999px;
+}
+.sb-item.on,
+.sb-item.on:hover:not(:disabled) {
+  background: var(--color-action);
+  color: var(--color-on-action);
+}
+.sb-item.on .sb-icon {
+  color: var(--color-on-action);
+}
+.sb-avatar {
+  width: var(--touch);
+  height: var(--touch);
+  border-radius: 50%;
+}
+@media (max-width: 960px) {
+  .sb {
+    background: var(--color-surface);
+  }
+}
+@media (min-width: 961px) {
+  .body.rail-closed {
+    grid-template-columns: var(--rail) minmax(0, 1fr);
+  }
+  .rail-closed .page {
+    padding-left: max(var(--s4), calc((100% - 1440px) / 2));
+  }
+  /* El botón de menú queda centrado sobre la columna de iconos. */
+  .shell:has(.rail-closed) .sb-toggle {
+    left: calc((var(--rail) - var(--sb-hit)) / 2);
+    border: 0;
+    background: transparent;
+  }
+  .sb-closed {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: visible;
+  }
+  .sb-closed .sb-inner {
+    flex: 1;
+    height: auto;
+    min-height: 0;
+    align-items: center;
+    padding: calc(var(--s3) * 2 + var(--sb-hit)) 0 var(--s2);
+  }
+  /* La marca no entra en el riel: el alto es para las secciones. */
+  .sb-closed .sb-brand {
+    display: none;
+  }
+  /* Los nombres no se ven, pero siguen siendo el nombre accesible de cada botón. */
+  .sb-closed .sb-brand-name,
+  .sb-closed .sb-label,
+  .sb-closed .sb-heading {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .sb-closed .sb-scroll {
+    width: 100%;
+    align-items: center;
+    gap: var(--s3);
+  }
+  .sb-closed .sb-items ul {
+    gap: var(--s2);
+    align-items: center;
+  }
+  .sb-closed .sb-item {
+    justify-content: center;
+    flex: 0 0 auto;
+    width: var(--touch);
+    height: var(--touch);
+    padding: 0;
+    background: var(--color-surface);
+  }
+  .sb-closed .sb-item.on {
+    background: var(--color-action);
+  }
+  .sb-closed .sb-item .sb-icon {
+    width: 20px;
+    height: 20px;
+  }
+  .sb-closed .sb-shift {
+    margin-bottom: var(--s3);
+  }
+  .sb-closed .sb-shift .shift-pill {
+    justify-content: center;
+    width: var(--touch);
+    height: var(--touch);
+    padding: 0;
+    gap: 0;
+    border-radius: 50%;
+    background: var(--color-surface);
+    font-size: 0;
+  }
+  .sb-closed .sb-foot {
+    flex: 0 0 auto;
+    align-items: center;
+    padding-top: var(--s2);
+  }
+  .sb-closed .sb-me {
+    flex-direction: column;
+  }
+  .sb-closed .sb-menu {
+    left: 0;
+    right: auto;
+    width: 220px;
+    z-index: 40;
+  }
+}
+
+/* Escritorio: el contenido usa todo el ancho, y en Venta las dos columnas llegan hasta abajo. */
+@media (min-width: 961px) {
+  .page,
+  .rail-closed .page {
+    padding-inline: var(--s5);
+  }
+  .sell {
+    grid-template-columns: minmax(0, 1fr) clamp(380px, 28vw, 520px);
+    gap: var(--s4);
+  }
+  .sell > .stack {
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+  }
+  .sell .pick-part {
+    flex: 1 0 auto;
+  }
+}
+
+/* Pantallas anchas: las listas de usuarios, eventos y sedes van en columnas en vez de estirarse. */
+@media (min-width: 961px) {
+  .rows {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr));
+    align-items: stretch;
+  }
+  .rows .item {
+    height: 100%;
+    align-content: start;
+  }
+}
+
+/* ---------- Tarifas: bloques que se tocan ---------- */
+.rates li {
+  position: relative;
+}
+.rates .stepper {
+  position: relative;
+  z-index: 1;
+}
+.rate-add,
+.rate-add:hover:not(:disabled) {
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+@media (hover: hover) {
+  .rate-add:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--color-ink) 5%, transparent);
+  }
+}
+.rate-add:active:not(:disabled) {
+  background: color-mix(in srgb, var(--color-ink) 12%, transparent);
+}
+@media (min-width: 961px) {
+  .sell .pick-part {
+    display: flex;
+    flex-direction: column;
+  }
+  .sell .rates {
+    flex: 1;
+    grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+    grid-auto-rows: minmax(13rem, 20rem);
+    gap: var(--s3);
+  }
+  .sell .rates li {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--s3);
+    padding: var(--s4);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-plate);
+  }
+  .sell .rates .rate-amount {
+    font-size: var(--fs-2xl);
+  }
+  .sell .rates .stepper {
+    align-self: stretch;
+    justify-content: space-between;
+  }
+}
+/* Cifras sueltas (control físico): van en su propia hoja, como las demás secciones. */
+section.stack > .kpis {
+  padding: var(--s4) var(--s5);
+  border-radius: var(--radius-plate);
+  background: var(--color-surface);
+}
+@media (max-width: 600px) {
+  .panel,
+  section.stack > .kpis {
+    padding-inline: var(--s4);
+  }
+}
+.sell .rates li.on {
+  outline: 3px solid var(--color-ink);
+  outline-offset: -3px;
+}
+@media (max-width: 960px) {
+  /* La barra de cobro va siempre al borde inferior, también en páginas cortas. */
+  .sell:not(.step-buyer) {
+    padding-bottom: calc(var(--s8) * 2);
+  }
+  .sell:not(.step-buyer) .charge-bar {
+    position: fixed;
+    inset: auto 0 0;
+    margin: 0;
+  }
+  .charge-bar .charge-back:hover:not(:disabled) {
+    background: transparent;
+    border-color: var(--color-bg);
+    color: var(--color-bg);
+  }
+}
+@media (max-width: 960px) {
+  .sell .rates li {
+    padding-inline: var(--s2);
+  }
 }

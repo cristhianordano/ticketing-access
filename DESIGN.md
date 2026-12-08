@@ -90,6 +90,11 @@ typography:
 rounded:
   sm: "4px"
   plate: "6px"
+  menu: "8px"
+  panel: "10px"
+  popover: "14px"
+  panel-plate: "16px"
+  pill: "999px"
 spacing:
   s1: "4px"
   s2: "8px"
@@ -147,7 +152,7 @@ components:
   rail:
     backgroundColor: "{colors.sheet}"
     textColor: "{colors.ink-2}"
-    width: "232px"
+    width: "260px"
   nav-item-active:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.concrete}"
@@ -217,7 +222,7 @@ Hormigón y tinta como base, seis colores de sector como único color de identid
 - **Hormigón sombreado** (#dde0e2): hover de botones, pista de progreso, barras del esqueleto de carga.
 - **Punto de turno abierto** (#2fd17f): solo el punto de la píldora de turno sobre la barra de tinta; turno cerrado usa #ff6b61 y sin verificar #f5b942.
 - **Tinta 2** (#3f4650) y **Tinta 3** (#565e68): texto secundario y terciario.
-- **Regla** (#c3c8cc): separadores finos. **Borde de campo** (#6b737d): contorno de campos y selector segmentado (3:1).
+- **Regla** (#c3c8cc): separadores finos. **Borde de campo** (#6b737d): contorno de campos y botón de tema (3:1).
 - **Oscuro**: fondo #0e1114, hoja #171b20, hoja 2 #20262d, regla #2b323a, tinta 2 #b4bbc3, tinta 3 #8f98a2, borde de campo #6f7883; rojo #ff6b61, verde #3dd68c, ámbar #f5b942.
 - **Resultado de puerta** (iguales en ambos temas): verde #0b7a48, rojo #d7261e, ámbar #f5b942 con tinta #101418, texto #ffffff.
 
@@ -246,24 +251,24 @@ Hormigón y tinta como base, seis colores de sector como único color de identid
 
 ## Layout
 
-Escritorio (más de 960px): riel lateral claro de 232px, plegable con un botón fijo arriba a la izquierda (siempre en el mismo lugar, abierto o cerrado). Lleva la marca, la píldora del turno, los grupos Operar, Consultar y Administrar (plegables; solo los que el rol ve), y al pie el avatar de la sesión, que abre un menú con el nombre, el rol y el tema (Sistema, Claro, Oscuro), junto a Salir. Contenido a un máximo de 1200px.
+Escritorio (más de 960px): riel de iconos de 76px, con cada sección en un círculo de 44px y la activa rellena de tinta; su nombre aparece al pasar el puntero. Un botón fijo arriba lo expande a 260px con nombres y grupos (Operar, Consultar, Administrar), y la elección se recuerda. Al pie, el avatar (abre nombre, rol y botón de tema) y Salir; si no entran todas las secciones, la lista se desplaza. El contenido usa todo el ancho, sin máximo; las listas de usuarios, eventos y sedes van en columnas.
 
 Celular y tablet vertical (hasta 960px): una barra superior fija con el botón de menú y el título de la sección, sin franja lateral; el menú es un cajón sobre el contenido. Una barra inferior con lo diario (Mi puesto, Venta, Caja, Buscar, Más) a un toque; en Venta la reemplaza la barra de cobro. Las tablas pasan a tarjetas: la primera celda es el título y el resto son pares etiqueta y valor. Los montos se escriben con separador de miles y sin decimales.
 
-La venta abre con una franja del evento (nombre y placas pequeñas con la disponibilidad por sector) y sigue en dos columnas: tarjetas 1. Entradas, 2. Comprador y 3. Titulares a la izquierda; a la derecha, la columna de cobro de 380px, pegajosa, que llena la altura de la pantalla y deja Cobrar al pie. Hasta 960px la columna de cobro se apila y una barra de cobro fija abajo (total y Cobrar) mantiene el cobro a la vista. Los titulares pasan a dos columnas y las tarifas a tres.
+La venta tiene dos columnas que llegan hasta abajo: a la izquierda Entradas (ocupa el alto libre) y Comprador; a la derecha el cobro, de 380 a 520px. Hasta 960px el cobro se apila y una barra fija abajo (total y Cobrar) lo mantiene a la vista.
 
-Espaciado en escala de 4 px: 4, 8, 12, 16, 24, 32, 48, 64. Las secciones son tarjetas de relleno de 24px separadas por 24px; las filas internas (tarifas, tablas, resúmenes) se separan con reglas de 1px, sin tarjetas dentro de tarjetas. Tablas anchas se desplazan dentro de su caja. La puerta es una pantalla completa: escáner, barra superior, pie con acciones a la altura del pulgar y resultado a pleno color.
+Espaciado en escala de 4 px: 4, 8, 12, 16, 24, 32, 48, 64. Las secciones son tarjetas sin borde, de relleno 16px por 24px (16px a los lados en celular), separadas por 16px. Tablas anchas se desplazan dentro de su caja. La puerta es una pantalla completa: escáner, barra superior, pie con acciones a la altura del pulgar y resultado a pleno color.
 
 ## Elevation & Depth
 
-Plano, sin sombras ni degradados. La profundidad se logra con contraste tonal (hoja blanca con borde de 1px sobre hormigón), reglas, bloques de tinta y, en la puerta, un velo oscuro sobre la cámara. Los diálogos usan borde fino de tinta y un velo de fondo. Excepción: el menú del avatar (tema y sesión) es una hoja translúcida con desenfoque del fondo (`backdrop-filter`), borde de 1px y una sola sombra suave; es el único elemento flotante de la interfaz y no se extiende a otras superficies.
+Plano, sin sombras ni degradados. La profundidad se logra con contraste tonal (hoja blanca sobre hormigón), reglas, bloques de tinta y, en la puerta, un velo oscuro sobre la cámara. Los diálogos usan borde fino de tinta y un velo de fondo. Excepción: el menú del avatar (tema y sesión) es una hoja translúcida con desenfoque del fondo (`backdrop-filter`), borde de 1px y una sola sombra suave; es el único elemento flotante de la interfaz y no se extiende a otras superficies.
 
 ### Named Rules
-**La regla del plano.** Ninguna sombra ni degradado en la interfaz; la jerarquía se dice con tamaño, peso y bloques de tinta. La única excepción es el menú del avatar.
+**La regla del plano.** Ninguna sombra ni degradado en la interfaz; la jerarquía se dice con tamaño, peso y bloques de tinta. Las únicas excepciones son el menú del avatar y el botón de tema: un círculo de 44px con un cielo en degradado, donde la luna se pone y sale el sol (sigue al sistema hasta el primer toque).
 
 ## Shapes
 
-Esquinas de 4px en botones, campos, píldoras, chips y diálogos; 6px en las placas (sector, total) y en las tarjetas de sección y el esqueleto de carga. Las placas de sector son cuadradas y vienen en cuatro tamaños: 32 (sm), 56 (md), 72 (lg) y 128px (xl); en el resultado de la puerta la placa mide hasta 240px con contorno de 5px. Foco: anillo de 3px a 2px de separación. Excepción: el menú del avatar usa esquinas de 14px y sus filas, de 8px; el selector de tema que contiene usa 8px con indicador de 6px.
+En el panel, esquinas de 10px en botones, campos y diálogos, 16px en tarjetas y en la placa del total, 10px en las placas de sector, y círculos en el riel, el avatar y el botón de tema. La puerta conserva 4px y 6px. Las placas de sector son cuadradas y vienen en cuatro tamaños: 32 (sm), 56 (md), 72 (lg) y 128px (xl); en el resultado de la puerta la placa mide hasta 240px con contorno de 5px. Foco: anillo de 3px a 2px de separación.
 
 ## Components
 
@@ -282,19 +287,19 @@ Esquinas de 4px en botones, campos, píldoras, chips y diálogos; 6px en las pla
 
 ### Navigation
 - **Barra superior (celular):** fondo hormigón, borde inferior de 1px, botón de menú fijo a la izquierda y el título de la sección en Barlow Semi Condensed 800. Barra inferior de 56px con cuatro accesos y Más; el activo en tinta con regla superior de 2px.
-- **Riel:** hoja blanca con borde derecho de 1px; ítems de 36px (44px en pantallas táctiles) sin marco; el activo se rellena de tinta con texto de hormigón y peso 700. Los rótulos de grupo van en mayúsculas pequeñas y son botones que pliegan el grupo, no adorno.
+- **Riel:** sin fondo ni borde propios en escritorio; hoja blanca como cajón en celular. Ítems en píldora; el activo relleno con el color de acción. Contraído, cada ítem es un círculo y el nombre queda como etiqueta accesible.
 
 ### Sector plate (firma)
 - Cuadrado de color de sector con la letra o número inicial del nombre en Barlow Semi Condensed 800, a 56% del lado. El color se asigna por hash del nombre (seis colores), de modo que el mismo nombre da la misma placa en panel y puerta. Es decorativa para lectores de pantalla: el nombre va en texto al lado.
 
 ### Sections (tarjetas)
-- Hoja blanca, borde de 1px de regla, esquinas de 6px, relleno de 24px; un título h2 y el contenido. Variante con borde verde para venta registrada. Sin regla superior. Nunca anidadas.
+- Hoja blanca sin borde sobre hormigón, esquinas de 16px en el panel; un título h2 y el contenido. Variante con borde verde para venta registrada. Nunca anidadas.
 
 ### Total plate and charge bar
 - Placa de tinta con el total (etiqueta, cifra grande y desglose por sector, p. ej. "2 Platea · 1 Popular"), esquinas de 6px, arriba de la columna de cobro. El vuelto es una fila destacada con regla superior y cifras en condensada; si no alcanza, pasa a texto rojo. Cobrar (grande, tinta) queda al pie de la columna. Hasta 960px se repite como barra fija inferior de tinta con el botón Cobrar invertido.
 
 ### Rates and holders
-- Cada tarifa es una fila con regla inferior: placa de sector, nombre y etapa, "Quedan N" y, con 20 o menos, la píldora de aviso "Quedan pocas"; precio a la derecha en condensada y selector de cantidad (botones de 48px) con la cantidad en el color del sector.
+- Cada tarifa muestra placa de sector, nombre y etapa, "Quedan N", precio en condensada y selector de cantidad (botones de 48px). En escritorio es un bloque en grilla; en celular, una fila. Tocar cualquier parte suma una entrada; teclado y lector de pantalla usan "+".
 - Cada titular es una fila con placa pequeña, nombre, documento y una etiqueta: píldora de tinta "Comprador" o texto "Entrada N".
 
 ### Loading skeleton
@@ -314,7 +319,7 @@ Esquinas de 4px en botones, campos, píldoras, chips y diálogos; 6px en las pla
 - **Do** usar tinta (#101418) para la acción primaria y para los bloques de énfasis (barra superior, total).
 - **Do** mantener 44px de alto táctil mínimo y anillo de foco visible de 3px.
 - **Do** acompañar todo estado con palabra además de color.
-- **Do** usar esquinas de 4px y placas de 6px, secciones como tarjetas planas con borde de 1px y relleno de 24px, filas con reglas de 1px.
+- **Do** usar en el panel esquinas de 10px y 16px (la puerta, 4px y 6px), secciones como tarjetas planas sin borde, filas con reglas de 1px.
 
 ### Don't:
 - **Don't** usar un color de sector como acento, fondo de sección o color de estado, ni verde, rojo o ámbar para un sector.

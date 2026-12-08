@@ -27,13 +27,22 @@ export function Scanner({ gate, onAuthLost, onReconfigure }: { gate: Gate; onAut
 
   const mustConfirm = result?.title === 'REVISE DOCUMENTO';
   paused.current = panel !== null || mustConfirm;
+  // Escape cierra la hoja abierta.
+  useEffect(() => {
+    if (!panel) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setPanel(null);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [panel]);
 
+  const [reading, setReading] = useState(0);
   const show = useCallback((r: GateResult) => {
     feedback(r.tone);
     setResult(r);
+    setReading((n) => n + 1);
     clearTimeout(hideTimer.current);
-    // "Revise documento" queda hasta que el operario confirme.
-    if (r.title !== 'REVISE DOCUMENTO') hideTimer.current = setTimeout(() => setResult(null), r.tone === 'ok' ? 1800 : 3500);
+    // Solo "PASE" se va solo. Lo demás queda hasta un toque o el siguiente QR: el operario no pierde el motivo.
+    if (r.tone === 'ok') hideTimer.current = setTimeout(() => setResult(null), 1800);
   }, []);
 
   const refresh = useCallback(async () => setStats(await gate.stats()), [gate]);
@@ -158,6 +167,8 @@ export function Scanner({ gate, onAuthLost, onReconfigure }: { gate: Gate; onAut
 
       {result && (
         <ResultOverlay
+          // Cada lectura es un aviso nuevo, aunque repita el motivo anterior.
+          key={reading}
           r={result}
           onClose={() => setResult(null)}
           onMismatch={() => void guarded(() => gate.mismatch(result).finally(() => void gate.sync().catch(() => {})))}
@@ -203,20 +214,24 @@ function ResultOverlay({ r, onClose, onMismatch }: { r: GateResult; onClose: () 
     </>
   );
   // Revisar el documento pide una respuesta: son dos botones, no "toque en cualquier parte".
-  if (r.title === 'REVISE DOCUMENTO')
+  if (r.title === 'REVISE DOCUMENTO') {
+    // Una venta posterior a la descarga no trae el documento: no se puede pedir que "coincida" con nada.
+    const blind = !r.verifyDocument;
     return (
       <div className={`result ${r.tone}`} role="alertdialog" aria-label="Revise documento">
         {body}
+        {blind && <span className="result-detail">{'Sin datos para comparar.\nPida la entrada y el documento.'}</span>}
         <div className="doc-answer">
           <button type="button" className="no" onClick={onMismatch}>
-            No coincide
+            {blind ? 'No pasa' : 'No coincide'}
           </button>
           <button type="button" className="yes" onClick={onClose}>
-            Coincide
+            {blind ? 'Dejar pasar' : 'Coincide'}
           </button>
         </div>
       </div>
     );
+  }
   return (
     <button type="button" className={`result ${r.tone}`} onClick={onClose} aria-live="assertive">
       {body}
@@ -239,6 +254,7 @@ function Search({
   const [q, setQ] = useState('');
   const [hits, setHits] = useState<{ ticket: LocalTicket; entered: boolean }[]>([]);
   const [asking, setAsking] = useState('');
+  const sectorName = (id: string) => gate.config?.sectorNames?.[id];
   useEffect(() => {
     let stale = false;
     setAsking('');
@@ -249,7 +265,7 @@ function Search({
   }, [q, gate]);
 
   return (
-    <div className="sheet">
+    <div className="sheet" role="dialog" aria-modal="true" aria-label="Buscar entrada">
       <div className="sheet-head">
         <h2>Buscar entrada</h2>
         <button type="button" onClick={onClose}>
@@ -262,12 +278,19 @@ function Search({
         <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} />
       </label>
       {!online && <p className="muted">Sin internet no se puede dejar pasar desde aquí.</p>}
+      {hits.length > 20 && <p role="status">Hay más resultados: escriba más letras.</p>}
       <ul className="list">
-        {hits.map(({ ticket, entered }) => (
+        {hits.slice(0, 20).map(({ ticket, entered }) => (
           <li key={ticket.id}>
             <div>
               <strong>{ticket.holderName}</strong>
               <span className="muted"> · …{ticket.documentLast3}</span>
+              {sectorName(ticket.sectorId) && (
+                <span className="with-plate">
+                  <SectorPlate name={sectorName(ticket.sectorId) as string} size="sm" />
+                  {sectorName(ticket.sectorId)}
+                </span>
+              )}
             </div>
             {entered ? (
               <span className="pill bad">Ya ingresó</span>
@@ -300,10 +323,11 @@ function Alerts({ onClose }: { onClose: () => void }) {
     db.alerts.toArray().then((all) => setItems(all.sort((a, b) => b.at.localeCompare(a.at))));
   }, []);
   return (
-    <div className="sheet">
+    <div className="sheet" role="dialog" aria-modal="true" aria-label="Avisos">
       <div className="sheet-head">
         <h2>Avisos</h2>
-        <button type="button" onClick={onClose}>
+        {/* biome-ignore lint/a11y/noAutofocus: al abrir la hoja el foco entra en ella */}
+        <button type="button" autoFocus onClick={onClose}>
           Cerrar
         </button>
       </div>

@@ -10,3 +10,4 @@ graphify-out/cost.json
 .impeccable/hook.cache.json
 .codex
 .cursor
+client_secret*.json
