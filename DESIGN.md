@@ -90,6 +90,11 @@ typography:
 rounded:
   sm: "4px"
   plate: "6px"
+  menu: "8px"
+  panel: "10px"
+  popover: "14px"
+  panel-plate: "16px"
+  pill: "999px"
 spacing:
   s1: "4px"
   s2: "8px"
