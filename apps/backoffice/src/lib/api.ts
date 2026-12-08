@@ -16,6 +16,8 @@ export const setUnauthorizedHandler = (fn: () => void) => {
   onUnauthorized = fn;
 };
 
+export const errText = (e: unknown) => (e instanceof ApiProblem ? e.message : 'Error inesperado');
+
 export async function api<T>(path: string, init: { method?: string; body?: unknown; headers?: Record<string, string> } = {}): Promise<T> {
   let res: Response;
   try {

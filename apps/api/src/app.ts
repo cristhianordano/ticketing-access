@@ -423,6 +423,28 @@ export async function buildApp(deps: AppDeps) {
     setup.updateCheckpoint(db, ctx(req), idParam(req), checkpointRequest.parse(req.body)),
   );
 
+  app.patch('/v1/admin/venues/:id', { preHandler: guard('event.manage') }, async (req) =>
+    setup.updateVenue(db, ctx(req), idParam(req), createVenueRequest.parse(req.body)),
+  );
+  app.delete('/v1/admin/venues/:id', { preHandler: guard('event.manage') }, async (req) => setup.deleteVenue(db, ctx(req), idParam(req)));
+  app.patch('/v1/admin/sectors/:id', { preHandler: guard('event.manage') }, async (req) =>
+    setup.updateSector(db, ctx(req), idParam(req), createSectorRequest.parse(req.body)),
+  );
+  app.delete('/v1/admin/sectors/:id', { preHandler: guard('event.manage') }, async (req) => setup.deleteSector(db, ctx(req), idParam(req)));
+  app.delete('/v1/admin/checkpoints/:id', { preHandler: guard('event.manage') }, async (req) =>
+    setup.deleteCheckpoint(db, ctx(req), idParam(req)),
+  );
+  const sessionParam = (req: FastifyRequest) => uuidSchema.parse((req.params as { sessionId: string }).sessionId);
+  app.patch('/v1/admin/events/:id/sessions/:sessionId', { preHandler: guard('event.manage', param('event')) }, async (req) =>
+    setup.updateSession(db, ctx(req), idParam(req), sessionParam(req), addSessionRequest.parse(req.body)),
+  );
+  app.delete('/v1/admin/events/:id/sessions/:sessionId', { preHandler: guard('event.manage', param('event')) }, async (req) =>
+    setup.deleteSession(db, ctx(req), idParam(req), sessionParam(req)),
+  );
+  app.delete('/v1/admin/rates/:id', { preHandler: guard('event.manage', param('rate')) }, async (req) =>
+    setup.deleteRate(db, ctx(req), idParam(req)),
+  );
+
   app.get('/v1/admin/events', { preHandler: guard('event.read', 'any') }, async (req) => ({
     events: visible(req, 'event.read', await setup.listEvents(db, me(req).organizerId), (e) => e.id),
   }));
