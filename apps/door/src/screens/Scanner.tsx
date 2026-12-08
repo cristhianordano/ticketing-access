@@ -35,9 +35,11 @@ export function Scanner({ gate, onAuthLost, onReconfigure }: { gate: Gate; onAut
     return () => window.removeEventListener('keydown', onKey);
   }, [panel]);
 
+  const [reading, setReading] = useState(0);
   const show = useCallback((r: GateResult) => {
     feedback(r.tone);
     setResult(r);
+    setReading((n) => n + 1);
     clearTimeout(hideTimer.current);
     // Solo "PASE" se va solo. Lo demás queda hasta un toque o el siguiente QR: el operario no pierde el motivo.
     if (r.tone === 'ok') hideTimer.current = setTimeout(() => setResult(null), 1800);
@@ -165,6 +167,8 @@ export function Scanner({ gate, onAuthLost, onReconfigure }: { gate: Gate; onAut
 
       {result && (
         <ResultOverlay
+          // Cada lectura es un aviso nuevo, aunque repita el motivo anterior.
+          key={reading}
           r={result}
           onClose={() => setResult(null)}
           onMismatch={() => void guarded(() => gate.mismatch(result).finally(() => void gate.sync().catch(() => {})))}
@@ -274,8 +278,9 @@ function Search({
         <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} />
       </label>
       {!online && <p className="muted">Sin internet no se puede dejar pasar desde aquí.</p>}
+      {hits.length > 20 && <p role="status">Hay más resultados: escriba más letras.</p>}
       <ul className="list">
-        {hits.map(({ ticket, entered }) => (
+        {hits.slice(0, 20).map(({ ticket, entered }) => (
           <li key={ticket.id}>
             <div>
               <strong>{ticket.holderName}</strong>
