@@ -217,7 +217,7 @@ Hormigón y tinta como base, seis colores de sector como único color de identid
 - **Hormigón sombreado** (#dde0e2): hover de botones, pista de progreso, barras del esqueleto de carga.
 - **Punto de turno abierto** (#2fd17f): solo el punto de la píldora de turno sobre la barra de tinta; turno cerrado usa #ff6b61 y sin verificar #f5b942.
 - **Tinta 2** (#3f4650) y **Tinta 3** (#565e68): texto secundario y terciario.
-- **Regla** (#c3c8cc): separadores finos. **Borde de campo** (#6b737d): contorno de campos y selector segmentado (3:1).
+- **Regla** (#c3c8cc): separadores finos. **Borde de campo** (#6b737d): contorno de campos y botón de tema (3:1).
 - **Oscuro**: fondo #0e1114, hoja #171b20, hoja 2 #20262d, regla #2b323a, tinta 2 #b4bbc3, tinta 3 #8f98a2, borde de campo #6f7883; rojo #ff6b61, verde #3dd68c, ámbar #f5b942.
 - **Resultado de puerta** (iguales en ambos temas): verde #0b7a48, rojo #d7261e, ámbar #f5b942 con tinta #101418, texto #ffffff.
 
@@ -246,7 +246,7 @@ Hormigón y tinta como base, seis colores de sector como único color de identid
 
 ## Layout
 
-Escritorio (más de 960px): riel lateral claro de 232px, plegable con un botón fijo arriba a la izquierda (siempre en el mismo lugar, abierto o cerrado). Lleva la marca, la píldora del turno, los grupos Operar, Consultar y Administrar (plegables; solo los que el rol ve), y al pie el avatar de la sesión, que abre un menú con el nombre, el rol y el tema (Sistema, Claro, Oscuro), junto a Salir. Contenido a un máximo de 1200px.
+Escritorio (más de 960px): riel lateral claro de 232px, plegable con un botón fijo arriba a la izquierda (siempre en el mismo lugar, abierto o cerrado). Lleva la marca, la píldora del turno, los grupos Operar, Consultar y Administrar (plegables; solo los que el rol ve), y al pie el avatar de la sesión, que abre un menú con el nombre, el rol y el botón de tema, junto a Salir. Contenido a un máximo de 1200px.
 
 Celular y tablet vertical (hasta 960px): una barra superior fija con el botón de menú y el título de la sección, sin franja lateral; el menú es un cajón sobre el contenido. Una barra inferior con lo diario (Mi puesto, Venta, Caja, Buscar, Más) a un toque; en Venta la reemplaza la barra de cobro. Las tablas pasan a tarjetas: la primera celda es el título y el resto son pares etiqueta y valor. Los montos se escriben con separador de miles y sin decimales.
 
@@ -259,11 +259,11 @@ Espaciado en escala de 4 px: 4, 8, 12, 16, 24, 32, 48, 64. Las secciones son tar
 Plano, sin sombras ni degradados. La profundidad se logra con contraste tonal (hoja blanca con borde de 1px sobre hormigón), reglas, bloques de tinta y, en la puerta, un velo oscuro sobre la cámara. Los diálogos usan borde fino de tinta y un velo de fondo. Excepción: el menú del avatar (tema y sesión) es una hoja translúcida con desenfoque del fondo (`backdrop-filter`), borde de 1px y una sola sombra suave; es el único elemento flotante de la interfaz y no se extiende a otras superficies.
 
 ### Named Rules
-**La regla del plano.** Ninguna sombra ni degradado en la interfaz; la jerarquía se dice con tamaño, peso y bloques de tinta. La única excepción es el menú del avatar.
+**La regla del plano.** Ninguna sombra ni degradado en la interfaz; la jerarquía se dice con tamaño, peso y bloques de tinta. Las únicas excepciones son el menú del avatar y el botón de tema: un círculo de 44px con un cielo en degradado, donde la luna se pone y sale el sol (sigue al sistema hasta el primer toque).
 
 ## Shapes
 
-Esquinas de 4px en botones, campos, píldoras, chips y diálogos; 6px en las placas (sector, total) y en las tarjetas de sección y el esqueleto de carga. Las placas de sector son cuadradas y vienen en cuatro tamaños: 32 (sm), 56 (md), 72 (lg) y 128px (xl); en el resultado de la puerta la placa mide hasta 240px con contorno de 5px. Foco: anillo de 3px a 2px de separación. Excepción: el menú del avatar usa esquinas de 14px y sus filas, de 8px; el selector de tema que contiene usa 8px con indicador de 6px.
+Esquinas de 4px en botones, campos, píldoras, chips y diálogos; 6px en las placas (sector, total) y en las tarjetas de sección y el esqueleto de carga. Las placas de sector son cuadradas y vienen en cuatro tamaños: 32 (sm), 56 (md), 72 (lg) y 128px (xl); en el resultado de la puerta la placa mide hasta 240px con contorno de 5px. Foco: anillo de 3px a 2px de separación. Excepción: el menú del avatar usa esquinas de 14px y sus filas, de 8px; el botón de tema es circular.
 
 ## Components
 
