@@ -20,6 +20,7 @@ interface Hit {
   eventName: string;
   startsAt: string | null;
   price: number;
+  paperNumber: number | null;
 }
 type Action = { kind: 'reissue' | 'rename' | 'void'; hit: Hit };
 
@@ -32,10 +33,12 @@ export function Support({ permissions }: { permissions: Permission[] }) {
   const latest = useRef(0);
   const canVoid = permissions.includes('ticket.void');
   const canRename = permissions.includes('ticket.rename');
+  // Tres letras como mínimo; un número de entrada de papel puede ser más corto.
+  const enough = q.trim().length >= 3 || /^\d+$/.test(q.trim());
 
   async function search(e?: React.FormEvent) {
     e?.preventDefault();
-    if (q.trim().length < 3) return;
+    if (!enough) return;
     // Solo cuenta la última búsqueda, y mientras tanto no queda nada de la anterior sobre lo que actuar.
     const turn = ++latest.current;
     setError('');
@@ -58,11 +61,11 @@ export function Support({ permissions }: { permissions: Permission[] }) {
           {/* biome-ignore lint/a11y/noAutofocus: es la única acción de la pantalla; el operario empieza a escribir directo */}
           <input type="search" enterKeyHint="search" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" autoFocus />
         </label>
-        <button type="submit" className="primary" disabled={searching || q.trim().length < 3}>
+        <button type="submit" className="primary" disabled={searching || !enough}>
           {searching ? 'Buscando…' : 'Buscar'}
         </button>
       </form>
-      {q.trim().length > 0 && q.trim().length < 3 && <p className="muted">Escriba al menos 3 caracteres.</p>}
+      {q.trim().length > 0 && !enough && <p className="muted">Escriba al menos 3 caracteres.</p>}
       {error && (
         <p className="error" role="alert">
           {error}
@@ -97,7 +100,7 @@ export function Support({ permissions }: { permissions: Permission[] }) {
                       {h.startsAt ? ` · ${shortDate(h.startsAt)}` : ''}
                     </div>
                     <div className="muted">
-                      N.º {h.ticketId.slice(-8)}
+                      N.º {h.paperNumber === null ? h.ticketId.slice(-8) : `${String(h.paperNumber).padStart(5, '0')} (papel)`}
                       {h.revision > 0 ? ` · reimpresa ${h.revision}×` : ''}
                     </div>
                   </div>

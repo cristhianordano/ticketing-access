@@ -168,6 +168,8 @@ export interface TicketHit {
   eventName: string;
   /** Primera fecha del evento: distingue dos entradas de la misma persona. */
   startsAt: Date | null;
+  /** Número impreso, solo en entradas de papel. */
+  paperNumber: number | null;
   /** Lo que se devuelve si se anula. */
   price: number;
 }
@@ -184,20 +186,24 @@ const plain = (s: string) =>
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Búsqueda para soporte: por documento exacto, número de entrada u orden, o parte del nombre. */
+/** El número impreso en una entrada de papel. */
+const PAPER = /^\d{1,6}$/;
+
+/** Búsqueda para soporte: por documento exacto, número de entrada (digital o de papel) u orden, o parte del nombre. */
 export async function searchTickets(
   db: Db,
   /** `eventIds`: límite de lo que puede ver quien busca. */
   i: { organizerId: string; q: string; eventId?: string; eventIds?: string[] },
 ): Promise<TicketHit[]> {
   const q = i.q.trim();
-  if (q.length < 3) throw new DomainError('INVALID_REQUEST', 'Escriba al menos 3 caracteres');
+  if (q.length < 3 && !PAPER.test(q)) throw new DomainError('INVALID_REQUEST', 'Escriba al menos 3 caracteres');
   const like = `%${plain(q).replace(/[\\%_]/g, '\\$&')}%`;
   return withTenant(db, i.organizerId, async (tx) => {
     const rows = await tx
       .select({
         t: ticket,
         sectorName: sector.name,
+        paperNumber: sql<number | null>`(select p.number from tickets.physical_ticket p where p.id = ${ticket.id})`,
         eventName: event.name,
         startsAt: sql<Date | null>`(select min(${eventSession.startsAt}) from ${eventSession} where ${eventSession.eventId} = ${event.id})`,
         enteredAt: sql<Date | null>`min(${presence.enteredAt})`,
@@ -214,8 +220,10 @@ export async function searchTickets(
           i.eventIds ? inArray(ticket.eventId, i.eventIds) : undefined,
           or(
             eq(ticket.holderDocument, normalizeDocument(q)),
+            PAPER.test(q) ? sql`${ticket.id} in (select p.id from tickets.physical_ticket p where p.number = ${Number(q)})` : undefined,
             // Sin tildes en los dos lados: "benitez" encuentra "Benítez".
-            sql`translate(lower(${ticket.holderName}), ${ACCENTS[0]}, ${ACCENTS[1]}) like ${like}`,
+            // Con una o dos cifras solo se busca el número: por nombre traería cualquier cosa.
+            q.length >= 3 ? sql`translate(lower(${ticket.holderName}), ${ACCENTS[0]}, ${ACCENTS[1]}) like ${like}` : undefined,
             SHORT.test(q)
               ? or(sql`right(${ticket.id}::text, 8) = ${q.toLowerCase()}`, sql`right(${ticket.orderId}::text, 8) = ${q.toLowerCase()}`)
               : undefined,
@@ -227,12 +235,13 @@ export async function searchTickets(
       // Lo vendido hace poco es lo que se suele reclamar.
       .orderBy(desc(ticket.createdAt))
       .limit(50);
-    return rows.map(({ t, sectorName, eventName, startsAt, enteredAt, enteredGate }) => ({
+    return rows.map(({ t, paperNumber, sectorName, eventName, startsAt, enteredAt, enteredGate }) => ({
       ticketId: t.id,
       orderId: t.orderId,
       holderName: t.holderName,
       holderDocument: t.holderDocument,
       sectorName,
+      paperNumber,
       status: t.status,
       revision: t.revision,
       enteredAt: enteredAt ? new Date(enteredAt) : null,

@@ -15,6 +15,8 @@ interface RateRow {
   sectorName: string;
   stage: string;
   price: number;
+  sold: number;
+  physical: boolean;
 }
 interface Data {
   rates: RateRow[];
@@ -87,7 +89,8 @@ function EventBatches({ eventId }: { eventId: string }) {
         api<{ rates: RateRow[] }>(`/v1/admin/events/${eventId}`),
         api<Omit<Data, 'rates'>>(`/v1/batches/stock?eventId=${eventId}`),
       ]);
-      setData({ rates: ev.rates, stock: st.stock, batches: st.batches });
+      // Una tarifa que ya se vendió como digital no admite papel: no se ofrece.
+      setData({ rates: ev.rates.filter((r) => r.physical || r.sold === 0), stock: st.stock, batches: st.batches });
     } catch (e) {
       setError(errText(e));
     }
@@ -115,7 +118,11 @@ function EventBatches({ eventId }: { eventId: string }) {
       {error && <LoadError text={`No se pudo actualizar. ${error}`} onRetry={load} />}
       <article className="panel">
         <h2>Crear lote</h2>
-        {data.rates.length === 0 && <p className="muted">Este evento no tiene tarifas todavía.</p>}
+        {data.rates.length === 0 && (
+          <p className="muted">
+            No hay tarifas para papel. Cree una tarifa nueva en Eventos: las que ya se vendieron como digitales no sirven.
+          </p>
+        )}
         <ul className="batch-list">
           {data.rates.map((r) => (
             <li key={r.id}>

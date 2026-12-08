@@ -320,13 +320,16 @@ export function control(db: Db, organizerId: string, eventId: string) {
     }>(sql`
       select u.id as user_id, u.name,
         count(p.id) filter (where p.status = 'assigned' and p.assigned_to = u.id)::int as assigned,
-        count(p.id) filter (where p.status = 'sold' and p.sold_by = u.id)::int as sold,
-        coalesce(sum(p.price) filter (where p.status = 'sold' and p.sold_by = u.id), 0)::bigint as sold_amount,
+        count(p.id) filter (where p.status = 'sold' and p.sold_by = u.id and t.status = 'issued')::int as sold,
+        -- Lo que debe rendir: lo cobrado (una cortesía es cero) menos lo devuelto. Así cuadra con la caja.
+        coalesce(sum(t.price - coalesce(f.amount, 0)) filter (where p.status = 'sold' and p.sold_by = u.id), 0)::bigint as sold_amount,
         min(p.number) filter (where p.status = 'assigned' and p.assigned_to = u.id)::int as first_number,
         max(p.number) filter (where p.status = 'assigned' and p.assigned_to = u.id)::int as last_number,
         exists (select 1 from cashier.cash_shift s where s.user_id = u.id and s.closed_at is null) as open_shift
       from identity.app_user u
       left join tickets.physical_ticket p on (p.assigned_to = u.id or p.sold_by = u.id) and p.event_id = ${eventId}
+      left join tickets.ticket t on t.id = p.id
+      left join sales.refund f on f.ticket_id = p.id
       where u.organizer_id = ${organizerId} and u.active
         and exists (select 1 from identity.role_assignment a
           where a.user_id = u.id and a.role in ('cashier','supervisor') and (a.event_id is null or a.event_id = ${eventId}) and a.revoked_at is null and (a.expires_at is null or a.expires_at > now()))
@@ -334,7 +337,17 @@ export function control(db: Db, organizerId: string, eventId: string) {
       having count(p.id) > 0 or exists (select 1 from cashier.cash_shift s where s.user_id = u.id and s.closed_at is null)
       order by u.name`);
 
+    // A quién se le puede entregar. Va aquí porque quien supervisa no puede ver la lista de usuarios.
+    const people = await tx.execute<{ id: string; name: string }>(sql`
+      select u.id, u.name from identity.app_user u
+      where u.organizer_id = ${organizerId} and u.active
+        and exists (select 1 from identity.role_assignment a
+          where a.user_id = u.id and a.role in ('cashier','supervisor') and (a.event_id is null or a.event_id = ${eventId})
+            and a.revoked_at is null and (a.expires_at is null or a.expires_at > now()))
+      order by u.name`);
+
     return {
+      people: people.rows,
       pool: pool.rows[0] ?? { available: 0, assigned: 0, sold: 0, void: 0, printed: 0 },
       cashiers: cashiers.rows.map((c) => ({
         userId: c.user_id,
@@ -374,8 +387,10 @@ export function mine(db: Db, organizerId: string, actorId: string, eventId: stri
       .where(and(eq(cashShift.userId, actorId), sql`${cashShift.closedAt} is null`));
     // Lo cobrado de verdad (una cortesía suma cero).
     const totals = await tx.execute<{ sold: number; amount: string }>(sql`
-      select count(*)::int as sold, coalesce(sum(t.price), 0)::bigint as amount
+      select count(*) filter (where t.status = 'issued')::int as sold,
+        coalesce(sum(t.price - coalesce(f.amount, 0)), 0)::bigint as amount
       from tickets.physical_ticket p join tickets.ticket t on t.id = p.id
+      left join sales.refund f on f.ticket_id = p.id
       where p.event_id = ${eventId} and p.sold_by = ${actorId} and p.cash_shift_id = ${shift?.id ?? null}`);
     return {
       pending: assigned.rows.filter((r) => r.own).map((r) => Number(r.number)),
