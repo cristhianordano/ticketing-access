@@ -3,7 +3,10 @@ import type { SaleRequest } from '@acceso/contracts';
 export type Method = 'cash' | 'pos' | 'transfer' | 'courtesy';
 export interface Person {
   name: string;
+  /** Sin puntos. */
   document: string;
+  /** Pasaporte o documento extranjero: sin formato ni límite de 7 cifras. */
+  other?: boolean;
 }
 export interface Rate {
   id: string;

@@ -1731,6 +1731,9 @@ button.ghost.start {
   }
   .wide-only,
   .sell.step-pick .checkout,
+  .sell.step-pick .buyer-part,
+  .sell.step-buyer .checkout,
+  .sell.step-buyer .pick-part,
   .sell.step-pay .stack,
   .checkout-action {
     display: none;
@@ -1817,4 +1820,49 @@ form.panel .check {
 .sell h1[tabindex="-1"]:focus,
 .sold h2[tabindex="-1"]:focus {
   outline: none;
+}
+
+.doc-field {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+}
+.doc-field > label {
+  justify-self: stretch;
+}
+.doc-field .link {
+  min-height: 44px;
+  padding-inline: 0;
+  font-size: var(--fs-sm);
+}
+@media (max-width: 960px) {
+  .holder-row .doc-field {
+    grid-column: 1 / -1;
+  }
+  /* Con el teclado abierto, el acceso rápido taparía el campo que se está escribiendo. */
+  .shell:has(input:not([type="checkbox"], [type="radio"]):focus) .bottomnav {
+    display: none;
+  }
+}
+
+/* Cédula y nombre alineados por arriba: el enlace y el aviso crecen hacia abajo sin mover los campos. */
+.buyer-part .two,
+.holder-row {
+  align-items: start;
+}
+.buyer-part .two > label,
+.holder-row > label {
+  align-content: start;
+}
+@media (min-width: 961px) {
+  .holder-row > .plate,
+  .holder-row > .holder-tag {
+    margin-top: 2rem;
+  }
+}
+@media (max-width: 960px) {
+  /* En el paso de datos el botón va al final del formulario: una barra fija taparía el campo. */
+  .sell.step-buyer .charge-bar {
+    position: static;
+  }
 }

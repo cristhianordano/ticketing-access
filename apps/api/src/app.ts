@@ -1,6 +1,7 @@
 import {
   addSessionRequest,
   assignNumbersRequest,
+  buyerLookupRequest,
   can,
   canAnywhere,
   changesQuery,
@@ -69,7 +70,7 @@ import {
 } from './modules/physical';
 import { type PrinterConfig, printOrder } from './modules/printing';
 import * as reports from './modules/reports';
-import { sell } from './modules/sales/sell';
+import { lastNameFor, sell } from './modules/sales/sell';
 import type { KeyStore } from './modules/tickets/keys';
 import { reissueTicket, renameTicket, searchTickets, voidTicket } from './modules/tickets/manage';
 import { printableTickets } from './modules/tickets/print';
@@ -317,6 +318,16 @@ export async function buildApp(deps: AppDeps) {
   app.get('/v1/catalog/sale', { preHandler: guard('sale.create', 'any') }, async (req) => ({
     events: visible(req, 'sale.create', await saleCatalog(db, me(req).organizerId), (e) => e.id),
   }));
+
+  // POST para que el documento no quede en las direcciones registradas. El límite frena a quien quiera recorrer números.
+  app.post(
+    '/v1/sales/buyer-lookup',
+    {
+      preHandler: guard('sale.create', body('event', 'eventId')),
+      config: { rateLimit: { max: 60, timeWindow: '1 minute' } },
+    },
+    async (req) => ({ name: await lastNameFor(db, me(req).organizerId, buyerLookupRequest.parse(req.body).document) }),
+  );
 
   app.post('/v1/sales', { preHandler: guard('sale.create', body('event', 'eventId')) }, async (req, reply) => {
     const body = saleRequest.parse(req.body);
