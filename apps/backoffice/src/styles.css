@@ -2330,3 +2330,51 @@ h2.sb-heading {
   border: 1px solid var(--color-line);
   border-radius: var(--radius);
 }
+
+/* Venta en escritorio: comprador y titulares tienen que entrar sin desplazar la página. */
+@media (min-width: 961px) {
+  .page:has(> .sell) {
+    padding-block: var(--s4);
+  }
+  .sell form.stack {
+    gap: var(--s3);
+  }
+  .sell .panel {
+    padding-block: var(--s3);
+    gap: var(--s2);
+  }
+  .sell .rates li {
+    min-height: 8.5rem;
+    padding-block: var(--s3);
+  }
+  .sell .rate-stub {
+    margin-block: calc(var(--s3) * -1);
+  }
+  /* "Otro documento" sube a la línea de la etiqueta: no ocupa una fila propia. */
+  .sell .doc-field {
+    position: relative;
+  }
+  .sell .doc-field > .link {
+    position: absolute;
+    top: 0;
+    right: 0;
+    min-height: 0;
+    padding: 0;
+    font-size: var(--fs-sm);
+  }
+  .sell .holders {
+    gap: var(--s2);
+  }
+  .sell .holder-card {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    padding-block: var(--s2);
+  }
+  .sell .holder-card > .start {
+    margin-top: 1.6rem;
+  }
+  /* Con titulares por cargar, el bloque de entradas deja de estirarse. */
+  .sell:has(.buyer-part ~ .buyer-part) .pick-part {
+    flex: 0 0 auto;
+  }
+}
