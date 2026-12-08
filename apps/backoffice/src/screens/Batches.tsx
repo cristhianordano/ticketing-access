@@ -1,5 +1,6 @@
 import { SectorPlate } from '@acceso/design/SectorPlate';
 import { useCallback, useEffect, useState } from 'react';
+import { Confirm, type ConfirmSpec } from '../components/Confirm';
 import { LoadError } from '../components/LoadError';
 import { Skeleton } from '../components/Skeleton';
 import { TableScroll } from '../components/TableScroll';
@@ -48,6 +49,7 @@ export function Batches() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string }>();
   const [busy, setBusy] = useState(false);
   const [tries, setTries] = useState(0);
+  const [confirm, setConfirm] = useState<ConfirmSpec>();
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: tries solo existe para forzar el reintento
   useEffect(() => {
@@ -76,8 +78,8 @@ export function Batches() {
     refresh(eventId).catch((e) => setMsg({ ok: false, text: errText(e) }));
   }, [eventId, refresh]);
 
-  async function register(rateId: string) {
-    const quantity = Number(qty[rateId] ?? 0);
+  /** Lanza el error si falla: el diálogo de confirmación lo muestra y sigue abierto. */
+  async function register(rateId: string, quantity: number) {
     setBusy(true);
     setMsg(undefined);
     try {
@@ -92,11 +94,28 @@ export function Batches() {
               text: `Lote registrado (números ${r.firstNumber} a ${r.lastNumber}), pero no se imprimió: ${r.printError ?? 'revise la impresora'}. Puede reimprimirlo abajo.`,
             },
       );
-      await refresh(eventId);
-    } catch (e) {
-      setMsg({ ok: false, text: errText(e) });
+      // El lote ya existe: si falla solo la recarga, no se ofrece registrarlo otra vez.
+      await refresh(eventId).catch((e) => setMsg({ ok: false, text: errText(e) }));
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
+  }
+
+  /** Cantidad, sector y monto a la vista antes de emitir: un cero de más se ve antes de gastar papel. */
+  function ask(r: RateRow) {
+    const quantity = Number(qty[r.id]);
+    const what = `${quantity} entrada${quantity === 1 ? '' : 's'}`;
+    setConfirm({
+      title: 'Registrar lote',
+      label: print ? `Registrar e imprimir ${what}` : `Registrar ${what}`,
+      body: (
+        <p>
+          Se emiten <strong>{what}</strong> de {r.sectorName} ({r.stage}) a {gs(r.price)} cada una, por un total de{' '}
+          <strong>{gs(quantity * r.price)}</strong>.{print ? ' Se imprimen ahora.' : ' No se imprimen.'}
+        </p>
+      ),
+      onConfirm: () => register(r.id, quantity),
+    });
   }
 
   async function reprint() {
@@ -198,7 +217,7 @@ export function Batches() {
                     />
                   </td>
                   <td>
-                    <button type="button" disabled={busy || !Number(qty[r.id])} onClick={() => register(r.id)}>
+                    <button type="button" disabled={busy || !Number(qty[r.id])} onClick={() => ask(r)}>
                       Registrar lote
                     </button>
                   </td>
@@ -246,6 +265,7 @@ export function Batches() {
           </TableScroll>
         )}
       </article>
+      {confirm && <Confirm spec={confirm} onClose={() => setConfirm(undefined)} />}
     </section>
   );
 }

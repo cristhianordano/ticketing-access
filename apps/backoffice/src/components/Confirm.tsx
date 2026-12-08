@@ -17,7 +17,7 @@ export function Confirm({ spec, onClose }: { spec: ConfirmSpec; onClose: () => v
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   return (
-    <Dialog title={spec.title} onClose={onClose}>
+    <Dialog title={spec.title} onClose={onClose} locked={busy}>
       <div className="stack">
         {spec.body}
         {error && (
@@ -45,7 +45,7 @@ export function Confirm({ spec, onClose }: { spec: ConfirmSpec; onClose: () => v
             {busy ? 'Procesando…' : spec.label}
           </button>
           {/* En una acción irreversible, el foco inicial va a la salida segura. */}
-          <button type="button" onClick={onClose} data-autofocus={spec.danger || undefined}>
+          <button type="button" disabled={busy} onClick={onClose} data-autofocus={spec.danger || undefined}>
             Cancelar
           </button>
         </div>

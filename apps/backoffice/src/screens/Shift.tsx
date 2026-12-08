@@ -79,6 +79,7 @@ export function Shift({
         <p className={`cash-result ${diff === 0 ? 'good' : 'bad'}`} role="status">
           {diff === 0 ? 'Caja cuadrada' : `${diff > 0 ? 'Sobra' : 'Falta'} ${gs(Math.abs(diff))}`}
         </p>
+        {diff !== 0 && <p>Avise a su supervisor antes de entregar la caja.</p>}
         <dl className="sum">
           <div>
             <dt>Contado</dt>

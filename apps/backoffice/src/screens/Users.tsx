@@ -168,7 +168,7 @@ export function Users({ selfId }: { selfId: string }) {
       <span className="muted">{describe(u.grants)}</span>
       {(u.id === selfId || !u.active || (u.email && !u.linked) || u.expiresAt) && (
         <span className="item-foot">
-          {u.id === selfId && <span className="pill ink">Usted</span>}
+          {u.id === selfId && <span className="pill">Usted</span>}
           {!u.active && <span className="pill bad">Desactivado</span>}
           {u.email && !u.linked && <span className="pill warn">Invitación pendiente</span>}
           {u.expiresAt && <span className="muted">Vence {when(u.expiresAt)}</span>}

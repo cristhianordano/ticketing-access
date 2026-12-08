@@ -248,7 +248,7 @@ export function Puesto({ permissions }: { permissions: Permission[] }) {
                   <input value={numbersText} onChange={(e) => setNumbersText(e.target.value)} placeholder="1-5, 8" inputMode="numeric" />
                 </label>
               </div>
-              {!('numbers' in parsed) && (
+              {numbersText.trim() && !('numbers' in parsed) && (
                 <p className="error" role="status">
                   {parsed.error}
                 </p>
@@ -300,7 +300,7 @@ export function Puesto({ permissions }: { permissions: Permission[] }) {
                 </p>
               </section>
               <button type="button" className="primary big" disabled={busy || !('numbers' in parsed) || !rate} onClick={sell}>
-                Registrar venta de {count || '…'} entrada{count === 1 ? '' : 's'}
+                {count ? `Registrar venta de ${count} entrada${count === 1 ? '' : 's'}` : 'Registrar venta'}
               </button>
             </aside>
           </div>

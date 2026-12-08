@@ -37,6 +37,10 @@
 .panel h2 {
   margin-bottom: var(--s1);
 }
+/* .panel es grid y gana a .row: sin esto el botón del buscador cae a otra línea. */
+.panel.row {
+  display: flex;
+}
 .panel.narrow {
   max-width: 760px;
 }
@@ -2091,4 +2095,9 @@ button.start {
 
 .dialog-actions {
   margin-block: var(--s3);
+}
+
+/* Con un número impar de medios de pago, el último no deja un hueco. */
+.pay-method:last-of-type:nth-of-type(odd) {
+  grid-column: 1 / -1;
 }
