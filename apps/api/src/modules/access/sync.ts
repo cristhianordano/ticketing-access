@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { normalizeDocument } from '@acceso/contracts';
 import { and, eq, gte, inArray, sql } from 'drizzle-orm';
 import { type Db, type Tx, withTenant } from '../../db/client';
@@ -21,17 +20,11 @@ export interface SyncTicket {
   sectorId: string;
   sessionMask: number;
   holderName: string;
-  /** Solo los últimos 3 dígitos: el celular no necesita el documento completo para verificar en persona. */
+  /** Lo que se muestra para "revise documento". */
   documentLast3: string;
-  /** sha256 hex de `sesión:documento normalizado`: buscar por cédula completa sin guardarla en claro en el celular. */
-  documentHash: string;
+  /** Documento normalizado: la búsqueda manual lo autocompleta sin conexión. Queda en claro en el celular hasta H12. */
+  document: string;
 }
-
-// shortcut: una cédula tiene pocos dígitos y el hash se puede revertir por fuerza bruta; solo evita tenerla en claro (H12).
-export const documentHash = (sessionId: string, document: string) =>
-  createHash('sha256')
-    .update(`${sessionId}:${normalizeDocument(document)}`)
-    .digest('hex');
 
 export interface SyncPayload {
   /** Se guarda en el celular y se manda como `since` en la próxima consulta. */
@@ -106,7 +99,7 @@ async function payload(tx: Tx, ctx: Awaited<ReturnType<typeof context>>, since?:
       sessionMask: t.sessionMask,
       holderName: t.holderName,
       documentLast3: t.holderDocument.slice(-3),
-      documentHash: documentHash(ctx.session.s.id, t.holderDocument),
+      document: normalizeDocument(t.holderDocument),
     })),
     entered: entered.map((e) => e.id),
   };

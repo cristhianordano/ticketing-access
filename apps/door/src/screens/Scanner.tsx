@@ -304,7 +304,7 @@ function Search({
           <li key={ticket.id}>
             <div>
               <strong>{ticket.holderName}</strong>
-              <span className="muted"> · …{ticket.documentLast3}</span>
+              <span className="muted"> · {ticket.document ?? `…${ticket.documentLast3}`}</span>
               {sectorName(ticket.sectorId) && (
                 <span className="with-plate">
                   <SectorPlate name={sectorName(ticket.sectorId) as string} size="sm" />

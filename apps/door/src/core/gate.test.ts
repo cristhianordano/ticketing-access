@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import 'fake-indexeddb/auto';
 import { generateKeyPair, signTicket, type TicketClaims } from '@acceso/ticket-crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -396,23 +395,22 @@ describe('sincronización', () => {
 });
 
 describe('búsqueda manual', () => {
-  it('encuentra por nombre sin importar tildes o por documento completo, y marca quién ya entró', async () => {
+  it('encuentra mientras se escribe por nombre sin tildes o por el comienzo del documento, y marca quién ya entró', async () => {
     const a = claims();
     const b = claims();
     const c = claims();
-    // Mismo cálculo que la API: sha256 hex de `sesión:documento normalizado`.
-    const hash = createHash('sha256').update(`${SESSION}:4321999`).digest('hex');
     await setup(
       [
-        local(a, { holderName: 'José Peña', documentLast3: '321' }),
-        local(b, { holderName: 'María Núñez', documentLast3: '999', documentHash: hash }),
-        local(c, { holderName: 'Otro', documentLast3: '999' }),
+        local(a, { holderName: 'José Peña', documentLast3: '321', document: '1234321' }),
+        local(b, { holderName: 'María Núñez', documentLast3: '999', document: '4321999' }),
+        local(c, { holderName: 'Otro', documentLast3: '999', document: '5555999' }),
       ],
       [a.ticketId],
     );
     expect((await gate.search('jose pena'))[0]).toMatchObject({ entered: true, ticket: { id: a.ticketId } });
     expect(await gate.search('4.321.999')).toMatchObject([{ entered: false, ticket: { id: b.ticketId } }]);
-    expect(await gate.search('999')).toEqual([]); // los últimos 3 ya no alcanzan: coinciden entre personas
+    expect(await gate.search('43')).toMatchObject([{ ticket: { id: b.ticketId } }]); // autocompleta desde el comienzo
+    expect(await gate.search('999')).toEqual([]); // los últimos dígitos ya no: coinciden entre personas
     expect(await gate.search('x')).toEqual([]);
   });
 

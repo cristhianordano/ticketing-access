@@ -251,13 +251,13 @@ export class Gate {
     return this.bad('document_mismatch', 'NO PASA', 'Documento no coincide\nLlame al supervisor', r.offline, 'bad', r.holder);
   }
 
-  /** Busca en la copia local por nombre (sin tildes) o por el documento completo. */
+  /** Busca en la copia local mientras se escribe: por nombre (sin tildes) o por el comienzo del documento. */
   async search(q: string): Promise<{ ticket: LocalTicket; entered: boolean }[]> {
     const needle = plain(q.trim());
     if (needle.length < 2) return [];
-    const hash = await documentHash(this.c.sessionId, q);
+    const doc = normalizeDocument(q).toLowerCase();
     const hits = await this.db.tickets
-      .filter((t) => t.status === 'issued' && (plain(t.holderName).includes(needle) || t.documentHash === hash))
+      .filter((t) => t.status === 'issued' && (plain(t.holderName).includes(needle) || !!t.document?.toLowerCase().startsWith(doc)))
       .limit(21) // uno de más: la pantalla muestra 20 y avisa si hay más
       .toArray();
     const entered = new Set((await this.db.entered.bulkGet(hits.map((h) => h.id))).filter(Boolean).map((e) => e?.ticketId));
@@ -430,12 +430,6 @@ export class Gate {
     const [title, detail, tone] = REJECTIONS[reason] ?? ['RECHAZADA', 'Llame al supervisor', 'bad'];
     return this.bad(reason, title, detail, offline, tone, holder);
   }
-}
-
-/** Igual que en la API: sha256 hex de `sesión:documento normalizado`. */
-async function documentHash(sessionId: string, document: string): Promise<string> {
-  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${sessionId}:${normalizeDocument(document)}`));
-  return Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 function fromBase64(b64: string): Uint8Array {
