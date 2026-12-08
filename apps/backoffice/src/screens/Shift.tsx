@@ -64,7 +64,7 @@ export function Shift({
       setAmount('');
       onChange();
     } catch (e) {
-      setError(e instanceof ApiProblem ? e.message : 'Error inesperado');
+      setError(e instanceof ApiProblem ? e.message : 'Algo falló. Intente de nuevo; si se repite, avise al administrador.');
     }
     setBusy(false);
   }
@@ -226,7 +226,9 @@ export function Shift({
                 setFixing(null);
                 onChange();
               } catch (err) {
-                setFixError(err instanceof ApiProblem ? err.message : 'Error inesperado');
+                setFixError(
+                  err instanceof ApiProblem ? err.message : 'Algo falló. Intente de nuevo; si se repite, avise al administrador.',
+                );
               }
               setBusy(false);
             }}

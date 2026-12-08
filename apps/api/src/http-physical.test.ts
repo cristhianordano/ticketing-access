@@ -180,6 +180,36 @@ describe('control de entradas físicas por puesto de cajero', () => {
     expect(await mine(supervisor)).toMatchObject({ sold: 1, soldAmount: 0 });
   });
 
+  it('el papel se encuentra por su número, y control descuenta lo devuelto pero no las cortesías cobradas', async () => {
+    const { w, admin, supervisor, cashierUser, cashier } = await scenario();
+    const board = async () =>
+      (await app.inject({ method: 'GET', url: `/v1/physical/control?eventId=${w.eventId}`, headers: auth(supervisor) })).json();
+    expect((await board()).people.map((p: { id: string }) => p.id)).toContain(cashierUser);
+    await app.inject({
+      method: 'POST',
+      url: '/v1/physical/assign',
+      headers: auth(admin),
+      payload: { eventId: w.eventId, cashierId: cashierUser, numbers: [1, 2] },
+    });
+    expect((await sell(cashier, { eventId: w.eventId, numbers: [1, 2], payment: { method: 'cash', amount: 100_000 } })).statusCode).toBe(
+      201,
+    );
+
+    const found = await app.inject({ method: 'GET', url: '/v1/tickets/search?q=2', headers: auth(supervisor) });
+    expect(found.json().tickets).toMatchObject([{ paperNumber: 2 }]);
+    const voided = await app.inject({
+      method: 'POST',
+      url: `/v1/tickets/${found.json().tickets[0].ticketId}/void`,
+      headers: auth(admin),
+      payload: { reason: 'reclamo', refund: { method: 'transfer', reference: 'OP1' } },
+    });
+    expect(voided.statusCode).toBe(200);
+    expect((await board()).cashiers.find((c: { userId: string }) => c.userId === cashierUser)).toMatchObject({
+      sold: 1,
+      soldAmount: 50_000,
+    });
+  });
+
   it('repetir el registro de un lote con el mismo id no crea otro', async () => {
     const { w, admin } = await scenario();
     const payload = { id: crypto.randomUUID(), quantity: 3, print: false };

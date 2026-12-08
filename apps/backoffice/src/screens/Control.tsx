@@ -12,6 +12,7 @@ interface SaleEvent {
   status: string;
 }
 interface Board {
+  people: { id: string; name: string }[];
   pool: { available: number; assigned: number; sold: number; void: number; printed: number };
   cashiers: {
     userId: string;
@@ -24,24 +25,17 @@ interface Board {
     openShift: boolean;
   }[];
 }
-interface UserRow {
-  id: string;
-  name: string;
-  grants: { role: string }[];
-  active: boolean;
-}
-
-const errText = (e: unknown) => (e instanceof ApiProblem ? e.message : 'Error inesperado');
+const errText = (e: unknown) =>
+  e instanceof ApiProblem ? e.message : 'Algo falló. Intente de nuevo; si se repite, avise al administrador.';
 
 /** Control de entradas físicas: qué números tiene cada cajero, cuántos vendió y cuánto debe rendir. */
 export function Control({ permissions }: { permissions: Permission[] }) {
-  // Para elegir a quién entregar hace falta ver la lista de usuarios.
-  const canAssign = permissions.includes('user.manage');
+  const canAssign = permissions.includes('physical.assign');
   const [events, setEvents] = useState<SaleEvent[]>();
   const [eventId, setEventId] = useState('');
   const [board, setBoard] = useState<Board>();
-  const [people, setPeople] = useState<UserRow[]>([]);
   const [cashierId, setCashierId] = useState('');
+  const people = board?.people ?? [];
   const [numbersText, setNumbersText] = useState('');
   const [msg, setMsg] = useState<{ ok: boolean; text: string }>();
   const [busy, setBusy] = useState(false);
@@ -56,14 +50,7 @@ export function Control({ permissions }: { permissions: Permission[] }) {
         if (open[0]) setEventId(open[0].id);
       })
       .catch((e) => setMsg({ ok: false, text: errText(e) }));
-    if (canAssign) {
-      api<{ users: UserRow[] }>('/v1/admin/users')
-        .then(({ users }) =>
-          setPeople(users.filter((u) => u.active && u.grants.some((g) => g.role === 'cashier' || g.role === 'supervisor'))),
-        )
-        .catch(() => setPeople([]));
-    }
-  }, [canAssign, tries]);
+  }, [tries]);
 
   const refresh = useCallback(async (id: string) => {
     if (!id) return;
@@ -126,7 +113,7 @@ export function Control({ permissions }: { permissions: Permission[] }) {
       {board && (
         <div className="kpis">
           <div className="kpi">
-            <span>Impresas</span>
+            <span>Emitidas</span>
             <strong className="num">{board.pool.printed}</strong>
           </div>
           <div className="kpi">

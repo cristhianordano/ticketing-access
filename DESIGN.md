@@ -259,6 +259,10 @@ La venta tiene dos columnas que llegan hasta abajo: a la izquierda Entradas (ocu
 
 Espaciado en escala de 4 px: 4, 8, 12, 16, 24, 32, 48, 64. Las secciones son tarjetas sin borde, de relleno 16px por 24px (16px a los lados en celular), separadas por 16px. Tablas anchas se desplazan dentro de su caja. La puerta es una pantalla completa: escáner, barra superior, pie con acciones a la altura del pulgar y resultado a pleno color.
 
+## Motion
+
+El movimiento explica qué cambió y nunca hace esperar. Llegada con `cubic-bezier(0.16, 1, 0.3, 1)`, sin rebotes. Los botones se hunden al tocarlos (120ms); la pantalla, los avisos y las listas entran subiendo 8px (220 a 260ms, retraso de lista hasta 120ms); ventanas, hojas y menú se desplazan (280 a 320ms). Momento principal: al sumar una entrada, la cantidad y el total reaccionan. Con "reducir movimiento" no hay desplazamientos. Las reglas viven en `packages/design/src/base.css`.
+
 ## Elevation & Depth
 
 Plano, sin sombras ni degradados. La profundidad se logra con contraste tonal (hoja blanca sobre hormigón), reglas, bloques de tinta y, en la puerta, un velo oscuro sobre la cámara. Los diálogos usan borde fino de tinta y un velo de fondo. Excepción: el menú del avatar (tema y sesión) es una hoja translúcida con desenfoque del fondo (`backdrop-filter`), borde de 1px y una sola sombra suave; es el único elemento flotante de la interfaz y no se extiende a otras superficies.
@@ -299,7 +303,7 @@ En el panel, esquinas de 10px en botones, campos y diálogos, 16px en tarjetas y
 - Placa de tinta con el total (etiqueta, cifra grande y desglose por sector, p. ej. "2 Platea · 1 Popular"), esquinas de 6px, arriba de la columna de cobro. El vuelto es una fila destacada con regla superior y cifras en condensada; si no alcanza, pasa a texto rojo. Cobrar (grande, tinta) queda al pie de la columna. Hasta 960px se repite como barra fija inferior de tinta con el botón Cobrar invertido.
 
 ### Rates and holders
-- Cada tarifa muestra placa de sector, nombre y etapa, "Quedan N", precio en condensada y selector de cantidad (botones de 48px). En escritorio es un bloque en grilla; en celular, una fila. Tocar cualquier parte suma una entrada; teclado y lector de pantalla usan "+".
+- Cada tarifa es una entrada de papel claro (en los dos temas) con muescas y un talón del color del sector con su nombre en vertical: es la placa alargada. Al lado, nombre, etapa, "Quedan N", precio y cantidad (botones de 48px). La elegida lleva un marco de tinta. Tocar cualquier parte suma una; teclado y lector de pantalla usan "+".
 - Cada titular es una fila con placa pequeña, nombre, documento y una etiqueta: píldora de tinta "Comprador" o texto "Entrada N".
 
 ### Loading skeleton

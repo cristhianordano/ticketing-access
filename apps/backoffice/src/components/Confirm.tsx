@@ -37,7 +37,7 @@ export function Confirm({ spec, onClose }: { spec: ConfirmSpec; onClose: () => v
                 await spec.onConfirm();
                 onClose();
               } catch (e) {
-                setError(e instanceof Error ? e.message : 'Error inesperado');
+                setError(e instanceof Error ? e.message : 'Algo falló. Intente de nuevo; si se repite, avise al administrador.');
                 setBusy(false);
               }
             }}

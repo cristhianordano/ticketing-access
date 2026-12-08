@@ -36,7 +36,16 @@ export function Scanner({ gate, onAuthLost, onReconfigure }: { gate: Gate; onAut
   }, [panel]);
 
   const [reading, setReading] = useState(0);
+  // Un documento por revisar sobrevive a una recarga o a un bloqueo: la entrada ya quedó aceptada.
+  useEffect(() => {
+    void db.getMeta<GateResult>('review').then((r) => r && setResult(r));
+  }, []);
+  const close = () => {
+    void db.meta.delete('review');
+    setResult(null);
+  };
   const show = useCallback((r: GateResult) => {
+    void (r.title === 'REVISE DOCUMENTO' ? db.setMeta('review', r) : db.meta.delete('review'));
     feedback(r.tone);
     setResult(r);
     setReading((n) => n + 1);
@@ -45,7 +54,14 @@ export function Scanner({ gate, onAuthLost, onReconfigure }: { gate: Gate; onAut
     if (r.tone === 'ok') hideTimer.current = setTimeout(() => setResult(null), 1800);
   }, []);
 
-  const refresh = useCallback(async () => setStats(await gate.stats()), [gate]);
+  const alertsSeen = useRef<number>(undefined);
+  const refresh = useCallback(async () => {
+    const next = await gate.stats();
+    // Un aviso nuevo (entró dos veces, pasó sin valer) suena: el operario mira la cámara, no la barra.
+    if (alertsSeen.current !== undefined && next.alerts > alertsSeen.current) feedback('bad');
+    alertsSeen.current = next.alerts;
+    setStats(next);
+  }, [gate]);
 
   const guarded = useCallback(
     async (fn: () => Promise<GateResult>) => {
@@ -54,7 +70,11 @@ export function Scanner({ gate, onAuthLost, onReconfigure }: { gate: Gate; onAut
       } catch (e) {
         if (e instanceof AuthError) return onAuthLost();
         const detail =
-          e instanceof NetworkError ? 'Se necesita conexión para esta acción' : e instanceof Error ? e.message : 'Error inesperado';
+          e instanceof NetworkError
+            ? 'Sin conexión. Llame al supervisor.'
+            : e instanceof Error
+              ? e.message
+              : 'Algo falló. Escanee de nuevo o llame al supervisor.';
         show({ tone: 'warn', code: 'error', title: 'NO SE PUDO VALIDAR', detail, offline: false });
       }
       void refresh();
@@ -170,7 +190,7 @@ export function Scanner({ gate, onAuthLost, onReconfigure }: { gate: Gate; onAut
           // Cada lectura es un aviso nuevo, aunque repita el motivo anterior.
           key={reading}
           r={result}
-          onClose={() => setResult(null)}
+          onClose={close}
           onMismatch={() => void guarded(() => gate.mismatch(result).finally(() => void gate.sync().catch(() => {})))}
         />
       )}
@@ -277,7 +297,7 @@ function Search({
         {/* biome-ignore lint/a11y/noAutofocus: la hoja se abre solo para escribir; en el celular abre el teclado de inmediato */}
         <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} />
       </label>
-      {!online && <p className="muted">Sin internet no se puede dejar pasar desde aquí.</p>}
+      {!online && <p className="muted">Sin internet no se puede dejar pasar desde aquí. Llame al supervisor.</p>}
       {hits.length > 20 && <p role="status">Hay más resultados: escriba más letras.</p>}
       <ul className="list">
         {hits.slice(0, 20).map(({ ticket, entered }) => (

@@ -31,11 +31,14 @@ export function App() {
     setStage((await hasPin(db)) ? 'locked' : 'create-pin');
   }, []);
 
-  const forget = useCallback(async () => {
-    await logout(auth);
-    setNotice('Se cerró la sesión. Entre de nuevo.');
-    setStage('login');
-  }, [auth]);
+  const forget = useCallback(
+    async (reason = 'Se cerró la sesión. Entre de nuevo.') => {
+      await logout(auth);
+      setNotice(reason);
+      setStage('login');
+    },
+    [auth],
+  );
 
   useEffect(() => {
     (async () => {
@@ -76,5 +79,11 @@ export function App() {
       />
     );
   // Si vence la sesión se pide iniciar sesión de nuevo; lo pendiente se conserva y se sube después.
-  return <Scanner gate={gate} onAuthLost={forget} onReconfigure={() => setStage('setup')} />;
+  return (
+    <Scanner
+      gate={gate}
+      onAuthLost={() => forget('La sesión venció. Entre de nuevo; lo escaneado no se pierde.')}
+      onReconfigure={() => setStage('setup')}
+    />
+  );
 }

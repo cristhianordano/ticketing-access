@@ -156,6 +156,7 @@ export function getEvent(db: Db, organizerId: string, eventId: string) {
         requireDocument: policies.find((p) => p.sectorId === s.id)?.requireDocument ?? false,
       })),
       rates: rates.map(({ r, sectorName }) => ({
+        physical: r.physical,
         id: r.id,
         sectorId: r.sectorId,
         sectorName,

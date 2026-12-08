@@ -626,3 +626,129 @@ legend {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* Al tacto, todo control mide 44px de alto. */
+@media (pointer: coarse), (max-width: 960px) {
+  button.small,
+  button.link,
+  a.btn,
+  summary {
+    min-height: var(--touch);
+  }
+  summary {
+    align-content: center;
+  }
+}
+
+/* ---------- Movimiento: corto, para explicar qué cambió ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    interpolate-size: allow-keywords;
+  }
+  /* Respuesta: todo botón se hunde al tocarlo. `scale` no pisa los transform existentes. */
+  button,
+  a.btn {
+    transition:
+      background-color var(--dur) var(--ease),
+      color var(--dur) var(--ease),
+      border-color var(--dur) var(--ease),
+      outline-color var(--dur) var(--ease),
+      scale 120ms var(--ease-out);
+  }
+  button:active:not(:disabled, .sky-toggle, .rate-add, .result, .sb-backdrop),
+  a.btn:active {
+    scale: 0.97;
+  }
+
+  /* Continuidad: la pantalla nueva y lo que aparece dentro de ella. */
+  main.page > *,
+  .screen > * {
+    animation: enter 260ms var(--ease-out) backwards;
+  }
+  .error,
+  .success-line,
+  .notice,
+  .charge-error {
+    animation: enter 220ms var(--ease-out) backwards;
+  }
+  /* Las listas entran en orden, con un retraso que no pasa de 120 ms. */
+  .rows > *,
+  .results > li,
+  .sheet .list > li {
+    animation: enter 260ms var(--ease-out) backwards;
+  }
+  :is(.rows, .results, .sheet .list) > :nth-child(2) {
+    animation-delay: 30ms;
+  }
+  :is(.rows, .results, .sheet .list) > :nth-child(3) {
+    animation-delay: 60ms;
+  }
+  :is(.rows, .results, .sheet .list) > :nth-child(4) {
+    animation-delay: 90ms;
+  }
+  :is(.rows, .results, .sheet .list) > :nth-child(n + 5) {
+    animation-delay: 120ms;
+  }
+
+  /* Ventanas: suben y el fondo se oscurece. */
+  dialog[open] {
+    animation: dialog-in 280ms var(--ease-out);
+  }
+  dialog[open]::backdrop {
+    animation: fade 280ms var(--ease-out);
+  }
+  /* Hojas de la puerta: suben desde el pulgar. */
+  .sheet {
+    animation: sheet-in 300ms var(--ease-out);
+  }
+
+  /* Desplegables: se abren en vez de saltar (donde el navegador lo permite). */
+  details::details-content {
+    height: 0;
+    overflow: clip;
+    transition:
+      height 260ms var(--ease-out),
+      content-visibility 260ms allow-discrete;
+  }
+  details[open]::details-content {
+    height: auto;
+  }
+
+  /* Momento principal: la cifra que cambia responde al toque. */
+  .tick {
+    display: inline-block;
+    animation: tick 320ms var(--ease-out);
+  }
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    translate: 0 16px;
+    scale: 0.97;
+  }
+}
+@keyframes sheet-in {
+  from {
+    translate: 0 40px;
+    opacity: 0;
+  }
+}
+@keyframes tick {
+  from {
+    scale: 1.35;
+    translate: 0 -4px;
+    opacity: 0.4;
+  }
+}
