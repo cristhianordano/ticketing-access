@@ -20,7 +20,7 @@ La API **no arranca** si `AUTH_DEV_LOGIN=true` y `PUBLIC_URL` no es `localhost`,
    *usuarios de prueba*.
 3. **Credenciales → Crear credenciales → ID de cliente de OAuth → Aplicación web**.
 4. En **URI de redireccionamiento autorizados** agregue exactamente:
-   `https://localhost:8443/v1/auth/google/callback`
+   `https://localhost:8443/v1/auth/google/callback` (con el mismo puerto que use en `PUBLIC_URL`)
 5. Copie el identificador y el secreto. **No los escriba en el repositorio ni los pegue en un chat.**
 
 Google no admite una dirección IP como redirección: para entrar con Google desde celulares hace falta un dominio, y entonces
