@@ -94,6 +94,8 @@ function Stand({ eventId, eventName, canCourtesy }: { eventId: string; eventName
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{ numbers: number[]; total: number }>();
   const nonce = useRef(crypto.randomUUID());
+  /** Tras una venta, el cursor vuelve a "Desde" para cargar la siguiente. */
+  const next = useRef(false);
 
   const load = useCallback(async () => {
     setLoadError('');
@@ -160,6 +162,7 @@ function Stand({ eventId, eventName, canCourtesy }: { eventId: string; eventName
   }
 
   function again() {
+    next.current = true;
     setDone(undefined);
     setFrom('');
     setTo('');
@@ -200,7 +203,18 @@ function Stand({ eventId, eventName, canCourtesy }: { eventId: string; eventName
             <div className="two">
               <label>
                 Desde n.º
-                <input inputMode="numeric" value={from} onChange={(e) => setFrom(e.target.value.replace(/\D/g, ''))} autoComplete="off" />
+                <input
+                  ref={(el) => {
+                    if (el && next.current) {
+                      next.current = false;
+                      el.focus();
+                    }
+                  }}
+                  inputMode="numeric"
+                  value={from}
+                  onChange={(e) => setFrom(e.target.value.replace(/\D/g, ''))}
+                  autoComplete="off"
+                />
               </label>
               <label>
                 Hasta (si son varias)

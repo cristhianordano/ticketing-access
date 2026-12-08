@@ -626,3 +626,16 @@ legend {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* Al tacto, todo control mide 44px de alto. */
+@media (pointer: coarse), (max-width: 960px) {
+  button.small,
+  button.link,
+  a.btn,
+  summary {
+    min-height: var(--touch);
+  }
+  summary {
+    align-content: center;
+  }
+}
