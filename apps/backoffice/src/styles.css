@@ -41,7 +41,8 @@
 .panel.row {
   display: flex;
 }
-.panel.narrow {
+.panel.narrow,
+.stack.narrow {
   max-width: 760px;
 }
 .panel.success {
@@ -390,7 +391,8 @@ a.btn:hover {
 
 @media print {
   .sb,
-  .page > *:not(.sold, :has(dialog[open])),
+  /* Solo cuando hay una entrada que imprimir; si no, se imprime la pantalla (por ejemplo, un reporte). */
+  .page:has(.print-area) > *:not(.sold, :has(dialog[open])),
   .sold > .panel,
   /* Reimpresión desde Soporte: la entrada está dentro de una ventana; se imprime solo ella. */
     .page
@@ -1354,25 +1356,6 @@ a.btn.small {
   }
 }
 
-/* Mi puesto: resumen en una franja y, debajo, vender y devolver lado a lado: todo cabe sin desplazar. */
-.puesto-top {
-  grid-template-columns: minmax(14rem, 22rem) minmax(0, 1fr);
-  align-items: end;
-  gap: var(--s4);
-}
-.puesto-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
-  gap: var(--s3);
-  align-items: start;
-}
-@media (max-width: 960px) {
-  .puesto-top,
-  .puesto-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 /* Sin reglas negras largas: los datos se separan con espacio, y los selectores sueltos no ocupan todo el ancho. */
 .kpi {
   border-top: 0;
@@ -2324,4 +2307,45 @@ section.stack > .kpis {
   .sell .rates li {
     padding-inline: var(--s2);
   }
+}
+
+/* ---------- Puesto, lotes y reportes ---------- */
+.stand p {
+  margin: 0;
+}
+.stand-count {
+  font-family: var(--font-display);
+  font-size: var(--fs-2xl);
+}
+.batch-list,
+.report-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+.batch-list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s3) 0;
+  border-bottom: 1px solid var(--color-line);
+}
+.report-list li {
+  display: grid;
+  gap: 2px;
+  padding: var(--s3) 0;
+  border-bottom: 1px solid var(--color-line);
+}
+.batch-list li:last-child,
+.report-list li:last-child {
+  border-bottom: 0;
+}
+.two-col > * {
+  min-width: 0;
+}
+.two-col .total-plate .total {
+  font-size: clamp(1.75rem, 8vw, 2.75rem);
+  overflow-wrap: anywhere;
 }

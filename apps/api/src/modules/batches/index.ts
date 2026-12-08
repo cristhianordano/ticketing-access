@@ -31,8 +31,17 @@ export async function createBatch(
   keys: KeyStore,
   printer: PrinterConfig,
   c: Ctx,
-  i: { rateId: string; quantity: number; startNumber?: number; print: boolean },
-): Promise<{ batchId: string; quantity: number; firstNumber: number; lastNumber: number; printed: boolean; printError?: string }> {
+  i: { id?: string; rateId: string; quantity: number; startNumber?: number; print: boolean },
+): Promise<{
+  batchId: string;
+  quantity: number;
+  firstNumber: number;
+  lastNumber: number;
+  printed: boolean;
+  printError?: string;
+  /** El lote ya existía (reintento): no se creó ni se imprimió de nuevo. */
+  replayed?: boolean;
+}> {
   if (!Number.isInteger(i.quantity) || i.quantity < 1 || i.quantity > 1000) {
     throw new DomainError('INVALID_REQUEST', 'Un lote tiene entre 1 y 1000 entradas');
   }
@@ -40,6 +49,11 @@ export async function createBatch(
   const created = await withTenant(db, c.organizerId, async (tx) => {
     const [r] = await tx.select().from(rate).where(eq(rate.id, i.rateId)).for('update');
     if (!r) throw new DomainError('NOT_FOUND', 'La tarifa no existe');
+    // El candado de la tarifa ya ordena dos envíos simultáneos: el segundo encuentra el lote hecho.
+    if (i.id) {
+      const [done] = await tx.select().from(ticketBatch).where(eq(ticketBatch.id, i.id));
+      if (done) return { batchId: done.id, firstNumber: done.firstNumber, quantity: done.quantity, replayed: true };
+    }
     if (r.sold > 0 && !r.physical) {
       throw new DomainError('INVALID_REQUEST', 'Esta tarifa ya se vende como entrada digital; no admite lotes físicos');
     }
@@ -68,7 +82,7 @@ export async function createBatch(
       .limit(1);
     if (!key) throw new DomainError('NO_SIGNING_KEY', 'El organizador no tiene clave de firma activa');
 
-    const batchId = uuidv7();
+    const batchId = i.id ?? uuidv7();
     await tx.insert(ticketBatch).values({
       id: batchId,
       organizerId: c.organizerId,
@@ -106,12 +120,12 @@ export async function createBatch(
       entityId: batchId,
       after: { quantity: i.quantity, firstNumber },
     });
-    return { batchId, firstNumber };
+    return { batchId, firstNumber, quantity: i.quantity, replayed: false };
   });
 
   let printed = false;
   let printError: string | undefined;
-  if (i.print) {
+  if (i.print && !created.replayed) {
     try {
       await printBatch(db, keys, printer, c, created.batchId);
       printed = true;
@@ -122,10 +136,11 @@ export async function createBatch(
   }
   return {
     batchId: created.batchId,
-    quantity: i.quantity,
+    quantity: created.quantity,
     firstNumber: created.firstNumber,
-    lastNumber: created.firstNumber + i.quantity - 1,
+    lastNumber: created.firstNumber + created.quantity - 1,
     printed,
+    ...(created.replayed ? { replayed: true } : {}),
     ...(printError ? { printError } : {}),
   };
 }
@@ -227,6 +242,34 @@ export function stock(db: Db, organizerId: string, eventId: string) {
       sold: Number(r.sold),
       available: Number(r.available),
       batches: Number(r.batches),
+    }));
+  });
+}
+
+/** Lotes creados en el evento, del más nuevo al más viejo, con lo que todavía se puede reimprimir. */
+export function listBatches(db: Db, organizerId: string, eventId: string) {
+  return withTenant(db, organizerId, async (tx) => {
+    const { rows } = await tx.execute<{
+      id: string;
+      sector: string;
+      stage: string;
+      first_number: number;
+      quantity: number;
+      available: number;
+    }>(sql`
+      select b.id, s.name as sector, r.stage, b.first_number, b.quantity,
+        (select count(*)::int from tickets.physical_ticket p where p.batch_id = b.id and p.status = 'available') as available
+      from tickets.batch b
+      join catalog.rate r on r.id = b.rate_id
+      join catalog.sector s on s.id = r.sector_id
+      where b.event_id = ${eventId} order by b.first_number desc limit 100`);
+    return rows.map((b) => ({
+      batchId: b.id,
+      sector: b.sector,
+      stage: b.stage,
+      firstNumber: Number(b.first_number),
+      lastNumber: Number(b.first_number) + Number(b.quantity) - 1,
+      available: Number(b.available),
     }));
   });
 }

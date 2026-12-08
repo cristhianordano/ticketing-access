@@ -53,7 +53,7 @@ import { DomainError } from './errors';
 import { documentMismatch, manualCheckIn, recordDeviceRejection, scanQr } from './modules/access/scan';
 import { changes, gateContext, snapshot } from './modules/access/sync';
 import * as setup from './modules/admin/setup';
-import { createBatch, printBatch, stock } from './modules/batches';
+import { createBatch, listBatches, printBatch, stock } from './modules/batches';
 import { closeShift, correctOpening, currentShift, openingDefault, openShift, setOpeningDefault } from './modules/cashier';
 import { saleCatalog } from './modules/catalog';
 import * as usersAdmin from './modules/identity/admin';
@@ -595,7 +595,7 @@ export async function buildApp(deps: AppDeps) {
   // Lo que el propio cajero tiene en su puesto y lo que ya vendió.
   app.get('/v1/physical/mine', { preHandler: guard('physical.sell', query('event', 'eventId')) }, async (req) => {
     const { eventId } = z.object({ eventId: uuidSchema }).parse(req.query);
-    return physicalMine(db, me(req).organizerId, me(req).userId, eventId);
+    return physicalMine(db, me(req).organizerId, me(req).userId, eventId, actorOf(req, eventId).staff);
   });
 
   // ---------- lotes de entradas físicas ----------
@@ -623,7 +623,8 @@ export async function buildApp(deps: AppDeps) {
   // Stock por tarifa: emitido, vendido y disponible.
   app.get('/v1/batches/stock', { preHandler: guard('batch.stock', query('event', 'eventId')) }, async (req) => {
     const { eventId } = z.object({ eventId: uuidSchema }).parse(req.query);
-    return { stock: await stock(db, me(req).organizerId, eventId) };
+    const org = me(req).organizerId;
+    return { stock: await stock(db, org, eventId), batches: await listBatches(db, org, eventId) };
   });
 
   // ---------- puerta ----------
