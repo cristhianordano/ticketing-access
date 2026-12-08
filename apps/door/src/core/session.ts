@@ -15,8 +15,12 @@ export interface Auth {
 
 export const loadAuth = () => db.getMeta<Auth>('auth');
 
-/** Olvida la sesión. Los escaneos pendientes de subir se conservan. */
+/**
+ * Olvida la sesión y borra la copia de las entradas (nombres y cédulas). Los escaneos pendientes de subir se conservan.
+ * Sin la configuración, al volver a entrar hay que elegir la puerta y bajar la copia otra vez.
+ */
 export async function clearAuth() {
+  await Promise.all([db.tickets.clear(), db.entered.clear(), db.meta.bulkDelete(['config', 'review'])]);
   await db.meta.delete('auth');
   await clearPin(db);
 }

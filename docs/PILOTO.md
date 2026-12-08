@@ -88,7 +88,7 @@ En cada celular: abrir **https://192.168.100.67:8443/puerta/**.
 | **Rojo** · ENTRADA NO VÁLIDA / ANULADA / REEMPLAZADA | No dejar pasar. Si es "reemplazada", pedir la entrada nueva |
 | **Ámbar** · SECTOR INCORRECTO / OTRA FECHA | Indicar la puerta o la fecha correcta |
 | Etiqueta **"Sin conexión"** | Es normal: se validó con los datos del celular y se confirma después |
-| **Buscar** | Para QR dañados: escribir el nombre o los últimos 3 dígitos del documento (necesita conexión) |
+| **Buscar** | Para QR dañados: escribir el nombre o el comienzo de la cédula. La lista sale sin conexión; dar el ingreso necesita conexión |
 | Aviso rojo "N avisos" | Mostrárselo al supervisor |
 
 ## 5. Guion del ensayo
