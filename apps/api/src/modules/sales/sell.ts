@@ -224,3 +224,18 @@ async function replay(tx: Tx, orderId: string, total: number): Promise<SaleResul
     })),
   };
 }
+
+/** Nombre con el que figuró este documento la última vez, como comprador o como titular. */
+export async function lastNameFor(db: Db, organizerId: string, document: string): Promise<string | null> {
+  return withTenant(db, organizerId, async (tx) => {
+    const found = await tx.execute<{ name: string }>(sql`
+      select name from (
+        select holder_name as name, created_at from tickets.ticket where holder_document = ${document}
+        union all
+        select buyer_name, created_at from sales.orders where buyer_document = ${document}
+      ) seen
+      where name <> 'Venta física'
+      order by created_at desc limit 1`);
+    return found.rows[0]?.name ?? null;
+  });
+}

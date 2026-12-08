@@ -1,3 +1,4 @@
+import { normalizeDocument } from '@acceso/contracts';
 import { and, eq, ilike, inArray, or, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { type Db, type Tx, withTenant } from '../../db/client';
@@ -102,7 +103,7 @@ export async function reissueTicket(
   const reason = needReason(i.reason);
   return withTenant(db, i.organizerId, async (tx) => {
     const t = await lockEditable(tx, i.ticketId);
-    if (t.holderDocument !== i.holderDocument.trim())
+    if (normalizeDocument(t.holderDocument) !== normalizeDocument(i.holderDocument))
       throw new DomainError('FORBIDDEN', 'El documento no coincide con el titular de la entrada');
     const revision = await bumpRevision(tx, t.id, t.revision, {});
     await record(tx, {
@@ -187,7 +188,7 @@ export async function searchTickets(
           i.eventId ? eq(ticket.eventId, i.eventId) : undefined,
           i.eventIds ? inArray(ticket.eventId, i.eventIds) : undefined,
           or(
-            eq(ticket.holderDocument, q),
+            eq(ticket.holderDocument, normalizeDocument(q)),
             ilike(ticket.holderName, like),
             UUID.test(q) ? or(eq(ticket.id, q), eq(ticket.orderId, q)) : undefined,
           ),

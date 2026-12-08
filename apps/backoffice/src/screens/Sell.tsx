@@ -2,6 +2,7 @@ import { SectorPlate, sectorIndex } from '@acceso/design/SectorPlate';
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import { LoadError } from '../components/LoadError';
 import { MoneyInput } from '../components/MoneyInput';
+import { PersonFields } from '../components/PersonFields';
 import { Skeleton } from '../components/Skeleton';
 import { TicketSheet } from '../components/TicketSheet';
 import { ApiProblem, api, fmtInt, gs, type PrintableTicket } from '../lib/api';
@@ -46,8 +47,8 @@ interface Receipt {
   received?: number;
   change?: number;
 }
-/** En celular la venta va en dos pasos; en escritorio ambos se ven juntos. */
-type Step = 'pick' | 'pay';
+/** En celular la venta va en tres pasos; en escritorio se ven juntos. */
+type Step = 'pick' | 'buyer' | 'pay';
 /** Lo que sobrevive al cambiar de pantalla: la venta a medio cargar, o el vuelto por entregar. */
 export interface SaleMemory {
   draft: SaleDraft;
@@ -117,8 +118,11 @@ export function Sell({
   const sum = total(draft, rates);
   const count = ticketCount(draft, rates);
   const shiftProblem = shiftOpen ? null : shiftUnverified ? 'Turno sin verificar: reintente en Caja' : 'Abra su turno de caja';
+  /** Para pasar a los datos solo hace falta haber elegido bien las entradas. */
+  const cartProblem =
+    count > (event?.maxTicketsPerDocument ?? count) ? `Máximo ${event?.maxTicketsPerDocument} entradas por comprador` : shiftProblem;
   /** Lo que falta antes de pasar a cobrar: todo menos el pago. */
-  const pickProblem = validate({ ...draft, method: 'cash' }, rates, event?.maxTicketsPerDocument) ?? shiftProblem;
+  const buyerProblem = validate({ ...draft, method: 'cash' }, rates, event?.maxTicketsPerDocument) ?? shiftProblem;
   const short = draft.method === 'cash' && received !== '' && Number(received) < sum ? sum - Number(received) : 0;
   const problem = validate(draft, rates, event?.maxTicketsPerDocument) ?? shiftProblem ?? (short ? `Faltan ${gs(short)}` : null);
   const holders = holdersFor(draft, rates);
@@ -147,6 +151,7 @@ export function Sell({
   const set = (patch: Partial<SaleDraft>) => setDraft((d) => ({ ...d, ...patch }));
   const setQty = (rate: Rate, delta: number) =>
     setDraft((d) => ({ ...d, qty: { ...d.qty, [rate.id]: Math.max(0, Math.min(rate.available, 50, (d.qty[rate.id] ?? 0) + delta)) } }));
+  const setBuyer = (patch: Partial<Person>) => setDraft((d) => ({ ...d, buyer: { ...d.buyer, ...patch } }));
   const setHolder = (i: number, patch: Partial<Person>) =>
     setDraft((d) => {
       const list = holdersFor(d, rates).map((h) => ({ ...h }));
@@ -285,11 +290,11 @@ export function Sell({
     <div className={`sell step-${step}`}>
       <header className="event-strip">
         <h1 ref={heading} tabIndex={-1}>
-          {step === 'pay' ? <span className="narrow-only">Cobro</span> : null}
-          <span className={step === 'pay' ? 'wide-only' : undefined}>{event?.name ?? 'Elija un evento'}</span>
+          {step !== 'pick' ? <span className="narrow-only">{step === 'buyer' ? 'Comprador' : 'Cobro'}</span> : null}
+          <span className={step !== 'pick' ? 'wide-only' : undefined}>{event?.name ?? 'Elija un evento'}</span>
         </h1>
       </header>
-      <div className="stack">
+      <form className="stack" onSubmit={(e) => e.preventDefault()}>
         {shiftUnverified && (
           <div className="notice" role="status">
             No se pudo verificar el turno.{' '}
@@ -299,7 +304,7 @@ export function Sell({
           </div>
         )}
 
-        <section className="panel">
+        <section className="panel pick-part">
           <h2>Entradas</h2>
           {events.length > 1 && (
             <label>
@@ -347,31 +352,15 @@ export function Sell({
           </ul>
         </section>
 
-        <section className="panel">
-          <h2>Comprador</h2>
+        <section className="panel buyer-part">
+          <h2 className="wide-only">Comprador</h2>
           <div className="two">
-            <label>
-              Nombre y apellido
-              <input
-                value={draft.buyer.name}
-                onChange={(e) => set({ buyer: { ...draft.buyer, name: e.target.value } })}
-                autoCapitalize="words"
-                autoComplete="off"
-              />
-            </label>
-            <label>
-              Documento
-              <input
-                value={draft.buyer.document}
-                onChange={(e) => set({ buyer: { ...draft.buyer, document: e.target.value } })}
-                autoComplete="off"
-              />
-            </label>
+            <PersonFields eventId={draft.eventId} person={draft.buyer} onChange={setBuyer} />
           </div>
         </section>
 
         {holders.length > 0 && (
-          <section className="panel">
+          <section className="panel buyer-part">
             {others.length > 0 && <h2>Quién entra</h2>}
             <label className="check">
               <input type="checkbox" checked={draft.firstIsBuyer} onChange={(e) => set({ firstIsBuyer: e.target.checked })} />
@@ -380,25 +369,13 @@ export function Sell({
             {others.map(({ h, i }) => (
               <div className="holder-row" key={i}>
                 <SectorPlate name={holderSectors[i] ?? ''} size="sm" />
-                <label>
-                  <span className="sr-only">Entrada {i + 1} · </span>Nombre
-                  <input
-                    value={h.name}
-                    onChange={(e) => setHolder(i, { name: e.target.value })}
-                    autoCapitalize="words"
-                    autoComplete="off"
-                  />
-                </label>
-                <label>
-                  <span className="sr-only">Entrada {i + 1} · </span>Documento
-                  <input value={h.document} onChange={(e) => setHolder(i, { document: e.target.value })} autoComplete="off" />
-                </label>
+                <PersonFields eventId={draft.eventId} person={h} onChange={(patch) => setHolder(i, patch)} prefix={`Entrada ${i + 1} · `} />
                 <span className="holder-tag">Entrada {i + 1}</span>
               </div>
             ))}
           </section>
         )}
-      </div>
+      </form>
 
       <aside className="checkout">
         <section className="total-plate" aria-label="Resumen de la venta">
@@ -477,8 +454,18 @@ export function Sell({
         <div className="charge-bar">
           {step === 'pick' ? (
             <>
-              {pickProblem && <p className="charge-why">{pickProblem}</p>}
-              <button type="button" className="charge-go" disabled={!!pickProblem} onClick={() => setStep('pay')}>
+              {cartProblem && <p className="charge-why">{cartProblem}</p>}
+              <button type="button" className="charge-go" disabled={!!cartProblem} onClick={() => setStep('buyer')}>
+                Continuar · {gs(sum)}
+              </button>
+            </>
+          ) : step === 'buyer' ? (
+            <>
+              {buyerProblem && <p className="charge-why">{buyerProblem}</p>}
+              <button type="button" className="charge-back" onClick={() => setStep('pick')}>
+                Volver
+              </button>
+              <button type="button" className="charge-go" disabled={!!buyerProblem} onClick={() => setStep('pay')}>
                 Ir a cobrar · {gs(sum)}
               </button>
             </>
@@ -497,7 +484,7 @@ export function Sell({
                 disabled={busy}
                 onClick={() => {
                   setError('');
-                  setStep('pick');
+                  setStep('buyer');
                 }}
               >
                 Volver

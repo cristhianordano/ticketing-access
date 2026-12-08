@@ -576,6 +576,20 @@ describe('pantallas: catálogo, contexto de puerta e ingreso manual', () => {
     expect((await get((await loginAs(w, 'gate')).token, '/v1/catalog/sale')).statusCode).toBe(403);
   });
 
+  it('autocompleta el nombre por cédula, con o sin puntos, solo para quien vende', async () => {
+    const w = await world();
+    const cashier = await loginAs(w, 'cashier');
+    await openShift(cashier.token);
+    const person = { name: 'Juan Manuel', document: '4.560.099' };
+    const body = saleBody(w);
+    await sale(cashier.token, { ...body, buyer: person, items: body.items.map((i) => ({ ...i, holders: i.holders.map(() => person) })) });
+    const lookup = async (token: string, document: string) => post(token, '/v1/sales/buyer-lookup', { eventId: w.eventId, document });
+    expect((await lookup(cashier.token, '4560099')).json()).toEqual({ name: 'Juan Manuel' });
+    expect((await lookup(cashier.token, '4.560.099')).json()).toEqual({ name: 'Juan Manuel' });
+    expect((await lookup(cashier.token, '1234567')).json()).toEqual({ name: null });
+    expect((await lookup((await loginAs(w, 'gate')).token, '4560099')).statusCode).toBe(403);
+  });
+
   it('el contexto de puerta lista eventos abiertos con sus sesiones y puertas', async () => {
     const w = await world();
     const gate = await loginAs(w, 'gate');
