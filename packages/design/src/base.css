@@ -186,7 +186,8 @@ label {
 }
 
 input,
-select {
+select,
+textarea {
   width: 100%;
   min-height: var(--touch);
   padding: 0 var(--s3);
@@ -198,15 +199,22 @@ select {
   font-size: var(--fs-md);
   transition: border-color var(--dur) var(--ease);
 }
-input::placeholder {
+textarea {
+  padding-block: var(--s2);
+  resize: vertical;
+}
+input::placeholder,
+textarea::placeholder {
   color: var(--color-ink-3);
   opacity: 1;
 }
 input:hover:not(:disabled),
+textarea:hover:not(:disabled),
 select:hover:not(:disabled) {
   border-color: var(--color-ink-2);
 }
 input:disabled,
+textarea:disabled,
 select:disabled {
   opacity: 0.5;
   cursor: not-allowed;
