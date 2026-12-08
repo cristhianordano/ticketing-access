@@ -25,6 +25,8 @@ export interface SyncTicket {
   sessionMask: number;
   holderName: string;
   documentLast3: string;
+  /** sha256 hex de `sesión:documento normalizado` (ver la API). Ausente en copias bajadas antes de este cambio. */
+  documentHash?: string;
 }
 export interface SyncPayload {
   cursor: string;

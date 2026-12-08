@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import 'fake-indexeddb/auto';
 import { generateKeyPair, signTicket, type TicketClaims } from '@acceso/ticket-crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -120,6 +121,19 @@ describe('sin conexión', () => {
     if (cfg) Object.assign(cfg, { sectorNames: { [vip.sectorId]: 'VIP' }, sectorGates: { [vip.sectorId]: ['Puerta 2'] } });
     api.down = true;
     expect(await gate.scan(await qr(vip))).toMatchObject({ code: 'wrong_sector', detail: 'Entrada VIP\nVaya a Puerta 2' });
+  });
+
+  it('al volver la red no deja pasar otra vez una entrada aceptada sin conexión y aún sin subir', async () => {
+    const c = claims();
+    await setup([local(c)]);
+    api.down = true;
+    await gate.scan(await qr(c));
+    api.down = false;
+    const r = await gate.scan(await qr(c));
+    expect(r).toMatchObject({ code: 'already_used', offline: false });
+    expect(api.scanCalls).toHaveLength(0);
+    await gate.sync();
+    expect(api.uploads[0]?.map((u) => u.deviceReason)).toEqual(['accepted', 'already_used']);
   });
 
   it('acepta una entrada válida con los datos del celular y la deja en cola', async () => {
@@ -382,15 +396,23 @@ describe('sincronización', () => {
 });
 
 describe('búsqueda manual', () => {
-  it('encuentra por nombre sin importar tildes o por últimos 3 dígitos, y marca quién ya entró', async () => {
+  it('encuentra por nombre sin importar tildes o por documento completo, y marca quién ya entró', async () => {
     const a = claims();
     const b = claims();
+    const c = claims();
+    // Mismo cálculo que la API: sha256 hex de `sesión:documento normalizado`.
+    const hash = createHash('sha256').update(`${SESSION}:4321999`).digest('hex');
     await setup(
-      [local(a, { holderName: 'José Peña', documentLast3: '321' }), local(b, { holderName: 'María Núñez', documentLast3: '999' })],
+      [
+        local(a, { holderName: 'José Peña', documentLast3: '321' }),
+        local(b, { holderName: 'María Núñez', documentLast3: '999', documentHash: hash }),
+        local(c, { holderName: 'Otro', documentLast3: '999' }),
+      ],
       [a.ticketId],
     );
     expect((await gate.search('jose pena'))[0]).toMatchObject({ entered: true, ticket: { id: a.ticketId } });
-    expect((await gate.search('999'))[0]).toMatchObject({ entered: false, ticket: { id: b.ticketId } });
+    expect(await gate.search('4.321.999')).toMatchObject([{ entered: false, ticket: { id: b.ticketId } }]);
+    expect(await gate.search('999')).toEqual([]); // los últimos 3 ya no alcanzan: coinciden entre personas
     expect(await gate.search('x')).toEqual([]);
   });
 

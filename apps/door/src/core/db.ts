@@ -9,6 +9,8 @@ export interface LocalTicket {
   sessionMask: number;
   holderName: string;
   documentLast3: string;
+  /** sha256 hex de `sesión:documento normalizado` (ver la API). Ausente en copias bajadas antes de este cambio. */
+  documentHash?: string;
 }
 
 /** Entrada que ya ingresó en esta sesión (aquí o en otra puerta). `at` solo existe si ingresó por este celular. */

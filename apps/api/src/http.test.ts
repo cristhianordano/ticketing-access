@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { verifyTicket } from '@acceso/ticket-crypto';
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
@@ -404,6 +405,7 @@ describe('sincronización de la app de puerta', () => {
     expect(snap.sectorGates[w.generalSectorId].length).toBeGreaterThan(0);
     expect(snap.tickets.find((t: { holderName: string }) => t.holderName === 'Vera VIP')).toMatchObject({
       documentLast3: '123',
+      documentHash: createHash('sha256').update(`${w.sessionId}:5550123`).digest('hex'),
       status: 'issued',
     });
     expect(JSON.stringify(snap)).not.toContain('5550123');

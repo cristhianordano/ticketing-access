@@ -293,7 +293,7 @@ function Search({
         </button>
       </div>
       <label>
-        Nombre o 3 últimos del documento
+        Nombre o documento completo
         {/* biome-ignore lint/a11y/noAutofocus: la hoja se abre solo para escribir; en el celular abre el teclado de inmediato */}
         <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} />
       </label>
