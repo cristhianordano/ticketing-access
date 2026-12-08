@@ -2300,3 +2300,28 @@ section.stack > .kpis {
     padding-inline: var(--s4);
   }
 }
+.sell .rates li.on {
+  outline: 3px solid var(--color-ink);
+  outline-offset: -3px;
+}
+@media (max-width: 960px) {
+  /* La barra de cobro va siempre al borde inferior, también en páginas cortas. */
+  .sell:not(.step-buyer) {
+    padding-bottom: calc(var(--s8) * 2);
+  }
+  .sell:not(.step-buyer) .charge-bar {
+    position: fixed;
+    inset: auto 0 0;
+    margin: 0;
+  }
+  .charge-bar .charge-back:hover:not(:disabled) {
+    background: transparent;
+    border-color: var(--color-bg);
+    color: var(--color-bg);
+  }
+}
+@media (max-width: 960px) {
+  .sell .rates li {
+    padding-inline: var(--s2);
+  }
+}

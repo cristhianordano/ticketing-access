@@ -321,7 +321,7 @@ export function Sell({
           )}
           <ul className="rates">
             {rates.map((r) => (
-              <li key={r.id}>
+              <li key={r.id} className={draft.qty[r.id] ? 'on' : undefined}>
                 <SectorPlate name={r.sectorName} />
                 <div className="rate-info">
                   <strong>{r.sectorName}</strong>

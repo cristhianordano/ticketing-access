@@ -12,7 +12,7 @@ export interface SaleEvent {
 /** Lo que necesita la pantalla de venta: eventos a la venta con sus tarifas vigentes y cupo disponible. */
 export function saleCatalog(db: Db, organizerId: string): Promise<SaleEvent[]> {
   return withTenant(db, organizerId, async (tx) => {
-    const events = await tx.select().from(event).where(eq(event.status, 'on_sale'));
+    const events = await tx.select().from(event).where(eq(event.status, 'on_sale')).orderBy(event.name, event.id);
     if (events.length === 0) return [];
     const rates = await tx
       .select({ r: rate, sectorName: sector.name })
@@ -30,7 +30,9 @@ export function saleCatalog(db: Db, organizerId: string): Promise<SaleEvent[]> {
           // Las tarifas físicas se venden desde el puesto del cajero, no desde la venta digital.
           eq(rate.physical, false),
         ),
-      );
+      )
+      // Orden fijo: el cajero toca el bloque de memoria.
+      .orderBy(sector.name, rate.price, rate.id);
     return events.map((e) => ({
       id: e.id,
       name: e.name,
