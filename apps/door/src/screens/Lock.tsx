@@ -79,7 +79,7 @@ export function Lock({
         <button type="submit" className="primary" disabled={busy || wait > 0}>
           {create ? 'Guardar' : wait > 0 ? `Espere ${Math.floor(wait / 60)}:${String(wait % 60).padStart(2, '0')}` : 'Desbloquear'}
         </button>
-        <button type="button" className="link" onClick={() => confirmLeave() && onForget()}>
+        <button type="button" className="link" onClick={async () => (await confirmLeave()) && onForget()}>
           {create ? 'Cancelar' : 'No soy yo'}
         </button>
       </form>

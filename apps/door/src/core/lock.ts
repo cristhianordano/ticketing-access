@@ -36,7 +36,7 @@ export async function setPin(db: GateDB, pin: string): Promise<void> {
 }
 
 /** Sin el servidor no se puede volver a entrar: cerrar la sesión dejaría la puerta sin escanear. */
-const serverReachable = () =>
+export const serverReachable = () =>
   fetch('/health', { cache: 'no-store', signal: AbortSignal.timeout(4000) }).then(
     (r) => r.ok,
     () => false,
