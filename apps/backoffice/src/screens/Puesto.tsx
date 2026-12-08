@@ -119,8 +119,10 @@ function Stand({ eventId, eventName, canCourtesy }: { eventId: string; eventName
   const priceOf = new Map(mine.groups.flatMap((g) => g.numbers.map((n) => [n, g] as const)));
   const foreign = numbers.filter((n) => !priceOf.has(n));
   const courtesy = method === 'courtesy';
-  const total = courtesy ? 0 : numbers.reduce((sum, n) => sum + (priceOf.get(n)?.price ?? 0), 0);
-  const sectors = [...new Set(numbers.map((n) => priceOf.get(n)?.sector).filter((s): s is string => !!s))];
+  // Con un número ajeno no se muestra un total parcial: parecería que eso es lo que hay que cobrar.
+  const chargeable = foreign.length ? [] : numbers;
+  const total = courtesy ? 0 : chargeable.reduce((sum, n) => sum + (priceOf.get(n)?.price ?? 0), 0);
+  const sectors = [...new Set(chargeable.map((n) => priceOf.get(n)?.sector).filter((s): s is string => !!s))];
   const needsReference = method === 'pos' || method === 'transfer';
   const why = !mine.openShift
     ? 'Abra su turno en Caja para vender.'
@@ -280,12 +282,12 @@ function Stand({ eventId, eventName, canCourtesy }: { eventId: string; eventName
             <p className="total" aria-live="polite">
               {gs(total)}
             </p>
-            {numbers.length > 0 && (
+            {chargeable.length > 0 && (
               <p className="total-meta with-plate">
                 {sectors.map((s) => (
                   <SectorPlate key={s} name={s} size="sm" />
                 ))}
-                {entradas(numbers.length)} · {sectors.join(', ')}
+                {entradas(chargeable.length)} · {sectors.join(', ')}
               </p>
             )}
           </section>
@@ -300,7 +302,7 @@ function Stand({ eventId, eventName, canCourtesy }: { eventId: string; eventName
             </p>
           )}
           <button type="submit" className="primary big stand-go" disabled={busy || !!why || numbers.length === 0}>
-            {busy ? 'Registrando…' : numbers.length ? `Registrar ${entradas(numbers.length)} · ${gs(total)}` : 'Registrar venta'}
+            {busy ? 'Registrando…' : chargeable.length ? `Registrar ${entradas(chargeable.length)} · ${gs(total)}` : 'Registrar venta'}
           </button>
         </form>
       )}
