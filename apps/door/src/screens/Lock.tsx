@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { confirmLeave } from '../core/leave';
-import { MAX_ATTEMPTS, pinAttempts, setPin, tryPin, validPin } from '../core/lock';
+import { MAX_ATTEMPTS, pinAttempts, pinWait, setPin, tryPin, validPin } from '../core/lock';
 import { type Auth, db } from '../core/session';
 import { unlockAudio } from '../lib/feedback';
 
@@ -25,8 +25,13 @@ export function Lock({ auth, create, onDone, onForget }: { auth: Auth; create: b
     if (result === 'locked') return onForget();
     setBusy(false);
     setValue('');
+    if (result === 'wait') {
+      const s = Math.ceil((await pinWait(db)) / 1000);
+      const wait = s > 60 ? `${Math.ceil(s / 60)} minutos` : `${s} segundos`;
+      return setError(`Demasiados intentos y no hay conexión. Espere ${wait} y pruebe otra vez.`);
+    }
     const left = MAX_ATTEMPTS - (await pinAttempts(db));
-    setError(`PIN incorrecto. ${left === 1 ? 'Queda 1 intento' : `Quedan ${left} intentos`} antes de cerrar la sesión.`);
+    setError(`PIN incorrecto. ${left === 1 ? 'Queda 1 intento' : `Quedan ${left} intentos`} antes de bloquear.`);
   }
 
   return (
