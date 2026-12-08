@@ -25,6 +25,8 @@ export interface SyncTicket {
   sessionMask: number;
   holderName: string;
   documentLast3: string;
+  /** Documento normalizado. Ausente en copias bajadas antes de este cambio. */
+  document?: string;
 }
 export interface SyncPayload {
   cursor: string;

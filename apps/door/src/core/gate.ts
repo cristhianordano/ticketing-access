@@ -1,3 +1,4 @@
+import { normalizeDocument } from '@acceso/contracts';
 import { setSectorColors } from '@acceso/design/SectorPlate';
 import { type TicketClaims, validForSession, verifyTicket } from '@acceso/ticket-crypto';
 import { type Api, ApiError, NetworkError, type ServerResult, type Snapshot, type SyncPayload } from './api';
@@ -94,16 +95,14 @@ export class Gate {
       sectorColors: snap.sectorColors,
       sectorGates: snap.sectorGates,
     };
-    const pending = await this.db.outbox.where('status').equals('pending').toArray();
+    const pending = await this.pendingEntries();
     await this.db.transaction('rw', this.db.tickets, this.db.entered, this.db.meta, async () => {
       await this.db.tickets.clear();
       await this.db.entered.clear();
       await this.db.tickets.bulkPut(snap.tickets);
       await this.db.entered.bulkPut(snap.entered.map((ticketId) => ({ ticketId })));
       await this.db.entered.bulkPut(
-        pending
-          .filter((p) => p.ticketId && p.localResult === 'accepted' && !pending.some((m) => m.revertsScanId === p.scanId))
-          .map((p) => ({ ticketId: p.ticketId as string, at: p.occurredAt, checkpointId: p.checkpointId })),
+        pending.map((p) => ({ ticketId: p.ticketId as string, at: p.occurredAt, checkpointId: p.checkpointId })),
       );
       await this.db.setMeta('config', cfg);
     });
@@ -142,6 +141,11 @@ export class Gate {
         localResult: 'invalid_qr',
       });
       return this.rejected('invalid_qr', false);
+    }
+
+    // Entró por este celular sin conexión y todavía no se subió: el servidor no lo sabe y la dejaría pasar otra vez.
+    if ((await this.pendingEntries()).some((p) => p.ticketId === verified.claims.ticketId)) {
+      return { ...(await this.decideLocally(scanId, qr, verified.claims, occurredAt)), offline: false };
     }
 
     try {
@@ -247,12 +251,13 @@ export class Gate {
     return this.bad('document_mismatch', 'NO PASA', 'Documento no coincide\nLlame al supervisor', r.offline, 'bad', r.holder);
   }
 
-  /** Busca en la copia local por nombre (sin tildes) o por los últimos 3 dígitos del documento. */
+  /** Busca en la copia local mientras se escribe: por nombre (sin tildes) o por el comienzo del documento. */
   async search(q: string): Promise<{ ticket: LocalTicket; entered: boolean }[]> {
     const needle = plain(q.trim());
     if (needle.length < 2) return [];
+    const doc = normalizeDocument(q).toLowerCase();
     const hits = await this.db.tickets
-      .filter((t) => t.status === 'issued' && (plain(t.holderName).includes(needle) || t.documentLast3 === needle))
+      .filter((t) => t.status === 'issued' && (plain(t.holderName).includes(needle) || !!t.document?.toLowerCase().startsWith(doc)))
       .limit(21) // uno de más: la pantalla muestra 20 y avisa si hay más
       .toArray();
     const entered = new Set((await this.db.entered.bulkGet(hits.map((h) => h.id))).filter(Boolean).map((e) => e?.ticketId));
@@ -372,6 +377,12 @@ export class Gate {
   }
 
   // ---------- internos ----------
+
+  /** Ingresos aceptados en este celular que el servidor todavía no recibió (sin los deshechos por "no coincide"). */
+  private async pendingEntries(): Promise<OutboxItem[]> {
+    const pending = await this.db.outbox.where('status').equals('pending').toArray();
+    return pending.filter((p) => p.ticketId && p.localResult === 'accepted' && !pending.some((m) => m.revertsScanId === p.scanId));
+  }
 
   /** Lo que dijo el servidor se guarda para que, si luego se cae la red, el celular no deje pasar de nuevo. */
   private async remember(ticketId: string, r: ServerResult, occurredAt: string) {

@@ -163,7 +163,7 @@ export function Scanner({ gate, onAuthLost, onReconfigure }: { gate: Gate; onAut
             Reintentar
           </button>
           <button type="button" onClick={() => setPanel('search')}>
-            Buscar por nombre
+            Buscar por nombre o cédula
           </button>
         </div>
       )}
@@ -293,7 +293,7 @@ function Search({
         </button>
       </div>
       <label>
-        Nombre o 3 últimos del documento
+        Nombre o cédula
         {/* biome-ignore lint/a11y/noAutofocus: la hoja se abre solo para escribir; en el celular abre el teclado de inmediato */}
         <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} />
       </label>
@@ -304,7 +304,7 @@ function Search({
           <li key={ticket.id}>
             <div>
               <strong>{ticket.holderName}</strong>
-              <span className="muted"> · …{ticket.documentLast3}</span>
+              <span className="muted"> · {ticket.document ?? `…${ticket.documentLast3}`}</span>
               {sectorName(ticket.sectorId) && (
                 <span className="with-plate">
                   <SectorPlate name={sectorName(ticket.sectorId) as string} size="sm" />

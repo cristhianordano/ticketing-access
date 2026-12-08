@@ -1,6 +1,6 @@
 import Dexie, { type Table } from 'dexie';
 
-/** Copia local de una entrada: lo mínimo para decidir en la puerta. Sin documento completo. */
+/** Copia local de una entrada: lo mínimo para decidir y buscar en la puerta. */
 export interface LocalTicket {
   id: string;
   revision: number;
@@ -9,6 +9,8 @@ export interface LocalTicket {
   sessionMask: number;
   holderName: string;
   documentLast3: string;
+  /** Documento normalizado. Ausente en copias bajadas antes de este cambio. */
+  document?: string;
 }
 
 /** Entrada que ya ingresó en esta sesión (aquí o en otra puerta). `at` solo existe si ingresó por este celular. */

@@ -404,9 +404,9 @@ describe('sincronización de la app de puerta', () => {
     expect(snap.sectorGates[w.generalSectorId].length).toBeGreaterThan(0);
     expect(snap.tickets.find((t: { holderName: string }) => t.holderName === 'Vera VIP')).toMatchObject({
       documentLast3: '123',
+      document: '5550123',
       status: 'issued',
     });
-    expect(JSON.stringify(snap)).not.toContain('5550123');
     expect(snap.checkpoint.sectorIds).toHaveLength(2);
 
     // Lo que hará el celular sin conexión: verificar la firma con las claves públicas descargadas.

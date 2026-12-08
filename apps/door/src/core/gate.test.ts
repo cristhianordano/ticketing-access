@@ -122,6 +122,19 @@ describe('sin conexión', () => {
     expect(await gate.scan(await qr(vip))).toMatchObject({ code: 'wrong_sector', detail: 'Entrada VIP\nVaya a Puerta 2' });
   });
 
+  it('al volver la red no deja pasar otra vez una entrada aceptada sin conexión y aún sin subir', async () => {
+    const c = claims();
+    await setup([local(c)]);
+    api.down = true;
+    await gate.scan(await qr(c));
+    api.down = false;
+    const r = await gate.scan(await qr(c));
+    expect(r).toMatchObject({ code: 'already_used', offline: false });
+    expect(api.scanCalls).toHaveLength(0);
+    await gate.sync();
+    expect(api.uploads[0]?.map((u) => u.deviceReason)).toEqual(['accepted', 'already_used']);
+  });
+
   it('acepta una entrada válida con los datos del celular y la deja en cola', async () => {
     const c = claims();
     await setup([local(c)]);
@@ -382,15 +395,22 @@ describe('sincronización', () => {
 });
 
 describe('búsqueda manual', () => {
-  it('encuentra por nombre sin importar tildes o por últimos 3 dígitos, y marca quién ya entró', async () => {
+  it('encuentra mientras se escribe por nombre sin tildes o por el comienzo del documento, y marca quién ya entró', async () => {
     const a = claims();
     const b = claims();
+    const c = claims();
     await setup(
-      [local(a, { holderName: 'José Peña', documentLast3: '321' }), local(b, { holderName: 'María Núñez', documentLast3: '999' })],
+      [
+        local(a, { holderName: 'José Peña', documentLast3: '321', document: '1234321' }),
+        local(b, { holderName: 'María Núñez', documentLast3: '999', document: '4321999' }),
+        local(c, { holderName: 'Otro', documentLast3: '999', document: '5555999' }),
+      ],
       [a.ticketId],
     );
     expect((await gate.search('jose pena'))[0]).toMatchObject({ entered: true, ticket: { id: a.ticketId } });
-    expect((await gate.search('999'))[0]).toMatchObject({ entered: false, ticket: { id: b.ticketId } });
+    expect(await gate.search('4.321.999')).toMatchObject([{ entered: false, ticket: { id: b.ticketId } }]);
+    expect(await gate.search('43')).toMatchObject([{ ticket: { id: b.ticketId } }]); // autocompleta desde el comienzo
+    expect(await gate.search('999')).toEqual([]); // los últimos dígitos ya no: coinciden entre personas
     expect(await gate.search('x')).toEqual([]);
   });
 

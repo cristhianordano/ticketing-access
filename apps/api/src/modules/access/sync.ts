@@ -1,3 +1,4 @@
+import { normalizeDocument } from '@acceso/contracts';
 import { and, eq, gte, inArray, sql } from 'drizzle-orm';
 import { type Db, type Tx, withTenant } from '../../db/client';
 import { checkpoint, checkpointSector, event, eventSector, eventSession, presence, sector, signingKey, ticket } from '../../db/schema';
@@ -19,8 +20,10 @@ export interface SyncTicket {
   sectorId: string;
   sessionMask: number;
   holderName: string;
-  /** Solo los últimos 3 dígitos: el celular no necesita el documento completo para verificar en persona. */
+  /** Lo que se muestra para "revise documento". */
   documentLast3: string;
+  /** Documento normalizado: la búsqueda manual lo autocompleta sin conexión. Queda en claro en el celular hasta H12. */
+  document: string;
 }
 
 export interface SyncPayload {
@@ -96,6 +99,7 @@ async function payload(tx: Tx, ctx: Awaited<ReturnType<typeof context>>, since?:
       sessionMask: t.sessionMask,
       holderName: t.holderName,
       documentLast3: t.holderDocument.slice(-3),
+      document: normalizeDocument(t.holderDocument),
     })),
     entered: entered.map((e) => e.id),
   };
