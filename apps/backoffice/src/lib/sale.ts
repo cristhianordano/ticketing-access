@@ -47,14 +47,14 @@ export function holdersFor(d: SaleDraft, rates: Rate[]): Person[] {
 }
 
 /** Devuelve el motivo por el que no se puede cobrar todavía, o null si está listo. */
-export function validate(d: SaleDraft, rates: Rate[]): string | null {
+export function validate(d: SaleDraft, rates: Rate[], maxPerBuyer = Number.POSITIVE_INFINITY): string | null {
   if (!d.eventId) return 'Elija un evento';
   if (ticketCount(d, rates) === 0) return 'Elija al menos una entrada';
+  if (ticketCount(d, rates) > maxPerBuyer) return `Máximo ${maxPerBuyer} entradas por comprador`;
   if (!d.buyer.name.trim() || !d.buyer.document.trim()) return 'Falta nombre o documento del comprador';
   if (holdersFor(d, rates).some((h) => !h.name.trim() || !h.document.trim())) return 'Cada entrada necesita nombre y documento';
   if ((d.method === 'pos' || d.method === 'transfer') && !d.reference.trim()) return 'Falta el número de operación';
-  if (d.method === 'courtesy' && total(d, rates) !== 0)
-    return 'La cortesía solo vale para entradas sin costo: elija una tarifa de Gs. 0 (se crea en Eventos)';
+  if (d.method === 'courtesy' && total(d, rates) !== 0) return 'Cortesía: solo para entradas sin costo';
   return null;
 }
 
@@ -88,3 +88,7 @@ export async function idempotencyKey(nonce: string, body: unknown): Promise<stri
 
 /** Vuelto a dar en efectivo; null si el recibido no alcanza o no se indicó. */
 export const change = (received: number, due: number) => (Number.isFinite(received) && received >= due ? received - due : null);
+
+/** Montos que el cliente probablemente entregue: el total redondeado hacia arriba a cada billete común. */
+export const quickCash = (due: number) =>
+  [...new Set([20_000, 50_000, 100_000].map((bill) => Math.ceil(due / bill) * bill))].filter((amount) => amount > due);
