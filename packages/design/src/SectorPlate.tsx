@@ -1,10 +1,18 @@
 const COLORS = 6;
 
-/** Color estable de un sector: el mismo nombre da la misma placa en el panel y en la puerta. */
-// shortcut: se asigna por nombre, así que dos sectores pueden compartir color; si un organizador lo necesita, pasar a un color elegido por sector.
+let chosen: Record<string, number> = {};
+
+/** Colores que manda el servidor (nombre en minúsculas → 1 a 6). */
+export function setSectorColors(colors: Record<string, number>) {
+  chosen = colors;
+}
+
+/** El mismo nombre da la misma placa en el panel y en la puerta. Sin dato del servidor, sale del nombre. */
 export function sectorIndex(name: string): number {
+  const key = name.trim().toLowerCase();
+  if (Object.hasOwn(chosen, key)) return chosen[key] as number;
   let h = 5381;
-  for (const c of name.trim().toLowerCase()) h = (h * 33 + c.charCodeAt(0)) >>> 0;
+  for (const c of key) h = (h * 33 + c.charCodeAt(0)) >>> 0;
   return (h % COLORS) + 1;
 }
 

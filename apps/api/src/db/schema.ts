@@ -182,6 +182,8 @@ export const sector = catalog.table('sector', {
     .references(() => venue.id),
   name: text('name').notNull(),
   capacity: integer('capacity').notNull(),
+  /** Color de la placa (1 a 6). Vacío: se asigna solo, sin repetir mientras queden. */
+  color: smallint('color'),
 });
 
 /** kind = 'gate' (acceso al predio, consume el ingreso) o 'zone' (verifica sector, no consume). */

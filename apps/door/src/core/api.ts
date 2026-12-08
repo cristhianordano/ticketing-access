@@ -38,6 +38,7 @@ export interface Snapshot extends SyncPayload {
   requireDocumentSectorIds: string[];
   sectorNames?: Record<string, string>;
   sectorGates?: Record<string, string[]>;
+  sectorColors?: Record<string, number>;
 }
 export interface ScanBody {
   scanId: string;

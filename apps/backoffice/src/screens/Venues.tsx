@@ -1,3 +1,4 @@
+import { SectorPlate, setSectorColors } from '@acceso/design/SectorPlate';
 import { useCallback, useEffect, useState } from 'react';
 import { FormDialog } from '../components/FormDialog';
 import { LoadError } from '../components/LoadError';
@@ -9,14 +10,15 @@ interface Venue {
   id: string;
   name: string;
   address: string | null;
-  sectors: { id: string; name: string; capacity: number }[];
+  sectors: { id: string; name: string; capacity: number; color: number }[];
   checkpoints: { id: string; name: string; kind: string; sectorIds: string[] }[];
 }
 type Form =
   | { kind: 'venue'; id?: string; name: string; address: string }
-  | { kind: 'sector'; id?: string; name: string; capacity: string }
+  | { kind: 'sector'; id?: string; name: string; capacity: string; color?: number }
   | { kind: 'gate'; id?: string; name: string; sectorIds: string[] };
 
+const COLOR_NAMES = ['Azul', 'Naranja', 'Violeta', 'Celeste', 'Magenta', 'Gris'];
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export function Venues() {
@@ -28,7 +30,9 @@ export function Venues() {
   const load = useCallback(async () => {
     setError('');
     try {
-      setVenues((await api<{ venues: Venue[] }>('/v1/admin/venues')).venues);
+      const { venues } = await api<{ venues: Venue[] }>('/v1/admin/venues');
+      setSectorColors(Object.fromEntries(venues.flatMap((v) => v.sectors.map((s) => [s.name.trim().toLowerCase(), s.color]))));
+      setVenues(venues);
     } catch (e) {
       setError(errText(e));
     }
@@ -93,9 +97,12 @@ export function Venues() {
                   <button
                     type="button"
                     className="item"
-                    onClick={() => setForm({ kind: 'sector', id: s.id, name: s.name, capacity: String(s.capacity) })}
+                    onClick={() => setForm({ kind: 'sector', id: s.id, name: s.name, capacity: String(s.capacity), color: s.color })}
                   >
-                    <strong>{s.name}</strong>
+                    <span className="with-plate">
+                      <SectorPlate name={s.name} size="sm" />
+                      <strong>{s.name}</strong>
+                    </span>
                     <span className="muted">{fmtInt(s.capacity)} lugares</span>
                   </button>
                 </li>
@@ -176,7 +183,7 @@ export function Venues() {
           submit="Guardar"
           onClose={() => setForm(undefined)}
           onSubmit={() => {
-            const body = { name: form.name, capacity: Number(form.capacity) };
+            const body = { name: form.name, capacity: Number(form.capacity), ...(form.color ? { color: form.color } : {}) };
             return form.id
               ? send(`/v1/admin/sectors/${form.id}`, 'PATCH', body, 'Guardado')
               : send(`/v1/admin/venues/${venue.id}/sectors`, 'POST', body, 'Sector agregado');
@@ -200,6 +207,20 @@ export function Venues() {
               required
             />
           </label>
+          <fieldset className="swatches">
+            <legend>Color{form.color ? `: ${COLOR_NAMES[form.color - 1]}` : ' (automático)'}</legend>
+            {COLOR_NAMES.map((label, i) => (
+              <label key={label} style={{ background: `var(--sector-${i + 1})` }}>
+                <input
+                  type="radio"
+                  name="color"
+                  aria-label={label}
+                  checked={form.color === i + 1}
+                  onChange={() => setForm({ ...form, color: i + 1 })}
+                />
+              </label>
+            ))}
+          </fieldset>
         </FormDialog>
       )}
 

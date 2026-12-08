@@ -1,4 +1,5 @@
 import { can, type Permission, ROLE_NAMES } from '@acceso/contracts';
+import { setSectorColors } from '@acceso/design/SectorPlate';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Icon, Sidebar } from './components/Sidebar';
 import { Skeleton } from './components/Skeleton';
@@ -105,6 +106,19 @@ export function App() {
   // La venta a medio cargar vive aquí para no perderse al cambiar de pantalla.
   const saleMemory = useRef<SaleMemory>(undefined);
   const [selling, setSelling] = useState(false);
+
+  // Redibuja las placas cuando llegan los colores elegidos.
+  const [, setColors] = useState<Record<string, number>>();
+  useEffect(() => {
+    if (!user) return;
+    api<{ colors: Record<string, number> }>('/v1/sectors/colors').then(
+      ({ colors }) => {
+        setSectorColors(colors);
+        setColors(colors);
+      },
+      () => {}, // sin esto las placas usan el color que sale del nombre
+    );
+  }, [user]);
 
   useEffect(() => {
     setUnauthorizedHandler(() => {

@@ -2,6 +2,7 @@ import { and, eq, gte, inArray, sql } from 'drizzle-orm';
 import { type Db, type Tx, withTenant } from '../../db/client';
 import { checkpoint, checkpointSector, event, eventSector, eventSession, presence, sector, signingKey, ticket } from '../../db/schema';
 import { DomainError } from '../../errors';
+import { sectorColors } from '../catalog/colors';
 
 // Los celulares piden "lo que cambió desde X". Para no perder cambios de transacciones que terminan tarde se retrocede este
 // margen; aplicar un cambio dos veces es inofensivo (el celular los trata como idempotentes).
@@ -38,6 +39,8 @@ export interface Snapshot extends SyncPayload {
   requireDocumentSectorIds: string[];
   /** id de sector → nombre, de toda la sede: placa y "Entrada VIP" también sin conexión. */
   sectorNames: Record<string, string>;
+  /** nombre de sector en minúsculas → color de su placa. */
+  sectorColors: Record<string, number>;
   /** id de sector → nombres de las puertas que lo aceptan, para indicar adónde ir. */
   sectorGates: Record<string, string[]>;
 }
@@ -122,6 +125,7 @@ export function snapshot(db: Db, i: { organizerId: string; checkpointId: string;
     return {
       ...(await payload(tx, ctx)),
       sectorNames: Object.fromEntries(names.map((s) => [s.id, s.name])),
+      sectorColors: await sectorColors(tx),
       sectorGates,
       session: {
         id: ctx.session.s.id,

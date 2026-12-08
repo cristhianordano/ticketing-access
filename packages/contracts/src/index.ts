@@ -77,7 +77,8 @@ export const voidTicketRequest = z.object({
   reason,
   refund: z.object({ method: z.enum(['cash', 'pos', 'transfer']), reference: z.string().trim().max(100).optional() }).optional(),
 });
-export const reissueTicketRequest = z.object({ holderDocument: documentId, reason });
+/** `holderDocument` vacío solo sirve para entradas sin titular; la regla la aplica el servidor. */
+export const reissueTicketRequest = z.object({ holderDocument: z.union([documentId, z.literal('')]), reason });
 export const renameTicketRequest = z.object({ holder: person, reason });
 
 export const syncQuery = z.object({ checkpointId: uuid, sessionId: uuid });
@@ -96,7 +97,11 @@ const isoDate = z.string().datetime();
 const money = z.number().int().min(0).max(2_000_000_000);
 
 export const createVenueRequest = z.object({ name, address: z.string().trim().max(200).optional() });
-export const createSectorRequest = z.object({ name, capacity: z.number().int().min(1).max(500_000) });
+export const createSectorRequest = z.object({
+  name,
+  capacity: z.number().int().min(1).max(500_000),
+  color: z.number().int().min(1).max(6).optional(),
+});
 export const checkpointRequest = z.object({ name, sectorIds: z.array(uuid).min(1).max(50) });
 
 const sessionInput = z.object({ startsAt: isoDate, endsAt: isoDate });

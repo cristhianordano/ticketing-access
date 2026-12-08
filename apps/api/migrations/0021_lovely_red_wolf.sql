@@ -1,0 +1,1 @@
+ALTER TABLE "catalog"."sector" ADD COLUMN "color" smallint;
