@@ -257,7 +257,8 @@ export class Gate {
     if (needle.length < 2) return [];
     const doc = normalizeDocument(q).toLowerCase();
     const hits = await this.db.tickets
-      .filter((t) => t.status === 'issued' && (plain(t.holderName).includes(needle) || !!t.document?.toLowerCase().startsWith(doc)))
+      // Las anuladas también salen: si se ocultan, parece que la persona no tiene entrada.
+      .filter((t) => plain(t.holderName).includes(needle) || !!t.document?.toLowerCase().startsWith(doc))
       .limit(21) // uno de más: la pantalla muestra 20 y avisa si hay más
       .toArray();
     const entered = new Set((await this.db.entered.bulkGet(hits.map((h) => h.id))).filter(Boolean).map((e) => e?.ticketId));

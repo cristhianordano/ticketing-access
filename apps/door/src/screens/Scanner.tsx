@@ -230,7 +230,7 @@ function ResultOverlay({ r, onClose, onMismatch }: { r: GateResult; onClose: () 
         </span>
       ) : null}
       {r.detail && <span className="result-detail">{r.detail}</span>}
-      {r.offline && <span className="tag">Sin conexión</span>}
+      {r.offline && <span className="tag">Validado en el celular</span>}
     </>
   );
   // Revisar el documento pide una respuesta: son dos botones, no "toque en cualquier parte".
@@ -312,7 +312,9 @@ function Search({
                 </span>
               )}
             </div>
-            {entered ? (
+            {ticket.status === 'void' ? (
+              <span className="pill bad">Anulada</span>
+            ) : entered ? (
               <span className="pill bad">Ya ingresó</span>
             ) : asking === ticket.id ? (
               <fieldset className="confirm-row">
