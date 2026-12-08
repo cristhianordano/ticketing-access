@@ -61,6 +61,7 @@ export interface GateConfig {
   /** Ausente en celulares configurados con una versión anterior. */
   sectorNames?: Record<string, string>;
   sectorGates?: Record<string, string[]>;
+  sectorColors?: Record<string, number>;
 }
 
 export class GateDB extends Dexie {

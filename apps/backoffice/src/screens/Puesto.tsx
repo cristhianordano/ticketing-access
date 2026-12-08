@@ -299,8 +299,8 @@ function Stand({ eventId, eventName, canCourtesy }: { eventId: string; eventName
               {error}
             </p>
           )}
-          <button type="submit" className="primary big" disabled={busy || !!why || numbers.length === 0}>
-            {busy ? 'Registrando…' : numbers.length ? `Registrar ${entradas(numbers.length)}` : 'Registrar venta'}
+          <button type="submit" className="primary big stand-go" disabled={busy || !!why || numbers.length === 0}>
+            {busy ? 'Registrando…' : numbers.length ? `Registrar ${entradas(numbers.length)} · ${gs(total)}` : 'Registrar venta'}
           </button>
         </form>
       )}

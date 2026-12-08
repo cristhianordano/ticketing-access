@@ -129,6 +129,12 @@ export function Reports({ permissions }: { permissions: Permission[] }) {
                     <dd>{gs(v)}</dd>
                   </div>
                 ))}
+              {report.money.net > report.sectors.reduce((t, s) => t + s.revenue, 0) && (
+                <div>
+                  <dt>Incluye anuladas sin devolución</dt>
+                  <dd>{gs(report.money.net - report.sectors.reduce((t, s) => t + s.revenue, 0))}</dd>
+                </div>
+              )}
               {Object.entries(report.money.refundsByMethod).map(([m, v]) => (
                 <div key={m}>
                   <dt>Devuelto · {METHOD[m] ?? m}</dt>

@@ -15,7 +15,7 @@ type Panel = null | 'search' | 'alerts';
 export function Scanner({ gate, onAuthLost, onReconfigure }: { gate: Gate; onAuthLost: () => void; onReconfigure: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const [result, setResult] = useState<GateResult | null>(null);
-  const [stats, setStats] = useState({ pending: 0, alerts: 0, enteredHere: 0 });
+  const [stats, setStats] = useState({ pending: 0, alerts: 0, alertsTotal: 0, enteredHere: 0 });
   const [online, setOnline] = useState(true);
   const [panel, setPanel] = useState<Panel>(null);
   const busy = useRef(false);
@@ -148,9 +148,9 @@ export function Scanner({ gate, onAuthLost, onReconfigure }: { gate: Gate; onAut
         <div className="pills">
           <span className={`pill ${online ? 'good' : 'warn'}`}>{online ? 'En línea' : 'Sin conexión'}</span>
           {stats.pending > 0 && <span className="pill warn">{stats.pending} por subir</span>}
-          {stats.alerts > 0 && (
-            <button type="button" className="pill bad" onClick={() => setPanel('alerts')}>
-              {stats.alerts} aviso{stats.alerts > 1 ? 's' : ''}
+          {stats.alertsTotal > 0 && (
+            <button type="button" className={stats.alerts ? 'pill bad' : 'pill'} onClick={() => setPanel('alerts')}>
+              {stats.alerts ? `${stats.alerts} aviso${stats.alerts > 1 ? 's' : ''}` : 'Avisos'}
             </button>
           )}
         </div>
@@ -370,7 +370,8 @@ function Alerts({ onClose }: { onClose: () => void }) {
         type="button"
         className="primary"
         onClick={async () => {
-          await db.alerts.toCollection().modify({ seen: true });
+          // Solo lo que estaba en pantalla: un aviso llegado con la hoja abierta sigue sin ver.
+          await db.alerts.bulkUpdate(items.map((a) => ({ key: a.scanId, changes: { seen: true } })));
           onClose();
         }}
       >

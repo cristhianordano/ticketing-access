@@ -1,3 +1,4 @@
+import { setSectorColors } from '@acceso/design/SectorPlate';
 import { type TicketClaims, validForSession, verifyTicket } from '@acceso/ticket-crypto';
 import { type Api, ApiError, NetworkError, type ServerResult, type Snapshot, type SyncPayload } from './api';
 import type { GateConfig, GateDB, LocalTicket, OutboxItem } from './db';
@@ -90,6 +91,7 @@ export class Gate {
       keys: snap.publicKeys,
       checkpointNames,
       sectorNames: snap.sectorNames,
+      sectorColors: snap.sectorColors,
       sectorGates: snap.sectorGates,
     };
     const pending = await this.db.outbox.where('status').equals('pending').toArray();
@@ -110,6 +112,7 @@ export class Gate {
 
   private use(cfg: GateConfig) {
     this.cfg = cfg;
+    setSectorColors(cfg.sectorColors ?? {});
     this.keys = new Map(cfg.keys.map((k) => [k.keyId, new Uint8Array(fromBase64(k.publicKey))]));
   }
 
@@ -363,6 +366,7 @@ export class Gate {
     return {
       pending: await this.db.outbox.where('status').equals('pending').count(),
       alerts: await this.db.alerts.filter((a) => !a.seen).count(),
+      alertsTotal: await this.db.alerts.count(),
       enteredHere: await this.db.entered.filter((e) => e.checkpointId === c.checkpointId).count(),
     };
   }

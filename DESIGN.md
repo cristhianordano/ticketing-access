@@ -303,6 +303,7 @@ En el panel, esquinas de 10px en botones, campos y diálogos, 16px en tarjetas y
 - Placa de tinta con el total (etiqueta, cifra grande y desglose por sector, p. ej. "2 Platea · 1 Popular"), esquinas de 6px, arriba de la columna de cobro. El vuelto es una fila destacada con regla superior y cifras en condensada; si no alcanza, pasa a texto rojo. Cobrar (grande, tinta) queda al pie de la columna. Hasta 960px se repite como barra fija inferior de tinta con el botón Cobrar invertido.
 
 ### Rates and holders
+- El color de un sector se elige en Sedes (6 muestras) y es del nombre: igual en todas las sedes, en el panel y en la puerta. Sin elegir, se asigna solo, sin repetir mientras queden.
 - Cada tarifa es una entrada de papel claro (en los dos temas) con muescas y un talón del color del sector con su nombre en vertical: es la placa alargada. Al lado, nombre, etapa, "Quedan N", precio y cantidad (botones de 48px). La elegida lleva un marco de tinta. Tocar cualquier parte suma una; teclado y lector de pantalla usan "+".
 - Cada titular es una fila con placa pequeña, nombre, documento y una etiqueta: píldora de tinta "Comprador" o texto "Entrada N".
 

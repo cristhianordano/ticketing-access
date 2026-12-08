@@ -4,6 +4,7 @@ import { type Db, type Tx, withTenant } from '../../db/client';
 import { checkpoint, checkpointSector, event, eventSector, eventSession, rate, sector, venue } from '../../db/schema';
 import { DomainError } from '../../errors';
 import { record } from '../audit';
+import { sectorColors } from '../catalog/colors';
 
 interface Ctx {
   organizerId: string;
@@ -20,11 +21,14 @@ export function listVenues(db: Db, organizerId: string) {
     const sectors = await tx.select().from(sector).orderBy(asc(sector.name));
     const points = await tx.select().from(checkpoint).orderBy(asc(checkpoint.name));
     const links = await tx.select().from(checkpointSector);
+    const colors = await sectorColors(tx);
     return venues.map((v) => ({
       id: v.id,
       name: v.name,
       address: v.address,
-      sectors: sectors.filter((s) => s.venueId === v.id).map((s) => ({ id: s.id, name: s.name, capacity: s.capacity })),
+      sectors: sectors
+        .filter((s) => s.venueId === v.id)
+        .map((s) => ({ id: s.id, name: s.name, capacity: s.capacity, color: colors[s.name.trim().toLowerCase()] ?? 1 })),
       checkpoints: points
         .filter((c) => c.venueId === v.id)
         .map((c) => ({
@@ -46,12 +50,17 @@ export function createVenue(db: Db, c: Ctx, i: { name: string; address?: string 
   });
 }
 
-export function addSector(db: Db, c: Ctx, venueId: string, i: { name: string; capacity: number }) {
+/** El color es del nombre: se iguala en todos los sectores que se llaman así. */
+const paint = (tx: Tx, name: string, color: number) =>
+  tx.update(sector).set({ color }).where(sql`lower(trim(${sector.name})) = ${name.trim().toLowerCase()}`);
+
+export function addSector(db: Db, c: Ctx, venueId: string, i: { name: string; capacity: number; color?: number }) {
   return withTenant(db, c.organizerId, async (tx) => {
     const [v] = await tx.select({ id: venue.id }).from(venue).where(eq(venue.id, venueId));
     if (!v) throw missing('La sede');
     const id = uuidv7();
     await tx.insert(sector).values({ id, organizerId: c.organizerId, venueId, ...i });
+    if (i.color) await paint(tx, i.name, i.color);
     await record(tx, { ...c, action: 'sector.created', entity: 'sector', entityId: id, after: i });
     return { id };
   });
@@ -434,7 +443,7 @@ export function deleteVenue(db: Db, c: Ctx, venueId: string) {
   );
 }
 
-export function updateSector(db: Db, c: Ctx, sectorId: string, i: { name: string; capacity: number }) {
+export function updateSector(db: Db, c: Ctx, sectorId: string, i: { name: string; capacity: number; color?: number }) {
   return withTenant(db, c.organizerId, async (tx) => {
     const [s] = await tx.select().from(sector).where(eq(sector.id, sectorId)).for('update');
     if (!s) throw missing('El sector');
@@ -448,6 +457,7 @@ export function updateSector(db: Db, c: Ctx, sectorId: string, i: { name: string
       if (i.capacity < assigned) throw inUse(`Hay ${assigned} lugares asignados en tarifas: la capacidad no puede ser menor`);
     }
     await tx.update(sector).set({ name: i.name, capacity: i.capacity }).where(eq(sector.id, sectorId));
+    if (i.color) await paint(tx, i.name, i.color);
     await record(tx, {
       ...c,
       action: 'sector.updated',

@@ -98,12 +98,15 @@ export async function voidTicket(db: Db, i: VoidInput): Promise<{ ticketId: stri
  */
 export async function reissueTicket(
   db: Db,
-  i: { organizerId: string; actorId: string; ticketId: string; holderDocument: string; reason: string },
+  i: { organizerId: string; actorId: string; ticketId: string; holderDocument: string; reason: string; allowAnonymous?: boolean },
 ) {
   const reason = needReason(i.reason);
   return withTenant(db, i.organizerId, async (tx) => {
     const t = await lockEditable(tx, i.ticketId);
-    if (normalizeDocument(t.holderDocument) !== normalizeDocument(i.holderDocument))
+    // Sin titular no hay documento que comprobar y cualquiera podría pedirla: solo quien además puede anular.
+    if (!t.holderDocument.trim()) {
+      if (!i.allowAnonymous) throw new DomainError('FORBIDDEN', 'La entrada no tiene titular: la reimprime un supervisor');
+    } else if (normalizeDocument(t.holderDocument) !== normalizeDocument(i.holderDocument))
       throw new DomainError('FORBIDDEN', 'El documento no coincide con el titular de la entrada');
     const revision = await bumpRevision(tx, t.id, t.revision, {});
     await record(tx, {

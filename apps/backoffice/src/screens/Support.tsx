@@ -1,6 +1,6 @@
 import type { Permission } from '@acceso/contracts';
 import { SectorPlate } from '@acceso/design/SectorPlate';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Dialog } from '../components/Dialog';
 import { ShareTicket } from '../components/ShareTicket';
 import { TicketSheet } from '../components/TicketSheet';
@@ -155,6 +155,16 @@ function ActionDialog({ action, onClose }: { action: Action; onClose: () => void
   const [reviewing, setReviewing] = useState(false);
   const [result, setResult] = useState<{ tickets?: PrintableTicket[]; voided?: boolean; refunded?: number }>();
 
+  // Devolver en efectivo no puede salir de una caja que no lo tiene sin que se avise.
+  const [cash, setCash] = useState<number>();
+  useEffect(() => {
+    if (!reviewing || refund !== 'cash') return;
+    api<{ shift: { expectedCash: number } | null }>('/v1/shifts/current').then(
+      (r) => setCash(r.shift?.expectedCash),
+      () => {},
+    );
+  }, [reviewing, refund]);
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     // Anular no se deshace: primero se revisa qué se anula y qué pasa con el dinero (también con Enter en "Motivo").
@@ -222,6 +232,8 @@ function ActionDialog({ action, onClose }: { action: Action; onClose: () => void
     );
   }
 
+  const anonymous = !hit.holderDocument;
+  const who = anonymous ? `Sin nombre · ${hit.sectorName}` : `${hit.holderName} · doc. ${hit.holderDocument} · ${hit.sectorName}`;
   if (kind === 'void' && reviewing) {
     const REFUND = {
       '': 'No se devuelve',
@@ -235,9 +247,7 @@ function ActionDialog({ action, onClose }: { action: Action; onClose: () => void
           <dl className="sum sum-stack">
             <div>
               <dt>Entrada</dt>
-              <dd>
-                {hit.holderName} · doc. {hit.holderDocument} · {hit.sectorName}
-              </dd>
+              <dd>{who}</dd>
             </div>
             <div>
               <dt>Motivo</dt>
@@ -252,6 +262,11 @@ function ActionDialog({ action, onClose }: { action: Action; onClose: () => void
             </div>
           </dl>
           <p className="muted">No se puede deshacer: el QR deja de valer en todas las puertas.</p>
+          {refund === 'cash' && cash !== undefined && cash < hit.price && (
+            <p className="error" role="alert">
+              En su caja debería haber {gs(cash)}: quedaría en negativo. Pida efectivo o devuelva por otro medio.
+            </p>
+          )}
           {error && (
             <p className="error" role="alert">
               {error}
@@ -275,12 +290,12 @@ function ActionDialog({ action, onClose }: { action: Action; onClose: () => void
     <Dialog title={title} onClose={onClose} locked={busy}>
       <form className="stack" onSubmit={submit} key="datos">
         <p>
-          <strong>{hit.holderName}</strong>{' '}
-          <span className="muted">
-            · doc. {hit.holderDocument} · {hit.sectorName}
-          </span>
+          <strong>{who}</strong>
         </p>
-        {kind === 'reissue' && (
+        {kind === 'reissue' && anonymous && (
+          <p className="muted">No tiene titular: compruebe que sea quien la compró. Solo la reimprime un supervisor.</p>
+        )}
+        {kind === 'reissue' && !anonymous && (
           <label>
             Documento del titular (compruébelo en persona)
             <input

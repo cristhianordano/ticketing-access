@@ -49,6 +49,7 @@ import { sql } from 'drizzle-orm';
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 import { ZodError, z } from 'zod';
 import type { Db } from './db/client';
+import { withTenant } from './db/client';
 import { DomainError } from './errors';
 import { documentMismatch, manualCheckIn, recordDeviceRejection, scanQr } from './modules/access/scan';
 import { changes, gateContext, snapshot } from './modules/access/sync';
@@ -56,6 +57,7 @@ import * as setup from './modules/admin/setup';
 import { createBatch, listBatches, printBatch, stock } from './modules/batches';
 import { closeShift, correctOpening, currentShift, openingDefault, openShift, setOpeningDefault } from './modules/cashier';
 import { saleCatalog } from './modules/catalog';
+import { sectorColors } from './modules/catalog/colors';
 import * as usersAdmin from './modules/identity/admin';
 import { type AuthUser, authenticate, login, logout } from './modules/identity/auth';
 import { bindDevice, extendForEvent, verifyProof } from './modules/identity/device';
@@ -392,7 +394,8 @@ export async function buildApp(deps: AppDeps) {
     const body = reissueTicketRequest.parse(req.body);
     const u = me(req);
     const ticketId = idParam(req);
-    await reissueTicket(db, { organizerId: u.organizerId, actorId: u.userId, ticketId, ...body });
+    const allowAnonymous = can(u.grants, 'ticket.void', await eventOf(db, u.organizerId, 'ticket', ticketId));
+    await reissueTicket(db, { organizerId: u.organizerId, actorId: u.userId, ticketId, allowAnonymous, ...body });
     return { tickets: await printableTickets(db, keys, { organizerId: u.organizerId, ticketId }) };
   });
 
@@ -408,6 +411,9 @@ export async function buildApp(deps: AppDeps) {
   const ctx = (req: FastifyRequest) => ({ organizerId: me(req).organizerId, actorId: me(req).userId });
   const created = (reply: FastifyReply, body: unknown) => reply.code(201).send(body);
 
+  app.get('/v1/sectors/colors', { preHandler: guard() }, async (req) => ({
+    colors: await withTenant(db, me(req).organizerId, sectorColors),
+  }));
   app.get('/v1/admin/venues', { preHandler: guard('event.read') }, async (req) => ({
     venues: await setup.listVenues(db, me(req).organizerId),
   }));

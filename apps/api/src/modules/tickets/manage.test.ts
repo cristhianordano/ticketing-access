@@ -1,5 +1,5 @@
 import { signTicket } from '@acceso/ticket-crypto';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { withTenant } from '../../db/client';
@@ -190,6 +190,17 @@ describe('reimpresión y cambio de nombre', () => {
     expect(await scan(w, a!.id, 0)).toMatchObject({ result: 'rejected', reason: 'replaced' }); // el QR perdido
     expect(await scan(w, a!.id, 1)).toMatchObject({ result: 'accepted', holder: 'Ana Gómez' }); // el nuevo
     expect(await qrFor(w, a!, 1)).toMatch(/^AC1\./);
+  });
+
+  it('sin titular solo reimprime quien puede anular', async () => {
+    const w = await seedWorld(t.db);
+    const [a] = await buy(w);
+    await withTenant(t.db, w.organizerId, (tx) =>
+      tx.execute(sql`update tickets.ticket set holder_document = '', holder_name = '' where id = ${a!.id}`),
+    );
+    const base = { organizerId: w.organizerId, actorId: w.supervisorId, ticketId: a!.id, reason: 'Se rompió', holderDocument: '' };
+    await expect(reissueTicket(t.db, base)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(await reissueTicket(t.db, { ...base, allowAnonymous: true })).toEqual({ ticketId: a!.id, revision: 1 });
   });
 
   it('cambiar el nombre actualiza el titular, invalida el QR anterior y deja constancia', async () => {
