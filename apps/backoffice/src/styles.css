@@ -2378,3 +2378,35 @@ h2.sb-heading {
     flex: 0 0 auto;
   }
 }
+/* Escritorio mediano o bajo: cada entrada es una sola fila. */
+@media (min-width: 1280px) and (max-width: 1600px), (min-width: 1280px) and (max-height: 800px) {
+  .sell .rates {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s2);
+  }
+  .sell .rates li {
+    --stub: 56px;
+    grid-template-columns: var(--stub) minmax(0, 1fr) auto auto;
+    grid-template-rows: auto;
+    grid-template-areas: "stub info price step";
+    align-items: center;
+    min-height: 5.5rem;
+    padding-block: var(--s2);
+  }
+  .sell .rate-stub {
+    margin-block: calc(var(--s2) * -1);
+    font-size: var(--fs-sm);
+  }
+  .sell .rate-stub span {
+    max-height: 4.75rem;
+  }
+  .sell .rate-amount,
+  .sell .rates .stepper {
+    align-self: center;
+  }
+}
+@media (min-width: 961px) and (max-height: 800px) {
+  .sell .panel > h2 {
+    display: none;
+  }
+}
