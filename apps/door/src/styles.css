@@ -280,6 +280,18 @@
 .camera-error p {
   margin: 0;
 }
+/* Sobre el rojo: el primero lleno en blanco y el otro con borde; el hover no cambia cuál es cuál. */
+.camera-error button,
+.camera-error button:hover:not(:disabled) {
+  border-color: #ffffff;
+  background: transparent;
+  color: #ffffff;
+}
+.camera-error button:first-of-type,
+.camera-error button:first-of-type:hover:not(:disabled) {
+  background: #ffffff;
+  color: #101418;
+}
 
 /* ---------- Resultado: a pleno color ---------- */
 
@@ -516,4 +528,11 @@ button.primary.small {
   to {
     opacity: 1;
   }
+}
+
+.sheet .list .with-plate {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin-top: var(--s1);
 }

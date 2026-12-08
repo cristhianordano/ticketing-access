@@ -32,8 +32,8 @@ export function Scanner({ gate, onAuthLost, onReconfigure }: { gate: Gate; onAut
     feedback(r.tone);
     setResult(r);
     clearTimeout(hideTimer.current);
-    // "Revise documento" queda hasta que el operario confirme.
-    if (r.title !== 'REVISE DOCUMENTO') hideTimer.current = setTimeout(() => setResult(null), r.tone === 'ok' ? 1800 : 3500);
+    // Solo "PASE" se va solo. Lo demás queda hasta un toque o el siguiente QR: el operario no pierde el motivo.
+    if (r.tone === 'ok') hideTimer.current = setTimeout(() => setResult(null), 1800);
   }, []);
 
   const refresh = useCallback(async () => setStats(await gate.stats()), [gate]);
@@ -203,20 +203,24 @@ function ResultOverlay({ r, onClose, onMismatch }: { r: GateResult; onClose: () 
     </>
   );
   // Revisar el documento pide una respuesta: son dos botones, no "toque en cualquier parte".
-  if (r.title === 'REVISE DOCUMENTO')
+  if (r.title === 'REVISE DOCUMENTO') {
+    // Una venta posterior a la descarga no trae el documento: no se puede pedir que "coincida" con nada.
+    const blind = !r.verifyDocument;
     return (
       <div className={`result ${r.tone}`} role="alertdialog" aria-label="Revise documento">
         {body}
+        {blind && <span className="result-detail">{'Sin datos para comparar.\nPida la entrada y el documento.'}</span>}
         <div className="doc-answer">
           <button type="button" className="no" onClick={onMismatch}>
-            No coincide
+            {blind ? 'No pasa' : 'No coincide'}
           </button>
           <button type="button" className="yes" onClick={onClose}>
-            Coincide
+            {blind ? 'Dejar pasar' : 'Coincide'}
           </button>
         </div>
       </div>
     );
+  }
   return (
     <button type="button" className={`result ${r.tone}`} onClick={onClose} aria-live="assertive">
       {body}
@@ -239,6 +243,7 @@ function Search({
   const [q, setQ] = useState('');
   const [hits, setHits] = useState<{ ticket: LocalTicket; entered: boolean }[]>([]);
   const [asking, setAsking] = useState('');
+  const sectorName = (id: string) => gate.config?.sectorNames?.[id];
   useEffect(() => {
     let stale = false;
     setAsking('');
@@ -268,6 +273,12 @@ function Search({
             <div>
               <strong>{ticket.holderName}</strong>
               <span className="muted"> · …{ticket.documentLast3}</span>
+              {sectorName(ticket.sectorId) && (
+                <span className="with-plate">
+                  <SectorPlate name={sectorName(ticket.sectorId) as string} size="sm" />
+                  {sectorName(ticket.sectorId)}
+                </span>
+              )}
             </div>
             {entered ? (
               <span className="pill bad">Ya ingresó</span>
