@@ -84,6 +84,7 @@ export function App() {
       gate={gate}
       onAuthLost={() => forget('La sesión venció. Entre de nuevo; lo escaneado no se pierde.')}
       onReconfigure={() => setStage('setup')}
+      onLock={() => setStage('locked')}
     />
   );
 }

@@ -12,7 +12,17 @@ const SAME_CODE_MS = 3000;
 
 type Panel = null | 'search' | 'alerts' | 'help';
 
-export function Scanner({ gate, onAuthLost, onReconfigure }: { gate: Gate; onAuthLost: () => void; onReconfigure: () => void }) {
+export function Scanner({
+  gate,
+  onAuthLost,
+  onReconfigure,
+  onLock,
+}: {
+  gate: Gate;
+  onAuthLost: () => void;
+  onReconfigure: () => void;
+  onLock: () => void;
+}) {
   const video = useRef<HTMLVideoElement>(null);
   const [result, setResult] = useState<GateResult | null>(null);
   const [stats, setStats] = useState({ pending: 0, alerts: 0, alertsTotal: 0, enteredHere: 0 });
@@ -207,7 +217,7 @@ export function Scanner({ gate, onAuthLost, onReconfigure }: { gate: Gate; onAut
           onMismatch={() => void guarded(() => gate.mismatch(result).finally(() => void gate.sync().catch(() => {})))}
         />
       )}
-      {panel === 'help' && <Help onClose={() => setPanel(null)} />}
+      {panel === 'help' && <Help onClose={() => setPanel(null)} onLock={onLock} />}
       {panel === 'search' && (
         <Search
           gate={gate}
@@ -232,6 +242,8 @@ export function Scanner({ gate, onAuthLost, onReconfigure }: { gate: Gate; onAut
 }
 
 function ResultOverlay({ r, onClose, onMismatch }: { r: GateResult; onClose: () => void; onMismatch: () => void }) {
+  // 'No coincide' deja a la persona afuera y no se deshace: pide un segundo toque.
+  const [sure, setSure] = useState(false);
   const body = (
     <>
       {r.sector && <SectorPlate name={r.sector} size="xl" />}
@@ -256,8 +268,8 @@ function ResultOverlay({ r, onClose, onMismatch }: { r: GateResult; onClose: () 
         {body}
         {blind && <span className="result-detail">{'Sin datos para comparar.\nPida la entrada y el documento.'}</span>}
         <div className="doc-answer">
-          <button type="button" className="no" onClick={onMismatch}>
-            {blind ? 'No pasa' : 'No coincide'}
+          <button type="button" className="no" onClick={() => (sure ? onMismatch() : setSure(true))}>
+            {sure ? 'Confirmar: no pasa' : blind ? 'No pasa' : 'No coincide'}
           </button>
           <button type="button" className="yes" onClick={onClose}>
             {blind ? 'Dejar pasar' : 'Coincide'}
@@ -280,7 +292,7 @@ const GUIDE: { tone: Tone; name: string; text: string }[] = [
   { tone: 'bad', name: 'Rojo', text: 'No la deje pasar.' },
 ];
 
-function Help({ onClose }: { onClose: () => void }) {
+function Help({ onClose, onLock }: { onClose: () => void; onLock: () => void }) {
   return (
     <div className="sheet" role="dialog" aria-modal="true" aria-label="Ayuda">
       <div className="sheet-head">
@@ -311,6 +323,9 @@ function Help({ onClose }: { onClose: () => void }) {
         ))}
       </ul>
       <p>Si el QR está dañado, use Buscar. Ante cualquier duda, llame al supervisor.</p>
+      <button type="button" onClick={onLock}>
+        Bloquear (cambio de turno)
+      </button>
     </div>
   );
 }
