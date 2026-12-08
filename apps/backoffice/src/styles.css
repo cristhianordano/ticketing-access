@@ -2422,7 +2422,7 @@ h2.sb-heading {
     gap: var(--s2);
   }
   .sell .holder-chips {
-    grid-template-columns: repeat(auto-fill, minmax(5.75rem, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
     max-height: 6.5rem;
     gap: var(--s1);
   }
