@@ -2480,3 +2480,35 @@ h2.sb-heading {
   justify-content: space-between;
   gap: var(--s2);
 }
+
+/* Todas las tarifas miden lo mismo, tengan o no etapa y aviso. */
+.rates {
+  grid-auto-rows: 1fr;
+}
+.rate-info .muted::first-letter {
+  text-transform: uppercase;
+}
+.help {
+  margin-top: var(--s4);
+}
+.help ol {
+  margin: 0;
+  padding-left: var(--s5);
+  max-width: 60ch;
+}
+@media (max-width: 960px) {
+  /* Mi puesto: total más bajo para que "Registrar" quede más arriba. */
+  .stand-go {
+    margin-top: 0;
+  }
+  form.panel:has(.stand-go) > .two {
+    grid-template-columns: 1fr 1fr;
+    align-items: end;
+  }
+  form.panel:has(.stand-go) .total-plate {
+    padding-block: var(--s2);
+  }
+  form.panel:has(.stand-go) .total {
+    font-size: var(--fs-2xl);
+  }
+}

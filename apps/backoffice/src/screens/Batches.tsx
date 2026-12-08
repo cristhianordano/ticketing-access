@@ -199,12 +199,15 @@ function NewBatch({ rate, onClose }: { rate: RateRow; onClose: () => void }) {
   const [error, setError] = useState('');
   const [done, setDone] = useState<BatchResult & { asked: boolean }>();
   const [reprinted, setReprinted] = useState('');
+  const [review, setReview] = useState(false);
   const quantity = Number(qty);
   const valid = quantity >= 1 && quantity <= MAX;
 
   async function create(e: React.FormEvent) {
     e.preventDefault();
     if (!valid || busy) return;
+    // Un lote no se borra: el primer envío solo muestra lo que se va a crear.
+    if (!review) return setReview(true);
     setBusy(true);
     setError('');
     try {
@@ -262,7 +265,15 @@ function NewBatch({ rate, onClose }: { rate: RateRow; onClose: () => void }) {
         <form className="stack" onSubmit={create}>
           <label>
             Cantidad (máximo {fmtInt(MAX)})
-            <input inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value.replace(/\D/g, ''))} autoComplete="off" />
+            <input
+              inputMode="numeric"
+              value={qty}
+              onChange={(e) => {
+                setQty(e.target.value.replace(/\D/g, ''));
+                setReview(false);
+              }}
+              autoComplete="off"
+            />
           </label>
           <label className="check">
             <input type="checkbox" checked={print} onChange={(e) => setPrint(e.target.checked)} />
@@ -278,13 +289,18 @@ function NewBatch({ rate, onClose }: { rate: RateRow; onClose: () => void }) {
               {fmtInt(quantity)} entradas de {gs(rate.price)} cada una. Un lote no se puede borrar.
             </p>
           )}
+          {review && (
+            <p className="notice" role="status">
+              {rate.sectorName} · {rate.stage}: {fmtInt(quantity)} entradas, {print ? 'se imprimen ahora' : 'sin imprimir'}. ¿Está bien?
+            </p>
+          )}
           {error && (
             <p className="error" role="alert">
               {error}
             </p>
           )}
           <button type="submit" className="primary big" disabled={!valid || busy}>
-            {busy ? 'Creando…' : valid ? `Crear ${fmtInt(quantity)} entradas` : 'Crear'}
+            {busy ? 'Creando…' : !valid ? 'Crear' : review ? `Sí, crear ${fmtInt(quantity)} entradas` : 'Revisar'}
           </button>
         </form>
       )}

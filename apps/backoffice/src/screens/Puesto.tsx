@@ -24,7 +24,7 @@ type Method = 'cash' | 'pos' | 'transfer' | 'courtesy';
 const METHODS: [Method, string][] = [
   ['cash', 'Efectivo'],
   ['pos', 'Tarjeta'],
-  ['transfer', 'Transfer. / QR'],
+  ['transfer', 'Transferencia'],
 ];
 /** Con más entradas que esto no se cargan nombres uno por uno. */
 const MAX_NAMED = 20;

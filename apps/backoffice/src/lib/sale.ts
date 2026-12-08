@@ -1,6 +1,8 @@
 import type { SaleRequest } from '@acceso/contracts';
 
 export type Method = 'cash' | 'pos' | 'transfer' | 'courtesy';
+/** Un solo nombre por medio de pago en todas las pantallas. */
+export const METHOD_LABEL: Record<Method, string> = { cash: 'Efectivo', pos: 'Tarjeta', transfer: 'Transferencia', courtesy: 'Cortesía' };
 export interface Person {
   name: string;
   /** Sin puntos. */

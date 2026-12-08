@@ -29,7 +29,7 @@ interface CashRow {
   difference: number | null;
 }
 
-const METHOD: Record<string, string> = { cash: 'Efectivo', pos: 'Tarjeta (POS)', transfer: 'Transferencia', courtesy: 'Cortesías' };
+const METHOD: Record<string, string> = { cash: 'Efectivo', pos: 'Tarjeta', transfer: 'Transferencia', courtesy: 'Cortesías' };
 /** Siempre se muestran los tres medios de cobro, aunque no haya movimiento; cortesías solo si las hubo. */
 const ALWAYS_SHOWN = ['cash', 'transfer', 'pos'];
 const paidRows = (byMethod: Record<string, number>) =>

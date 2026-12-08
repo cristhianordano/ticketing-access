@@ -1,6 +1,7 @@
 import { can, type Permission, ROLE_NAMES } from '@acceso/contracts';
 import { setSectorColors } from '@acceso/design/SectorPlate';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { Help } from './components/Help';
 import { Icon, Sidebar } from './components/Sidebar';
 import { Skeleton } from './components/Skeleton';
 import { api, type ShiftSummary, setUnauthorizedHandler, type User } from './lib/api';
@@ -297,6 +298,7 @@ export function App() {
             {tab === 'puesto' && tabs.includes('puesto') && <Puesto permissions={user.permissions} />}
             {tab === 'control' && tabs.includes('control') && <Control permissions={user.permissions} />}
           </Suspense>
+          {tabs.includes(tab) && <Help key={tab} topic={tab} />}
         </main>
       </div>
       {showQuickNav && (
