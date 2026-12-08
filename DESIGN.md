@@ -152,7 +152,7 @@ components:
   rail:
     backgroundColor: "{colors.sheet}"
     textColor: "{colors.ink-2}"
-    width: "232px"
+    width: "260px"
   nav-item-active:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.concrete}"
@@ -261,7 +261,7 @@ Espaciado en escala de 4 px: 4, 8, 12, 16, 24, 32, 48, 64. Las secciones son tar
 
 ## Elevation & Depth
 
-Plano, sin sombras ni degradados. La profundidad se logra con contraste tonal (hoja blanca con borde de 1px sobre hormigón), reglas, bloques de tinta y, en la puerta, un velo oscuro sobre la cámara. Los diálogos usan borde fino de tinta y un velo de fondo. Excepción: el menú del avatar (tema y sesión) es una hoja translúcida con desenfoque del fondo (`backdrop-filter`), borde de 1px y una sola sombra suave; es el único elemento flotante de la interfaz y no se extiende a otras superficies.
+Plano, sin sombras ni degradados. La profundidad se logra con contraste tonal (hoja blanca sobre hormigón), reglas, bloques de tinta y, en la puerta, un velo oscuro sobre la cámara. Los diálogos usan borde fino de tinta y un velo de fondo. Excepción: el menú del avatar (tema y sesión) es una hoja translúcida con desenfoque del fondo (`backdrop-filter`), borde de 1px y una sola sombra suave; es el único elemento flotante de la interfaz y no se extiende a otras superficies.
 
 ### Named Rules
 **La regla del plano.** Ninguna sombra ni degradado en la interfaz; la jerarquía se dice con tamaño, peso y bloques de tinta. Las únicas excepciones son el menú del avatar y el botón de tema: un círculo de 44px con un cielo en degradado, donde la luna se pone y sale el sol (sigue al sistema hasta el primer toque).
@@ -319,7 +319,7 @@ En el panel, esquinas de 10px en botones, campos y diálogos, 16px en tarjetas y
 - **Do** usar tinta (#101418) para la acción primaria y para los bloques de énfasis (barra superior, total).
 - **Do** mantener 44px de alto táctil mínimo y anillo de foco visible de 3px.
 - **Do** acompañar todo estado con palabra además de color.
-- **Do** usar esquinas de 4px y placas de 6px, secciones como tarjetas planas con borde de 1px y relleno de 24px, filas con reglas de 1px.
+- **Do** usar en el panel esquinas de 10px y 16px (la puerta, 4px y 6px), secciones como tarjetas planas sin borde, filas con reglas de 1px.
 
 ### Don't:
 - **Don't** usar un color de sector como acento, fondo de sección o color de estado, ni verde, rojo o ámbar para un sector.
