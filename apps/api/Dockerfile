@@ -1,5 +1,5 @@
 # Contexto de build: la raíz del repositorio (ver infra/docker/docker-compose.yml).
-FROM node:22-slim
+FROM node:24-slim
 RUN corepack enable
 WORKDIR /repo
 COPY pnpm-workspace.yaml package.json pnpm-lock.yaml ./

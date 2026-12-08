@@ -1,5 +1,5 @@
 # Contexto de build: la raíz del repositorio. Compila las dos apps y las sirve con Caddy.
-FROM node:22-slim AS build
+FROM node:24-slim AS build
 RUN corepack enable
 WORKDIR /repo
 COPY pnpm-workspace.yaml package.json pnpm-lock.yaml tsconfig.base.json ./

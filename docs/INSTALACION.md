@@ -4,7 +4,7 @@ Guía paso a paso para dejar el proyecto corriendo en una máquina nueva. Hay tr
 
 | Nivel | Para qué | Qué necesita |
 |---|---|---|
-| **A. Desarrollo y pruebas** | Editar código, correr `pnpm test`, `lint`, `typecheck` | Git, Node.js 22, pnpm |
+| **A. Desarrollo y pruebas** | Editar código, correr `pnpm test`, `lint`, `typecheck` | Git, Node.js 24, pnpm |
 | **B. Pila completa con Docker Compose** | Ver el panel y la app de puerta funcionando, probar con celulares | Nivel A + Docker |
 | **C. Kubernetes local (kind)** | Probar despliegues, sondas, autoescalado y carga | Nivel B + kubectl, kind, helm, k6, k9s |
 
@@ -39,7 +39,7 @@ La prueba de carga de 50.000 entradas ocupa CPU y memoria de forma notable. Con 
 
 | Herramienta | Versión | Nota |
 |---|---|---|
-| Node.js | 22 | `package.json` pide `>=20`; el CI y los contenedores usan 22 |
+| Node.js | 24 | `package.json` pide `>=24`; el CI y los contenedores usan 24 |
 | pnpm | 12.9.1 | Lo fija `packageManager` en `package.json`; se activa con Corepack |
 | PostgreSQL | 16 o superior | Producción. Compose usa 18. Las pruebas traen su propio PostgreSQL |
 | Docker | 24 o superior | Con Compose v2 |
@@ -170,7 +170,7 @@ git config --global credential.helper store # guarda el token después del prime
 > **Mensajes de commit:** en español y con el formato `tipo(ámbito): descripción` (Conventional Commits). Tipos comunes: `feat`, `fix`, `docs`, `refactor`,
 > `test`, `chore`, `ci`. Ejemplo: `fix(sync): corregir el cursor de cambios`. No se agregan líneas `Co-Authored-By` ni firmas de herramientas.
 
-### 3.2 Instalar Node.js 22 con nvm
+### 3.2 Instalar Node.js 24 con nvm
 
 ```bash
 curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash
@@ -179,9 +179,9 @@ curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash
 Cierra y vuelve a abrir la terminal (o `source ~/.bashrc`), y luego:
 
 ```bash
-nvm install 22
-nvm use 22
-node --version      # debe mostrar v22.x
+nvm install 24
+nvm use 24
+node --version      # debe mostrar v24.x
 ```
 
 ### 3.3 Activar pnpm con Corepack
@@ -530,7 +530,7 @@ Elimina el clúster y todos sus datos. Las imágenes quedan en Docker; para libe
 | `port is already allocated` al levantar Compose | Otro programa usa el 3000, 5432 u 8443 | Mira quién lo usa (`docker ps`, `ss -ltnp`); usa el override del paso B.3 |
 | `Cannot connect to the Docker daemon` | Docker no está arrancado | Windows: abre Docker Desktop. Linux: `sudo systemctl start docker` |
 | `permission denied` al usar `docker` en Linux | Tu usuario no está en el grupo `docker` | `sudo usermod -aG docker "$USER"` y vuelve a iniciar sesión |
-| `pnpm: command not found` | Corepack no está activado o nvm no cargó | `nvm use 22 && corepack enable` |
+| `pnpm: command not found` | Corepack no está activado o nvm no cargó | `nvm use 24 && corepack enable` |
 | `pnpm install` o las pruebas van muy lentas en WSL | El repositorio está en `/mnt/c/...` | Clónalo en `~/proyectos` (sección 1.5) |
 | `git push` responde `403` | El token no tiene permiso de escritura | Crea un token classic con scope `repo` |
 | `git push` responde `without workflow scope` | Falta el scope `workflow` | Agrega `workflow` al token |
@@ -548,7 +548,7 @@ Elimina el clúster y todos sus datos. Las imágenes quedan en Docker; para libe
 
 ## Lista de comprobación final
 
-- [ ] `node --version` → v22.x
+- [ ] `node --version` → v24.x
 - [ ] `pnpm --version` → 12.9.1
 - [ ] `pnpm test` pasa
 - [ ] `docker run --rm hello-world` funciona
