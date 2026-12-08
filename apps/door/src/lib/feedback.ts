@@ -14,6 +14,8 @@ export function unlockAudio() {
 
 function beep(freq: number, start: number, duration: number) {
   if (!ctx) return;
+  // iOS suspende el audio al pasar a segundo plano.
+  void ctx.resume();
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
   osc.frequency.value = freq;

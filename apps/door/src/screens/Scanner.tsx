@@ -2,15 +2,15 @@ import { SectorPlate } from '@acceso/design/SectorPlate';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AuthError, NetworkError } from '../core/api';
 import type { Alert, LocalTicket } from '../core/db';
-import type { Gate, GateResult } from '../core/gate';
+import type { Gate, GateResult, Tone } from '../core/gate';
 import { db } from '../core/session';
-import { feedback } from '../lib/feedback';
+import { feedback, unlockAudio } from '../lib/feedback';
 import { useCamera } from '../lib/useCamera';
 
 const SYNC_EVERY_MS = 3000;
 const SAME_CODE_MS = 3000;
 
-type Panel = null | 'search' | 'alerts';
+type Panel = null | 'search' | 'alerts' | 'help';
 
 export function Scanner({ gate, onAuthLost, onReconfigure }: { gate: Gate; onAuthLost: () => void; onReconfigure: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
@@ -132,6 +132,7 @@ export function Scanner({ gate, onAuthLost, onReconfigure }: { gate: Gate; onAut
     <main className="scanner">
       <video ref={video} className="video" playsInline muted />
       <div className="frame" aria-hidden="true" />
+      {!error && !result && !checking && <p className="aim">Apunte al QR de la entrada</p>}
       {checking && (
         <p className="checking" role="status">
           Validando…
@@ -157,6 +158,9 @@ export function Scanner({ gate, onAuthLost, onReconfigure }: { gate: Gate; onAut
         <div className="pills">
           <span className={`pill ${online ? 'good' : 'warn'}`}>{online ? 'En línea' : 'Sin conexión'}</span>
           {stats.pending > 0 && <span className="pill warn">{stats.pending} por subir</span>}
+          <button type="button" className="pill" onClick={() => setPanel('help')}>
+            Ayuda
+          </button>
           {stats.alertsTotal > 0 && (
             <button type="button" className={stats.alerts ? 'pill bad' : 'pill'} onClick={() => setPanel('alerts')}>
               {stats.alerts ? `${stats.alerts} aviso${stats.alerts > 1 ? 's' : ''}` : 'Avisos'}
@@ -203,6 +207,7 @@ export function Scanner({ gate, onAuthLost, onReconfigure }: { gate: Gate; onAut
           onMismatch={() => void guarded(() => gate.mismatch(result).finally(() => void gate.sync().catch(() => {})))}
         />
       )}
+      {panel === 'help' && <Help onClose={() => setPanel(null)} />}
       {panel === 'search' && (
         <Search
           gate={gate}
@@ -266,6 +271,47 @@ function ResultOverlay({ r, onClose, onMismatch }: { r: GateResult; onClose: () 
       {body}
       {r.tone !== 'ok' && <span className="result-next">Toque para seguir</span>}
     </button>
+  );
+}
+
+const GUIDE: { tone: Tone; name: string; text: string }[] = [
+  { tone: 'ok', name: 'Verde', text: 'Deje pasar.' },
+  { tone: 'warn', name: 'Amarillo', text: 'Mire el mensaje: pida el documento o envíe a la puerta o fecha correcta.' },
+  { tone: 'bad', name: 'Rojo', text: 'No la deje pasar.' },
+];
+
+function Help({ onClose }: { onClose: () => void }) {
+  return (
+    <div className="sheet" role="dialog" aria-modal="true" aria-label="Ayuda">
+      <div className="sheet-head">
+        <h2>Ayuda</h2>
+        {/* biome-ignore lint/a11y/noAutofocus: al abrir la hoja el foco entra en ella */}
+        <button type="button" autoFocus onClick={onClose}>
+          Cerrar
+        </button>
+      </div>
+      <ul className="list">
+        {GUIDE.map((g) => (
+          <li key={g.tone}>
+            <div>
+              <strong>{g.name}</strong>
+              <div>{g.text}</div>
+            </div>
+            <button
+              type="button"
+              className="small"
+              onClick={() => {
+                unlockAudio();
+                feedback(g.tone);
+              }}
+            >
+              Oír
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p>Si el QR está dañado, use Buscar. Ante cualquier duda, llame al supervisor.</p>
+    </div>
   );
 }
 

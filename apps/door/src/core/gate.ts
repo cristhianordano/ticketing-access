@@ -35,12 +35,12 @@ const time = (iso?: string) =>
   iso ? new Date(iso).toLocaleTimeString('es-PY', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : undefined;
 /** Motivos del servidor en palabras del operario: [título, detalle, tono]. */
 const REJECTIONS: Record<string, [string, string | undefined, Tone]> = {
-  invalid_qr: ['NO VÁLIDA', 'QR falso', 'bad'],
-  unknown_ticket: ['NO EXISTE', undefined, 'bad'],
+  invalid_qr: ['NO VÁLIDA', 'QR falso\nNo la deje pasar', 'bad'],
+  unknown_ticket: ['NO EXISTE', 'No la deje pasar\nLlame al supervisor', 'bad'],
   not_sold: ['NO VENDIDA', 'Impresa, sin vender', 'bad'],
-  void: ['ANULADA', undefined, 'bad'],
+  void: ['ANULADA', 'No la deje pasar\nLlame al supervisor', 'bad'],
   replaced: ['QR REEMPLAZADO', 'Pida la entrada nueva', 'bad'],
-  wrong_session: ['OTRA FECHA', undefined, 'warn'],
+  wrong_session: ['OTRA FECHA', 'Revise la fecha de la entrada', 'warn'],
   wrong_sector: ['OTRA PUERTA', 'Su sector no entra por aquí', 'warn'],
 };
 
@@ -405,7 +405,7 @@ export class Gate {
     return this.bad(
       'already_used',
       'YA INGRESÓ',
-      when ? `${when} · ${this.where(checkpointId)}` : 'En otra puerta',
+      `${when ? `${when} · ${this.where(checkpointId)}` : 'En otra puerta'}\nNo la deje pasar`,
       offline,
       'bad',
       holder,

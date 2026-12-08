@@ -564,3 +564,21 @@ button.primary.small {
     margin-top: 0;
   }
 }
+
+.aim {
+  position: absolute;
+  left: 50%;
+  top: calc(46% + min(34vw, 160px) + var(--s4));
+  transform: translateX(-50%);
+  margin: 0;
+  white-space: nowrap;
+  color: #ffffff;
+  font-weight: 600;
+  text-shadow: 0 1px 3px #000000;
+  pointer-events: none;
+}
+@media (max-height: 500px) {
+  .aim {
+    display: none;
+  }
+}

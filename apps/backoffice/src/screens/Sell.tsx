@@ -13,6 +13,7 @@ import {
   emptyDraft,
   holdersFor,
   idempotencyKey,
+  METHOD_LABEL,
   type Method,
   type Person,
   quickCash,
@@ -40,12 +41,7 @@ interface Done {
 /** Hasta aquí los titulares se ven todos juntos; con más, de a uno. */
 const MAX_LISTED = 3;
 
-const METHODS: Record<Method, string> = {
-  cash: 'Efectivo',
-  pos: 'Tarjeta',
-  transfer: 'Transferencia',
-  courtesy: 'Cortesía',
-};
+const METHODS = METHOD_LABEL;
 
 interface Receipt {
   method: Method;
@@ -267,6 +263,21 @@ export function Sell({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [done, canCharge]);
+
+  // Teclas 1 a 9: suma una entrada de esa tarifa, sin sacar la mano del teclado.
+  const pick = useRef<(n: number) => void>(() => {});
+  pick.current = (n) => {
+    const r = rates[n];
+    if (!done && r) setQty(r, 1);
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const typing = (e.target as HTMLElement).closest('input, select, textarea, dialog');
+      if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey && /^[1-9]$/.test(e.key)) pick.current(Number(e.key) - 1);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   if (done) {
     return (
@@ -520,7 +531,7 @@ export function Sell({
           <button type="button" className="primary big" disabled={!canCharge} onClick={charge}>
             {busy ? 'Registrando…' : `Cobrar ${gs(sum)}`}
           </button>
-          <p className="kbd-hint">Ctrl + Enter para cobrar</p>
+          <p className="kbd-hint">Teclas 1 a 9: sumar entradas · Ctrl + Enter: cobrar</p>
         </div>
       </aside>
 
