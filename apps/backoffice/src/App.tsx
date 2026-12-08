@@ -81,10 +81,14 @@ export function App() {
   // Hasta saber dónde aterriza este usuario no se muestra ninguna pantalla: cambiarla después le quitaría el clic.
   const [landed, setLanded] = useState<string>();
   // En pantallas chicas el menú es un panel: arranca cerrado y se cierra al elegir una sección o con Escape.
-  const [railOpen, setRailOpen] = useState(() => window.matchMedia('(min-width: 961px)').matches);
+  // En escritorio arranca como riel de iconos y recuerda si se lo dejó expandido.
+  const [railOpen, setRailOpen] = useState(
+    () => window.matchMedia('(min-width: 961px)').matches && localStorage.getItem('acceso-rail') === 'open',
+  );
   const narrow = () => window.matchMedia('(max-width: 960px)').matches;
   const toggleRail = (open: boolean) => {
     setRailOpen(open);
+    if (!narrow()) localStorage.setItem('acceso-rail', open ? 'open' : 'closed');
     // El botón es el mismo en ambos estados: conserva el foco.
     requestAnimationFrame(() => document.querySelector<HTMLElement>('.sb-toggle')?.focus());
   };
@@ -197,6 +201,7 @@ export function App() {
                 type="button"
                 className={`shift-pill ${shift ? 'open' : shiftUnverified ? 'warn' : 'closed'}`}
                 onClick={() => setTab('shift')}
+                title={shift ? 'Turno abierto' : shiftUnverified ? 'Turno sin verificar' : 'Turno cerrado'}
               >
                 <span className="shift-dot" aria-hidden="true" />
                 {shift

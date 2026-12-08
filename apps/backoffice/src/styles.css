@@ -2066,3 +2066,144 @@ button.start {
 .pay-method:last-of-type:nth-of-type(odd) {
   grid-column: 1 / -1;
 }
+
+/* ---------- Rediseño limpio: riel de iconos y tarjetas suaves, con los mismos colores ---------- */
+:root {
+  --radius: 10px;
+  --radius-plate: 16px;
+  --rail: 76px;
+}
+.plate {
+  border-radius: 10px;
+}
+.panel {
+  border-color: transparent;
+  padding: var(--s4) var(--s5);
+}
+.stack,
+.kpis,
+.two-col,
+.puesto-grid {
+  gap: var(--s4);
+}
+.table th {
+  background: color-mix(in srgb, var(--color-ink) 5%, transparent);
+}
+.sb {
+  background: transparent;
+  border-right: 0;
+}
+.sb-item {
+  border-radius: 999px;
+}
+.sb-item.on,
+.sb-item.on:hover:not(:disabled) {
+  background: var(--color-action);
+  color: var(--color-on-action);
+}
+.sb-item.on .sb-icon {
+  color: var(--color-on-action);
+}
+.sb-avatar {
+  width: var(--touch);
+  height: var(--touch);
+  border-radius: 50%;
+}
+@media (max-width: 960px) {
+  .sb {
+    background: var(--color-surface);
+  }
+}
+@media (min-width: 961px) {
+  .body.rail-closed {
+    grid-template-columns: var(--rail) minmax(0, 1fr);
+  }
+  .rail-closed .page {
+    padding-left: max(var(--s4), calc((100% - 1440px) / 2));
+  }
+  /* El botón de menú queda centrado sobre la columna de iconos. */
+  .shell:has(.rail-closed) .sb-toggle {
+    left: calc((var(--rail) - var(--sb-hit)) / 2);
+    border: 0;
+    background: transparent;
+  }
+  .sb-closed {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: visible;
+  }
+  .sb-closed .sb-inner {
+    flex: 1;
+    height: auto;
+    min-height: 0;
+    align-items: center;
+    padding: calc(var(--s3) * 2 + var(--sb-hit)) 0 var(--s2);
+  }
+  /* La marca no entra en el riel: el alto es para las secciones. */
+  .sb-closed .sb-brand {
+    display: none;
+  }
+  /* Los nombres no se ven, pero siguen siendo el nombre accesible de cada botón. */
+  .sb-closed .sb-brand-name,
+  .sb-closed .sb-label,
+  .sb-closed .sb-heading {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .sb-closed .sb-scroll {
+    width: 100%;
+    align-items: center;
+    gap: var(--s3);
+  }
+  .sb-closed .sb-items ul {
+    gap: var(--s2);
+    align-items: center;
+  }
+  .sb-closed .sb-item {
+    justify-content: center;
+    flex: 0 0 auto;
+    width: var(--touch);
+    height: var(--touch);
+    padding: 0;
+    background: var(--color-surface);
+  }
+  .sb-closed .sb-item.on {
+    background: var(--color-action);
+  }
+  .sb-closed .sb-item .sb-icon {
+    width: 20px;
+    height: 20px;
+  }
+  .sb-closed .sb-shift {
+    margin-bottom: var(--s3);
+  }
+  .sb-closed .sb-shift .shift-pill {
+    justify-content: center;
+    width: var(--touch);
+    height: var(--touch);
+    padding: 0;
+    gap: 0;
+    border-radius: 50%;
+    background: var(--color-surface);
+    font-size: 0;
+  }
+  .sb-closed .sb-foot {
+    flex: 0 0 auto;
+    align-items: center;
+    padding-top: var(--s2);
+  }
+  .sb-closed .sb-me {
+    flex-direction: column;
+  }
+  .sb-closed .sb-menu {
+    left: 0;
+    right: auto;
+    width: 220px;
+    z-index: 40;
+  }
+}

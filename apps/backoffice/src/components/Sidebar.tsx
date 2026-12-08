@@ -144,7 +144,8 @@ export function Sidebar({
 
         <nav className="sb-scroll" aria-label="Secciones">
           {groups.map((g) => {
-            const isFolded = !!folded[g.name];
+            // Como riel no hay rótulos de grupo que desplegar: se ven todos los iconos.
+            const isFolded = open && !!folded[g.name];
             return (
               <section key={g.name} className="sb-group">
                 <button
@@ -167,6 +168,7 @@ export function Sidebar({
                           className={active === id ? 'sb-item on' : 'sb-item'}
                           aria-current={active === id ? 'page' : undefined}
                           onClick={() => onSelect(id)}
+                          title={open ? undefined : labels[id]}
                         >
                           <Icon name={id} />
                           <span className="sb-label">{labels[id]}</span>
@@ -205,7 +207,7 @@ export function Sidebar({
             >
               {userName.charAt(0).toUpperCase()}
             </button>
-            <button type="button" className="sb-item" onClick={onLogout}>
+            <button type="button" className="sb-item" onClick={onLogout} title={open ? undefined : 'Salir'}>
               <Icon name="logout" />
               <span className="sb-label">Salir</span>
             </button>
