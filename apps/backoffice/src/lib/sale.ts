@@ -49,6 +49,16 @@ export function holdersFor(d: SaleDraft, rates: Rate[]): Person[] {
   );
 }
 
+/** Próxima persona sin nombre o documento después de `from`, dando la vuelta; -1 si no queda otra. */
+export function nextIncomplete(people: Person[], from: number): number {
+  for (let step = 1; step <= people.length; step++) {
+    const i = (from + step) % people.length;
+    const p = people[i] as Person;
+    if (i !== from && (!p.name.trim() || !p.document.trim())) return i;
+  }
+  return -1;
+}
+
 /** Devuelve el motivo por el que no se puede cobrar todavía, o null si está listo. */
 export function validate(d: SaleDraft, rates: Rate[], maxPerBuyer = Number.POSITIVE_INFINITY): string | null {
   if (!d.eventId) return 'Elija un evento';

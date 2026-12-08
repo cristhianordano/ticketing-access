@@ -2281,3 +2281,52 @@ h2.sb-heading {
   min-height: 0;
   accent-color: #fff;
 }
+
+/* Titulares de a uno: fichas con desplazamiento propio y una sola ficha abierta. */
+.holders {
+  display: grid;
+  gap: var(--s3);
+}
+.holders > p {
+  margin: 0;
+}
+.holder-chips {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  gap: var(--s2);
+  max-height: 11rem;
+  overflow-y: auto;
+  margin: 0;
+  padding: 3px;
+  list-style: none;
+}
+.holder-chips button {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--s2);
+  border-left-width: 6px;
+}
+.holder-chips span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.holder-chips button:not(.done) span {
+  color: var(--color-muted);
+}
+.holder-chips button[aria-current="true"] {
+  outline: 3px solid var(--color-ink);
+  outline-offset: -1px;
+}
+.holder-card {
+  display: grid;
+  gap: var(--s3);
+  min-width: 0;
+  margin: 0;
+  padding: var(--s3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+}

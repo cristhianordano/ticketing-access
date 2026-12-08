@@ -4,6 +4,7 @@ import {
   emptyDraft,
   holdersFor,
   idempotencyKey,
+  nextIncomplete,
   quickCash,
   type Rate,
   type SaleDraft,
@@ -100,5 +101,15 @@ describe('venta', () => {
     expect(change(100_000, 70_000)).toBe(30_000);
     expect(change(50_000, 70_000)).toBeNull();
     expect(change(Number.NaN, 70_000)).toBeNull();
+  });
+});
+
+describe('nextIncomplete', () => {
+  it('salta los completos, da la vuelta y avisa cuando no queda otro', () => {
+    const ok = { name: 'Ana', document: '1' };
+    const no = { name: '', document: '' };
+    expect(nextIncomplete([no, ok, no], 0)).toBe(2);
+    expect(nextIncomplete([no, ok, ok], 2)).toBe(0);
+    expect(nextIncomplete([ok, no], 1)).toBe(-1);
   });
 });
