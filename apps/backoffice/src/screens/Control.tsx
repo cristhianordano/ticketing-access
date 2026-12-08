@@ -178,7 +178,7 @@ export function Control({ permissions }: { permissions: Permission[] }) {
               </label>
             </div>
             <p className="muted" role="status">
-              {'numbers' in parsed ? `${parsed.numbers.length} entradas para entregar` : parsed.error}
+              {'numbers' in parsed ? `${parsed.numbers.length} entradas para entregar` : numbersText.trim() ? parsed.error : ''}
             </p>
             <div className="row">
               <button type="button" className="primary" disabled={busy || !cashierId || !('numbers' in parsed)} onClick={assign}>
