@@ -373,7 +373,7 @@ a.btn:hover {
     padding: var(--s5) var(--page-x) var(--page-bottom);
   }
   .two {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .holder {
     grid-template-columns: 1fr;
@@ -1811,11 +1811,6 @@ button.ghost.start {
   }
 }
 
-.sell .check,
-form.panel .check {
-  min-height: 44px;
-}
-
 /* El título recibe el foco al cambiar de paso solo para anunciarlo: no es un control. */
 .sell h1[tabindex="-1"]:focus,
 .sold h2[tabindex="-1"]:focus {
@@ -1865,4 +1860,119 @@ form.panel .check {
   .sell.step-buyer .charge-bar {
     position: static;
   }
+}
+
+/* ---------- Administración: listas de filas que se tocan enteras ---------- */
+label.check {
+  min-height: 44px;
+}
+button.start {
+  justify-self: start;
+  align-self: start;
+}
+.stack.tight {
+  gap: var(--s2);
+}
+.title-row {
+  align-items: start;
+}
+.title-row .grow {
+  min-width: 0;
+}
+.title-row p {
+  margin: var(--s1) 0 0;
+}
+.rows {
+  display: grid;
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rows .item {
+  display: grid;
+  justify-content: stretch;
+  justify-items: start;
+  gap: var(--s1);
+  width: 100%;
+  min-height: 56px;
+  height: auto;
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-weight: 400;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.rows button.item:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.item-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s3);
+}
+.panel .rows {
+  margin-bottom: var(--s3);
+}
+.dialog-foot {
+  position: sticky;
+  bottom: calc(var(--s5) * -1);
+  display: grid;
+  gap: var(--s3);
+  margin-bottom: calc(var(--s5) * -1);
+  padding: var(--s3) 0 var(--s5);
+  background: var(--color-surface);
+}
+.dialog-foot p {
+  margin: 0;
+}
+.dialog-foot .row {
+  align-items: center;
+}
+.dialog-foot .grow {
+  min-width: 100%;
+}
+.dialog-foot .remove {
+  margin-left: auto;
+  color: var(--color-accent-ink);
+}
+.date-row {
+  display: grid;
+  justify-items: start;
+  gap: var(--s2);
+}
+.date-row .two {
+  justify-self: stretch;
+}
+.account {
+  border-top: 1px solid var(--color-line);
+  padding-top: var(--s3);
+}
+.wrap {
+  overflow-wrap: anywhere;
+}
+.toast {
+  position: fixed;
+  inset: auto var(--s4) calc(72px + env(safe-area-inset-bottom)) var(--s4);
+  z-index: 40;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.toast span {
+  padding: var(--s3) var(--s4);
+  border-radius: var(--radius);
+  background: var(--color-ink);
+  color: var(--color-bg);
+  font-weight: 600;
+}
+.rows .with-plate {
+  display: flex;
+  flex-wrap: wrap;
 }

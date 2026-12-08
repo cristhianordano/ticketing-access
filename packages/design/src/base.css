@@ -399,10 +399,10 @@ dialog::backdrop {
 }
 
 fieldset {
+  min-width: 0;
   margin: 0;
-  padding: var(--s3) 0 0;
+  padding: 0;
   border: 0;
-  border-top: 1px solid var(--color-line);
   display: grid;
   gap: var(--s2);
 }
@@ -415,6 +415,7 @@ legend {
 
 .stack {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s5);
   align-content: start;
 }
@@ -430,7 +431,7 @@ legend {
 }
 .two {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--s4);
 }
 
