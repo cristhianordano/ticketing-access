@@ -2207,3 +2207,36 @@ button.start {
     z-index: 40;
   }
 }
+
+/* Escritorio: el contenido usa todo el ancho, y en Venta las dos columnas llegan hasta abajo. */
+@media (min-width: 961px) {
+  .page,
+  .rail-closed .page {
+    padding-inline: var(--s5);
+  }
+  .sell {
+    grid-template-columns: minmax(0, 1fr) clamp(380px, 28vw, 520px);
+    gap: var(--s4);
+  }
+  .sell > .stack {
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+  }
+  .sell .pick-part {
+    flex: 1 0 auto;
+  }
+}
+
+/* Pantallas anchas: las listas de usuarios, eventos y sedes van en columnas en vez de estirarse. */
+@media (min-width: 961px) {
+  .rows {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr));
+    align-items: stretch;
+  }
+  .rows .item {
+    height: 100%;
+    align-content: start;
+  }
+}
