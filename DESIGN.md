@@ -251,7 +251,7 @@ Hormigón y tinta como base, seis colores de sector como único color de identid
 
 ## Layout
 
-Escritorio (más de 960px): riel de iconos de 76px, con cada sección en un círculo de 44px y la activa rellena de tinta; su nombre aparece al pasar el puntero. Un botón fijo arriba lo expande a 260px con nombres y grupos (Operar, Consultar, Administrar), y la elección se recuerda. Al pie, el avatar (abre nombre, rol y botón de tema) y Salir; si no entran todas las secciones, la lista se desplaza. El contenido usa todo el ancho, sin máximo; las listas de usuarios, eventos y sedes van en columnas.
+Escritorio (más de 960px): menú lateral de 260px sobre hoja blanca, abierto por defecto: marca, turno en dos líneas (estado y hora), los grupos Operar, Consultar y Administrar separados por una regla (sin plegar; con un solo grupo no hay rótulo) y al pie el avatar (abre el botón de tema), el nombre, el rol y Salir. El botón fijo de arriba lo contrae a un riel de iconos de 76px, y la elección se recuerda. El contenido usa todo el ancho, sin máximo; las listas de usuarios, eventos y sedes van en columnas.
 
 Celular y tablet vertical (hasta 960px): una barra superior fija con el botón de menú y el título de la sección, sin franja lateral; el menú es un cajón sobre el contenido. Una barra inferior con lo diario (Mi puesto, Venta, Caja, Buscar, Más) a un toque; en Venta la reemplaza la barra de cobro. Las tablas pasan a tarjetas: la primera celda es el título y el resto son pares etiqueta y valor. Los montos se escriben con separador de miles y sin decimales.
 
@@ -287,7 +287,7 @@ En el panel, esquinas de 10px en botones, campos y diálogos, 16px en tarjetas y
 
 ### Navigation
 - **Barra superior (celular):** fondo hormigón, borde inferior de 1px, botón de menú fijo a la izquierda y el título de la sección en Barlow Semi Condensed 800. Barra inferior de 56px con cuatro accesos y Más; el activo en tinta con regla superior de 2px.
-- **Riel:** sin fondo ni borde propios en escritorio; hoja blanca como cajón en celular. Ítems en píldora; el activo relleno con el color de acción. Contraído, cada ítem es un círculo y el nombre queda como etiqueta accesible.
+- **Menú:** ítems con esquinas de 10px; el activo relleno con el color de acción. Contraído, cada ítem es un círculo con su nombre como etiqueta accesible. En celular es un cajón.
 
 ### Sector plate (firma)
 - Cuadrado de color de sector con la letra o número inicial del nombre en Barlow Semi Condensed 800, a 56% del lado. El color se asigna por hash del nombre (seis colores), de modo que el mismo nombre da la misma placa en panel y puerta. Es decorativa para lectores de pantalla: el nombre va en texto al lado.

@@ -118,6 +118,9 @@ resume quién lo tiene; la definición está en `packages/contracts/src/permissi
 |---|---|---|
 | `GET /v1/catalog/sale` | cajero, supervisor, admin | Eventos a la venta con tarifas vigentes y cupo disponible |
 | `POST /v1/sales` | cajero, supervisor, admin | Vende y devuelve las entradas con su QR. Exige `Idempotency-Key`. Cortesías: solo supervisor/admin |
+| `POST /v1/physical/sales` | cajero, supervisor, admin | Registra la venta de entradas numeradas. La cortesía queda en cero y no suma a la caja |
+| `GET /v1/physical/mine` | cajero, supervisor, admin | Números del puesto con su precio y lo vendido en el turno abierto |
+| `POST /v1/admin/rates/:id/batches` | quien crea lotes | Crea un lote. Con el mismo `id`, reintentar no lo duplica ni lo reimprime |
 | `GET /v1/orders/:id/tickets` | cajero, soporte, supervisor, admin | Reimprime los QR de una orden |
 | `GET /v1/tickets/search?q=` | cajero, soporte, supervisor, admin | Por documento, nombre, n.º de entrada u orden (mín. 3 caracteres) |
 | `POST /v1/tickets/:id/reissue` | cajero, soporte, supervisor, admin | Reimpresión por pérdida: exige el documento del titular; el QR anterior deja de valer |
