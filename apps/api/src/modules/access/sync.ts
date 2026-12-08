@@ -115,7 +115,10 @@ export function snapshot(db: Db, i: { organizerId: string; checkpointId: string;
       .where(and(eq(checkpoint.venueId, ctx.cp.venueId), eq(checkpoint.kind, 'gate')))
       .orderBy(checkpoint.name);
     const sectorGates: Record<string, string[]> = {};
-    for (const g of gates) (sectorGates[g.sectorId] ??= []).push(g.name);
+    for (const g of gates) {
+      sectorGates[g.sectorId] ??= [];
+      sectorGates[g.sectorId]?.push(g.name);
+    }
     return {
       ...(await payload(tx, ctx)),
       sectorNames: Object.fromEntries(names.map((s) => [s.id, s.name])),
