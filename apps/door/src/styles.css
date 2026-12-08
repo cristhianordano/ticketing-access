@@ -271,7 +271,9 @@
   inset: 0;
   z-index: 5;
   display: grid;
-  align-content: center;
+  /* "safe": si no entra (celular acostado), se desplaza en vez de cortar los botones. */
+  align-content: safe center;
+  overflow-y: auto;
   justify-items: center;
   gap: var(--s3);
   padding: var(--s6) var(--s4);
@@ -307,7 +309,7 @@
 }
 /* La placa del sector es lo primero que ve quien controla: ocupa el centro de la pantalla. */
 .result .plate {
-  --plate: min(56vw, 240px);
+  --plate: min(56vw, 240px, 28dvh);
   margin-bottom: var(--s3);
   outline: 5px solid var(--door-ink);
   outline-offset: 0;
@@ -354,6 +356,10 @@
 }
 /* Respuesta al documento: dos botones grandes y bien separados, "Coincide" del lado del pulgar. */
 .doc-answer {
+  position: sticky;
+  bottom: 0;
+  background: var(--door-warn);
+  padding-block: var(--s2);
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--s4);
@@ -511,4 +517,50 @@ button.primary.small {
   align-items: center;
   gap: var(--s2);
   margin-top: var(--s1);
+}
+
+.checking {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  z-index: 4;
+  transform: translate(-50%, -50%);
+  margin: 0;
+  padding: var(--s3) var(--s5);
+  border-radius: var(--radius);
+  background: #000000cc;
+  color: #ffffff;
+  font-size: var(--fs-lg);
+  font-weight: 700;
+}
+
+/* Celular acostado: sin placa y más compacto, para ver el documento y los botones a la vez. */
+@media (max-height: 500px) {
+  .result {
+    gap: var(--s1);
+    padding-block: var(--s2);
+  }
+  .result .plate {
+    display: none;
+  }
+  .result .result-title {
+    font-size: var(--fs-2xl);
+  }
+  .result .doc-check {
+    grid-auto-flow: column;
+    align-items: center;
+    gap: var(--s3);
+    margin-top: 0;
+    padding-block: var(--s2);
+  }
+  .result .doc-answer {
+    margin-top: var(--s1);
+  }
+  .result .doc-answer button {
+    min-height: 3.5rem;
+  }
+  .result .tag,
+  .result .result-next {
+    margin-top: 0;
+  }
 }

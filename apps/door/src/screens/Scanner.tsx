@@ -36,6 +36,7 @@ export function Scanner({ gate, onAuthLost, onReconfigure }: { gate: Gate; onAut
   }, [panel]);
 
   const [reading, setReading] = useState(0);
+  const [checking, setChecking] = useState(false);
   // Un documento por revisar sobrevive a una recarga o a un bloqueo: la entrada ya quedó aceptada.
   useEffect(() => {
     void db.getMeta<GateResult>('review').then((r) => r && setResult(r));
@@ -94,7 +95,10 @@ export function Scanner({ gate, onAuthLost, onReconfigure }: { gate: Gate; onAut
       if (busy.current || paused.current) return;
       busy.current = true;
       last.current = { code, at: now };
+      setResult((r) => (r?.title === 'REVISE DOCUMENTO' ? r : null));
+      setChecking(true);
       await guarded(() => gate.scan(code));
+      setChecking(false);
       busy.current = false;
     },
     [gate, guarded],
@@ -128,6 +132,11 @@ export function Scanner({ gate, onAuthLost, onReconfigure }: { gate: Gate; onAut
     <main className="scanner">
       <video ref={video} className="video" playsInline muted />
       <div className="frame" aria-hidden="true" />
+      {checking && (
+        <p className="checking" role="status">
+          Validando…
+        </p>
+      )}
 
       <header className="bar">
         <div className="bar-top">
@@ -172,9 +181,9 @@ export function Scanner({ gate, onAuthLost, onReconfigure }: { gate: Gate; onAut
         <button type="button" onClick={() => setPanel('search')}>
           Buscar
         </button>
-        <div className="count" title="Ingresos en esta puerta">
+        <div className="count" title="Ingresos registrados por este celular en esta puerta">
           <strong>{stats.enteredHere}</strong>
-          <span>ingresaron</span>
+          <span>en este celular</span>
         </div>
         {torch.supported ? (
           <button type="button" aria-pressed={torch.on} onClick={toggleTorch}>

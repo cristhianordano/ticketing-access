@@ -1,5 +1,6 @@
 import { SectorPlate, sectorIndex } from '@acceso/design/SectorPlate';
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
+import { Confirm, type ConfirmSpec } from '../components/Confirm';
 import { Holders } from '../components/Holders';
 import { LoadError } from '../components/LoadError';
 import { MoneyInput } from '../components/MoneyInput';
@@ -64,6 +65,22 @@ export interface SaleMemory {
   nonce: string;
 }
 
+const SALE_KEY = 'acceso-venta';
+
+export function loadSale(): SaleMemory | undefined {
+  try {
+    return JSON.parse(sessionStorage.getItem(SALE_KEY) ?? '') as SaleMemory;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Al salir no quedan datos del comprador en el equipo. */
+export function forgetSale(memory: RefObject<SaleMemory | undefined>) {
+  memory.current = undefined;
+  sessionStorage.removeItem(SALE_KEY);
+}
+
 export function Sell({
   canCourtesy,
   shiftOpen,
@@ -97,10 +114,12 @@ export function Sell({
   const [receipt, setReceipt] = useState<Receipt | undefined>(saved?.receipt);
   const [printing, setPrinting] = useState(false);
   const [printMsg, setPrintMsg] = useState<{ ok: boolean; text: string }>();
+  const [confirm, setConfirm] = useState<ConfirmSpec>();
   const nonce = useRef(saved?.nonce ?? crypto.randomUUID());
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     memory.current = { draft, received, step, done, receipt, nonce: nonce.current };
+    sessionStorage.setItem(SALE_KEY, JSON.stringify(memory.current));
   }, [memory, draft, received, step, done, receipt]);
 
   const load = useCallback(async () => {
@@ -108,7 +127,8 @@ export function Sell({
     try {
       const { events } = await api<{ events: SaleEvent[] }>('/v1/catalog/sale');
       setEvents(events);
-      setDraft((d) => (d.eventId || events.length !== 1 ? d : { ...d, eventId: events[0]?.id ?? '' }));
+      // Un borrador de un evento que ya no está a la venta se descarta.
+      setDraft((d) => (events.some((e) => e.id === d.eventId) ? d : emptyDraft(events.length === 1 ? events[0]?.id : '')));
     } catch (e) {
       setLoadError(e instanceof Error ? e.message : 'Algo falló. Intente de nuevo; si se repite, avise al administrador.');
     }
@@ -196,7 +216,21 @@ export function Sell({
     setPrintMsg(undefined);
     setReceived('');
     setStep('pick');
+    setError('');
+    nonce.current = crypto.randomUUID();
     setDraft(emptyDraft(draft.eventId));
+  }
+
+  const typed = [draft.buyer, ...draft.holders].some((p) => p?.name || p?.document);
+  function discard() {
+    if (!typed) return reset();
+    setConfirm({
+      title: 'Vaciar venta',
+      label: 'Vaciar',
+      danger: true,
+      body: <p>Se borran las entradas elegidas y los datos cargados.</p>,
+      onConfirm: reset,
+    });
   }
 
   async function print(orderId: string) {
@@ -297,6 +331,12 @@ export function Sell({
           {step !== 'pick' ? <span className="narrow-only">{step === 'buyer' ? 'Comprador' : 'Cobro'}</span> : null}
           <span className={step !== 'pick' ? 'wide-only' : undefined}>{event?.name ?? 'Elija un evento'}</span>
         </h1>
+        {(count > 0 || typed) && (
+          <button type="button" className="link" disabled={busy} onClick={discard}>
+            Vaciar venta
+          </button>
+        )}
+        {confirm && <Confirm spec={confirm} onClose={() => setConfirm(undefined)} />}
       </header>
       <form className="stack" onSubmit={(e) => e.preventDefault()}>
         {shiftUnverified && (
