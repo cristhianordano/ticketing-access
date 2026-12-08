@@ -412,6 +412,8 @@ describe('búsqueda manual', () => {
     expect(await gate.search('43')).toMatchObject([{ ticket: { id: b.ticketId } }]); // autocompleta desde el comienzo
     expect(await gate.search('999')).toEqual([]); // los últimos dígitos ya no: coinciden entre personas
     expect(await gate.search('x')).toEqual([]);
+    await db.tickets.update(b.ticketId, { status: 'void' });
+    expect(await gate.search('4.321.999')).toMatchObject([{ ticket: { id: b.ticketId, status: 'void' } }]);
   });
 
   it('el ingreso manual lo decide el servidor', async () => {

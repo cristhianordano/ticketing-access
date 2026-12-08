@@ -87,7 +87,7 @@ En cada celular: abrir **https://192.168.100.67:8443/puerta/**.
 | **Rojo** · YA INGRESÓ | No dejar pasar. Muestra a qué hora y por qué puerta entró la primera vez |
 | **Rojo** · ENTRADA NO VÁLIDA / ANULADA / REEMPLAZADA | No dejar pasar. Si es "reemplazada", pedir la entrada nueva |
 | **Ámbar** · SECTOR INCORRECTO / OTRA FECHA | Indicar la puerta o la fecha correcta |
-| Etiqueta **"Sin conexión"** | Es normal: se validó con los datos del celular y se confirma después |
+| Etiqueta **"Validado en el celular"** | Es normal: se validó con los datos del celular y se confirma después |
 | **Buscar** | Para QR dañados: escribir el nombre o el comienzo de la cédula. La lista sale sin conexión; dar el ingreso necesita conexión |
 | Aviso rojo "N avisos" | Mostrárselo al supervisor |
 
@@ -103,7 +103,7 @@ Marcar cada fila. Anotar el resultado real, no solo si "salió bien".
 | D | Entrada VIP en la puerta que no acepta VIP (la demostración: Puerta 2) | Ámbar "Sector incorrecto" | |
 | E | Un QR cualquiera, o una foto de una entrada **con un retoque** | Rojo "Entrada no válida" | |
 | F | VIP con documento obligatorio | Verde con "Pedir documento · termina en XXX" | |
-| G | **Modo avión** en un celular: escanear 5 entradas válidas | Verdes con etiqueta "Sin conexión" y "5 por subir" | |
+| G | **Modo avión** en un celular: escanear 5 entradas válidas | Verdes con etiqueta "Validado en el celular" y "5 por subir" | |
 | H | Salir del modo avión | Pasa a "En línea", "por subir" llega a 0. En el *Panel en vivo* aparecen los 5 ingresos | |
 | I | Cerrar y reabrir la app **sin internet** | Abre directo en el escáner | |
 | J | **Dos celulares en modo avión** escanean la *misma* entrada | Ambos verdes (no hay forma de evitarlo sin conexión). Al reconectar: aviso en el celular y **conflicto** en el panel | |

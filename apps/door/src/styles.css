@@ -452,7 +452,12 @@
 .list li.seen {
   opacity: 0.7;
 }
+/* La confirmación baja a su propia línea: al lado del nombre quedaba apretada. */
+.list li:has(.confirm-row) {
+  flex-wrap: wrap;
+}
 .confirm-row {
+  flex-basis: 100%;
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;

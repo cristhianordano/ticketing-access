@@ -43,7 +43,7 @@ export async function api<T>(
 
 /** Miles con punto, siempre: no depende del idioma del navegador (guaraníes enteros, sin decimales). */
 export const fmtInt = (n: number) => String(Math.trunc(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-export const gs = (n: number) => `Gs. ${fmtInt(n)}`;
+export const gs = (n: number) => `${n < 0 ? '−' : ''}Gs. ${fmtInt(Math.abs(n))}`;
 export const when = (iso: string) =>
   new Date(iso).toLocaleString('es-PY', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 
