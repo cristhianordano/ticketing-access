@@ -27,15 +27,10 @@
 /* Sección: una regla superior de tinta y el contenido debajo. Sin tarjetas dentro de tarjetas. */
 .panel {
   display: grid;
-  gap: var(--s4);
   align-content: start;
-  padding: var(--s5);
   background: var(--color-surface);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-plate);
-}
-.panel h2 {
-  margin-bottom: var(--s1);
 }
 /* .panel es grid y gana a .row: sin esto el botón del buscador cae a otra línea. */
 .panel.row {
@@ -80,7 +75,6 @@
 .checkout {
   position: sticky;
   top: var(--s5);
-  display: grid;
   gap: var(--s4);
   padding: var(--s4);
   background: var(--color-surface);
@@ -96,7 +90,6 @@
   color: var(--color-bg);
 }
 .total-label {
-  font-size: var(--fs-sm);
   font-weight: 600;
   opacity: 0.8;
 }
@@ -187,14 +180,11 @@ a.btn:hover {
 .kpis {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: var(--s4);
 }
 .kpi {
   display: grid;
   gap: var(--s1);
   align-content: start;
-  padding-top: var(--s3);
-  border-top: 1px solid var(--color-ink);
   min-width: 0;
 }
 .kpi span {
@@ -204,7 +194,6 @@ a.btn:hover {
 }
 .kpi strong {
   font-family: var(--font-display);
-  font-size: var(--fs-2xl);
   font-weight: 700;
   line-height: 1;
   letter-spacing: 0;
@@ -217,7 +206,6 @@ a.btn:hover {
 .two-col {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--s6);
   align-items: start;
 }
 
@@ -404,7 +392,6 @@ a.btn:hover {
 /* Navegación agrupada: Operar / Consultar / Administrar. Con un solo grupo no se muestran los rótulos. */
 
 .quick-cash {
-  display: flex;
   flex-wrap: wrap;
   gap: var(--s2);
 }
@@ -534,10 +521,6 @@ a.btn:hover {
 }
 
 /* Título de la pantalla: dice dónde está el operario antes de cualquier dato. */
-.page-title {
-  margin-bottom: var(--s5);
-  font-size: var(--fs-2xl);
-}
 
 /* 5. Escritorio: el riel se queda en pantalla y se desplaza por dentro si el rol ve muchas secciones. */
 
@@ -553,7 +536,6 @@ a.btn:hover {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: var(--s4);
     margin: 0 calc(var(--page-x) * -1) calc(var(--page-bottom) * -1);
     padding: var(--s3) var(--page-x) calc(var(--s3) + env(safe-area-inset-bottom));
     background: var(--color-ink);
@@ -621,8 +603,6 @@ a.btn:hover {
   align-self: start;
   height: 100vh;
   height: 100dvh;
-  background: var(--color-surface);
-  border-right: 1px solid var(--color-line);
   overflow: hidden;
 }
 .sb-closed {
@@ -644,9 +624,6 @@ a.btn:hover {
 }
 .sb-me {
   position: relative;
-  display: flex;
-  align-items: center;
-  gap: var(--s2);
 }
 .sb-menu {
   position: absolute;
@@ -722,9 +699,6 @@ a.btn:hover {
   cursor: pointer;
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 6px;
   background: var(--color-ink);
   color: var(--color-bg);
   font-weight: 700;
@@ -773,7 +747,6 @@ a.btn:hover {
   min-height: var(--sb-hit);
   padding: 0 10px;
   border: 0;
-  border-radius: 6px;
   background: transparent;
   color: var(--color-ink-2);
   font-family: var(--font-text);
@@ -791,12 +764,7 @@ a.btn:hover {
 }
 .sb-item.on,
 .sb-item.on:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--color-ink) 8%, transparent);
-  color: var(--color-ink);
   font-weight: 600;
-}
-.sb-item.on .sb-icon {
-  color: var(--color-ink);
 }
 .sb-label {
   overflow: hidden;
@@ -933,26 +901,10 @@ a.btn:hover {
 .event-strip h1 {
   font-size: var(--fs-xl);
 }
-.avail {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--s2) var(--s4);
-  color: var(--color-ink-2);
-  font-size: var(--fs-sm);
-}
-.avail-item {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s2);
-  color: var(--color-ink);
-  font-weight: 700;
-}
 
 .holder-row {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) minmax(0, 0.7fr) 7rem;
-  align-items: end;
   gap: var(--s3);
 }
 .holder-row .plate {
@@ -965,15 +917,6 @@ a.btn:hover {
   color: var(--color-ink-2);
   font-size: var(--fs-sm);
   text-align: center;
-}
-.pill.ink {
-  align-self: center;
-  justify-content: center;
-  margin-top: var(--s5);
-  padding: var(--s1) var(--s3);
-  background: var(--color-ink);
-  color: var(--color-bg);
-  border-color: transparent;
 }
 
 /* La columna de cobro llena la altura de la pantalla y Cobrar queda al pie. */
@@ -1010,13 +953,6 @@ a.btn:hover {
   color: var(--color-accent-ink);
 }
 @media (max-width: 960px) {
-  .holder-row {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-  .holder-row .pill,
-  .holder-tag {
-    margin-top: 0;
-  }
   .checkout {
     height: auto;
     min-height: 0;
@@ -1067,32 +1003,6 @@ a.btn:hover {
 }
 
 /* Mi puesto: cifras del turno y registro de venta con la placa del total, como en Venta. */
-.kpis-3 {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-.sale-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: var(--s5);
-  align-items: start;
-}
-.sale-total {
-  position: sticky;
-  top: var(--s4);
-  display: grid;
-  gap: var(--s4);
-}
-@media (max-width: 960px) {
-  .kpis-3 {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .sale-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .sale-total {
-    position: static;
-  }
-}
 
 /* ---------- Estructura de aplicación (escritorio) ----------
  * La ventana nunca hace scroll: la barra y el riel quedan fijos y solo el panel de contenido se desplaza, y solo si hace falta. */
@@ -1126,10 +1036,6 @@ a.btn:hover {
     margin: 0;
     overflow-y: auto;
     /* El contenido se centra con un máximo de 1200px, pero la barra de desplazamiento queda en el borde de la ventana. */
-    padding: var(--s5) max(var(--s5), calc((100% - 1200px) / 2)) var(--s6);
-  }
-  .page-title {
-    margin-bottom: var(--s4);
   }
 
   /* Venta: el cobro ocupa toda la altura del panel y la franja del evento queda sobre la columna izquierda. */
@@ -1153,9 +1059,6 @@ a.btn:hover {
     min-height: 0;
     overflow-y: auto;
   }
-  .sale-total {
-    top: 0;
-  }
 }
 
 /* ---------- Densidad: más contenido por pantalla, el desplazamiento queda dentro de tablas y listas ---------- */
@@ -1167,12 +1070,6 @@ a.btn:hover {
   flex-wrap: wrap;
   gap: var(--s2) var(--s4);
 }
-.toolbar-end {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--s2);
-}
 .small {
   font-size: var(--fs-sm);
 }
@@ -1180,12 +1077,8 @@ a.btn.small {
   min-height: var(--sb-hit);
   padding: 0 var(--s3);
 }
-.stack {
-  gap: var(--s3);
-}
 .panel {
   gap: var(--s2);
-  padding: var(--s3) var(--s4);
 }
 .panel h2 {
   font-size: var(--fs-lg);
@@ -1198,14 +1091,8 @@ a.btn.small {
 .table td {
   padding: var(--s2) var(--s3);
 }
-.kpis {
-  gap: var(--s3);
-}
 .kpi strong {
   font-size: var(--fs-xl);
-}
-.two-col {
-  gap: var(--s3);
 }
 @media (min-width: 961px) {
   .page {
@@ -1233,17 +1120,6 @@ a.btn.small {
 }
 
 /* El total se achica según el ancho de su placa: un monto grande no se sale ni se parte en dos líneas. */
-.sale-total {
-  min-width: 0;
-}
-.sale-total .total-plate {
-  container-type: inline-size;
-  padding: var(--s4);
-}
-.sale-total .total-plate .total {
-  font-size: clamp(var(--fs-xl), 13cqw, var(--fs-2xl));
-  white-space: nowrap;
-}
 
 /* ---------- Celular y tablet vertical: barra superior fija en lugar de una franja lateral ---------- */
 .topbar {
@@ -1310,17 +1186,6 @@ a.btn.small {
     width: 100%;
   }
   /* Exportaciones: el aviso arriba y los botones en una fila de partes iguales. */
-  .toolbar-end {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .toolbar-end .muted {
-    grid-column: 1 / -1;
-  }
-  .toolbar-end a.btn.small {
-    justify-content: center;
-    text-align: center;
-  }
 }
 
 /* ---------- Venta en celular: titulares ordenados, billetes grandes y cantidad al alcance del pulgar ---------- */
@@ -1422,11 +1287,6 @@ button.ghost.start {
 
 /* Barra de cobro (celular): el total y, si "Cobrar" está bloqueado, el motivo junto al botón. */
 @media (max-width: 960px) {
-  .charge-info {
-    display: grid;
-    gap: 2px;
-    min-width: 0;
-  }
   .charge-why {
     margin: 0;
     font-size: var(--fs-sm);
@@ -1443,9 +1303,6 @@ button.ghost.start {
 }
 
 /* ---------- Placa de tinta como cifra principal de Caja, Panel en vivo y Reportes ---------- */
-.kpis-4 {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
 .total-plate .total {
   font-variant-numeric: tabular-nums;
 }
@@ -1865,8 +1722,7 @@ button.start {
 }
 .stack,
 .kpis,
-.two-col,
-.puesto-grid {
+.two-col {
   gap: var(--s4);
 }
 .table th {
@@ -1943,10 +1799,6 @@ button.start {
     align-items: center;
     gap: var(--s3);
   }
-  .sb-closed .sb-items ul {
-    gap: var(--s2);
-    align-items: center;
-  }
   .sb-closed .sb-item {
     justify-content: center;
     flex: 0 0 auto;
@@ -1979,9 +1831,6 @@ button.start {
     flex: 0 0 auto;
     align-items: center;
     padding-top: var(--s2);
-  }
-  .sb-closed .sb-me {
-    flex-direction: column;
   }
   .sb-closed .sb-menu {
     left: 0;
@@ -2431,4 +2280,53 @@ h2.sb-heading {
   height: 20px;
   min-height: 0;
   accent-color: #fff;
+}
+
+/* Titulares de a uno: fichas con desplazamiento propio y una sola ficha abierta. */
+.holders {
+  display: grid;
+  gap: var(--s3);
+}
+.holders > p {
+  margin: 0;
+}
+.holder-chips {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  gap: var(--s2);
+  max-height: 11rem;
+  overflow-y: auto;
+  margin: 0;
+  padding: 3px;
+  list-style: none;
+}
+.holder-chips button {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--s2);
+  border-left-width: 6px;
+}
+.holder-chips span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.holder-chips button:not(.done) span {
+  color: var(--color-muted);
+}
+.holder-chips button[aria-current="true"] {
+  outline: 3px solid var(--color-ink);
+  outline-offset: -1px;
+}
+.holder-card {
+  display: grid;
+  gap: var(--s3);
+  min-width: 0;
+  margin: 0;
+  padding: var(--s3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
 }

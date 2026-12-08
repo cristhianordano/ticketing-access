@@ -1,5 +1,6 @@
 import { SectorPlate, sectorIndex } from '@acceso/design/SectorPlate';
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
+import { Holders } from '../components/Holders';
 import { LoadError } from '../components/LoadError';
 import { MoneyInput } from '../components/MoneyInput';
 import { PersonFields } from '../components/PersonFields';
@@ -34,6 +35,9 @@ interface Done {
   replayed: boolean;
   tickets: PrintableTicket[];
 }
+
+/** Hasta aquí los titulares se ven todos juntos; con más, de a uno. */
+const MAX_LISTED = 3;
 
 const METHODS: Record<Method, string> = {
   cash: 'Efectivo',
@@ -381,13 +385,26 @@ export function Sell({
               <input type="checkbox" checked={draft.firstIsBuyer} onChange={(e) => set({ firstIsBuyer: e.target.checked })} />
               {holders.length === 1 ? 'La entrada es del comprador' : 'Una entrada es del comprador'}
             </label>
-            {others.map(({ h, i }) => (
-              <div className="holder-row" key={i}>
-                <SectorPlate name={holderSectors[i] ?? ''} size="sm" />
-                <PersonFields eventId={draft.eventId} person={h} onChange={(patch) => setHolder(i, patch)} prefix={`Entrada ${i + 1} · `} />
-                <span className="holder-tag">Entrada {i + 1}</span>
-              </div>
-            ))}
+            {others.length > MAX_LISTED ? (
+              <Holders
+                eventId={draft.eventId}
+                items={others.map(({ h, i }) => ({ h, i, sector: holderSectors[i] ?? '' }))}
+                onChange={setHolder}
+              />
+            ) : (
+              others.map(({ h, i }) => (
+                <div className="holder-row" key={i}>
+                  <SectorPlate name={holderSectors[i] ?? ''} size="sm" />
+                  <PersonFields
+                    eventId={draft.eventId}
+                    person={h}
+                    onChange={(patch) => setHolder(i, patch)}
+                    prefix={`Entrada ${i + 1} · `}
+                  />
+                  <span className="holder-tag">Entrada {i + 1}</span>
+                </div>
+              ))
+            )}
           </section>
         )}
       </form>
