@@ -1,8 +1,8 @@
 import { normalizeDocument } from '@acceso/contracts';
-import { and, eq, ilike, inArray, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { type Db, type Tx, withTenant } from '../../db/client';
-import { cashShift, order, presence, rate, refund, sector, ticket } from '../../db/schema';
+import { cashShift, checkpoint, event, eventSession, order, presence, rate, refund, sector, ticket } from '../../db/schema';
 import { DomainError } from '../../errors';
 import { record } from '../audit';
 
@@ -162,9 +162,25 @@ export interface TicketHit {
   sectorName: string;
   status: string;
   revision: number;
-  /** Fecha del ingreso, si ya entró. */
+  /** Fecha del ingreso, si ya entró, y por qué puerta. */
   enteredAt: Date | null;
+  enteredGate: string | null;
+  eventName: string;
+  /** Primera fecha del evento: distingue dos entradas de la misma persona. */
+  startsAt: Date | null;
+  /** Lo que se devuelve si se anula. */
+  price: number;
 }
+
+/** El "N.º" que se muestra e imprime: los últimos 8 caracteres del identificador. */
+const SHORT = /^[0-9a-f]{8}$/i;
+const ACCENTS = ['áàäâéèëêíìïîóòöôúùüû', 'aaaaeeeeiiiioooouuuu'] as const;
+const plain = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/(?<=[aeiou])[\u0300-\u036f]/g, '')
+    .normalize('NFC');
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -176,27 +192,42 @@ export async function searchTickets(
 ): Promise<TicketHit[]> {
   const q = i.q.trim();
   if (q.length < 3) throw new DomainError('INVALID_REQUEST', 'Escriba al menos 3 caracteres');
-  const like = `%${q.replace(/[\\%_]/g, '\\$&')}%`;
+  const like = `%${plain(q).replace(/[\\%_]/g, '\\$&')}%`;
   return withTenant(db, i.organizerId, async (tx) => {
     const rows = await tx
-      .select({ t: ticket, sectorName: sector.name, enteredAt: sql<Date | null>`min(${presence.enteredAt})` })
+      .select({
+        t: ticket,
+        sectorName: sector.name,
+        eventName: event.name,
+        startsAt: sql<Date | null>`(select min(${eventSession.startsAt}) from ${eventSession} where ${eventSession.eventId} = ${event.id})`,
+        enteredAt: sql<Date | null>`min(${presence.enteredAt})`,
+        enteredGate: sql<string | null>`(array_agg(${checkpoint.name} order by ${presence.enteredAt}))[1]`,
+      })
       .from(ticket)
       .innerJoin(sector, eq(sector.id, ticket.sectorId))
+      .innerJoin(event, eq(event.id, ticket.eventId))
       .leftJoin(presence, eq(presence.ticketId, ticket.id))
+      .leftJoin(checkpoint, eq(checkpoint.id, presence.checkpointId))
       .where(
         and(
           i.eventId ? eq(ticket.eventId, i.eventId) : undefined,
           i.eventIds ? inArray(ticket.eventId, i.eventIds) : undefined,
           or(
             eq(ticket.holderDocument, normalizeDocument(q)),
-            ilike(ticket.holderName, like),
+            // Sin tildes en los dos lados: "benitez" encuentra "Benítez".
+            sql`translate(lower(${ticket.holderName}), ${ACCENTS[0]}, ${ACCENTS[1]}) like ${like}`,
+            SHORT.test(q)
+              ? or(sql`right(${ticket.id}::text, 8) = ${q.toLowerCase()}`, sql`right(${ticket.orderId}::text, 8) = ${q.toLowerCase()}`)
+              : undefined,
             UUID.test(q) ? or(eq(ticket.id, q), eq(ticket.orderId, q)) : undefined,
           ),
         ),
       )
-      .groupBy(ticket.id, sector.name)
+      .groupBy(ticket.id, sector.name, event.id)
+      // Lo vendido hace poco es lo que se suele reclamar.
+      .orderBy(desc(ticket.createdAt))
       .limit(50);
-    return rows.map(({ t, sectorName, enteredAt }) => ({
+    return rows.map(({ t, sectorName, eventName, startsAt, enteredAt, enteredGate }) => ({
       ticketId: t.id,
       orderId: t.orderId,
       holderName: t.holderName,
@@ -205,6 +236,10 @@ export async function searchTickets(
       status: t.status,
       revision: t.revision,
       enteredAt: enteredAt ? new Date(enteredAt) : null,
+      enteredGate,
+      eventName,
+      startsAt: startsAt ? new Date(startsAt) : null,
+      price: t.price,
     }));
   });
 }

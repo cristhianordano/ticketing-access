@@ -18,13 +18,17 @@ export const setUnauthorizedHandler = (fn: () => void) => {
 
 export const errText = (e: unknown) => (e instanceof ApiProblem ? e.message : 'Error inesperado');
 
-export async function api<T>(path: string, init: { method?: string; body?: unknown; headers?: Record<string, string> } = {}): Promise<T> {
+export async function api<T>(
+  path: string,
+  init: { method?: string; body?: unknown; headers?: Record<string, string>; timeoutMs?: number } = {},
+): Promise<T> {
   let res: Response;
   try {
     res = await fetch(path, {
       method: init.method ?? (init.body === undefined ? 'GET' : 'POST'),
       headers: { ...(init.body === undefined ? {} : { 'content-type': 'application/json' }), ...init.headers },
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      signal: init.timeoutMs ? AbortSignal.timeout(init.timeoutMs) : undefined,
     });
   } catch {
     throw new ApiProblem(0, 'NETWORK', 'No hay conexión con el servidor. Revise la red e intente de nuevo.');

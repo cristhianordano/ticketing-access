@@ -243,6 +243,10 @@ describe('búsqueda', () => {
     const w = await seedWorld(t.db);
     const other = await seedWorld(t.db);
     await buy(w);
+    const find = (q: string) => searchTickets(t.db, { organizerId: w.organizerId, q });
+    const [one] = await find('gomez');
+    expect(one).toMatchObject({ enteredAt: null, enteredGate: null, price: expect.any(Number), eventName: expect.any(String) });
+    expect((await find(one!.ticketId.slice(-8).toUpperCase())).map((h) => h.ticketId)).toContain(one!.ticketId);
     await expect(searchTickets(t.db, { organizerId: w.organizerId, q: 'ab' })).rejects.toMatchObject({ code: 'INVALID_REQUEST' });
     expect(await searchTickets(t.db, { organizerId: w.organizerId, q: '%%%' })).toEqual([]);
     expect(await searchTickets(t.db, { organizerId: other.organizerId, q: 'gómez' })).toEqual([]);

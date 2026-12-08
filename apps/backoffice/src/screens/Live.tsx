@@ -1,8 +1,9 @@
 import { SectorPlate } from '@acceso/design/SectorPlate';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { EventPicker } from '../components/EventPicker';
+import { Skeleton } from '../components/Skeleton';
 import { TableScroll } from '../components/TableScroll';
-import { api, fmtInt } from '../lib/api';
+import { api, errText, fmtInt } from '../lib/api';
 
 interface Stats {
   at: string;
@@ -16,8 +17,14 @@ interface Stats {
 }
 
 const REFRESH_MS = 3000;
+/** Sin una respuesta en este tiempo, las cifras ya no son "en vivo". */
+const STALE_MS = 12_000;
+/** Una puerta sin escaneos en este tiempo, con gente por llegar, hay que mirarla. */
+const IDLE_MS = 120_000;
 const REASON: Record<string, string> = {
   already_used: 'Entrada ya usada',
+  not_sold: 'No vendida',
+  rejected_by_device: 'Rechazada en el celular',
   void: 'Entrada anulada',
   replaced: 'QR reemplazado',
   document_mismatch: 'Documento no coincide',
@@ -30,9 +37,9 @@ const REASON: Record<string, string> = {
   'invalid_qr:version': 'QR de versión desconocida',
 };
 const n = fmtInt;
-const time = (iso: string) => new Date(iso).toLocaleTimeString('es-PY', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const time = (iso: string) => new Date(iso).toLocaleTimeString('es-PY', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const ago = (iso: string | null, now: number) => {
-  if (!iso) return 'sin actividad';
+  if (!iso) return 'sin datos';
   const s = Math.max(0, Math.round((now - Date.parse(iso)) / 1000));
   return s < 60 ? `hace ${s} s` : s < 3600 ? `hace ${Math.round(s / 60)} min` : `hace ${Math.round(s / 3600)} h`;
 };
@@ -41,43 +48,48 @@ export function Live() {
   const [ids, setIds] = useState<{ eventId: string; sessionId: string }>();
   const [stats, setStats] = useState<Stats>();
   const [error, setError] = useState('');
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  /** Reloj del equipo en la última respuesta buena, y ahora: así los datos envejecen aunque el servidor no conteste. */
+  const [seen, setSeen] = useState(0);
+  const [clock, setClock] = useState(Date.now);
+
+  useEffect(() => {
+    const id = setInterval(() => setClock(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
 
   // Consulta cada pocos segundos (suficiente para mirar un evento; sube a SSE solo si hace falta más inmediatez).
   useEffect(() => {
     if (!ids?.sessionId) return;
     let stop = false;
+    let running = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const tick = async () => {
-      // Pestaña oculta: no se consulta; al volver se retoma enseguida.
-      if (document.hidden) return;
+      // Pestaña oculta: no se consulta. Y nunca dos a la vez.
+      if (document.hidden || running || stop) return;
+      running = true;
+      clearTimeout(timer);
       try {
-        const next = await api<Stats>(`/v1/reports/live?eventId=${ids.eventId}&sessionId=${ids.sessionId}`);
-        if (stop) return; // llegó tarde: el evento ya cambió
-        setStats(next);
-        setError('');
+        const next = await api<Stats>(`/v1/reports/live?eventId=${ids.eventId}&sessionId=${ids.sessionId}`, { timeoutMs: 8000 });
+        if (!stop) {
+          setStats(next);
+          setSeen(Date.now());
+          setError('');
+        }
       } catch (e) {
-        if (stop) return;
-        setError(e instanceof Error ? e.message : 'Sin datos');
+        if (!stop) setError(errText(e));
       }
-      if (!stop) timer.current = setTimeout(tick, REFRESH_MS);
+      running = false;
+      if (!stop) timer = setTimeout(tick, REFRESH_MS);
     };
-    const onVisible = () => {
-      if (document.hidden || stop) return;
-      clearTimeout(timer.current);
-      void tick();
-    };
+    const onVisible = () => void tick();
     document.addEventListener('visibilitychange', onVisible);
     void tick();
     return () => {
       stop = true;
-      clearTimeout(timer.current);
+      clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [ids]);
-
-  const now = stats ? Date.parse(stats.at) : Date.now();
-  const pct = (a: number, b: number) => (b > 0 ? Math.min(100, Math.round((a / b) * 100)) : 0);
-  const max = Math.max(1, ...(stats?.perMinute.map((m) => m.count) ?? [1]));
 
   return (
     <section className="stack">
@@ -85,152 +97,149 @@ export function Live() {
         withSession
         onChange={(eventId, sessionId) => {
           setStats(undefined);
+          setError('');
           setIds({ eventId, sessionId });
         }}
       />
-      {error && (
+      {!stats && error && (
         <p className="error" role="alert">
-          {error}. Se reintenta solo.
+          {error}
         </p>
       )}
-      {stats && (
-        <>
-          <section className="total-plate" aria-label="Ingresos">
-            <p className="total-label">Ingresaron</p>
-            <p className="total">{n(stats.totals.entered)}</p>
-            <p className="total-meta">
-              {pct(stats.totals.entered, stats.totals.issued)} % de las vendidas · {n(stats.totals.lastMinute)} en el último minuto
-            </p>
-          </section>
-          <div className="kpis kpis-4">
-            <div className="kpi">
-              <span>Faltan por llegar</span>
-              <strong>{n(stats.totals.pending)}</strong>
-            </div>
-            <div className="kpi">
-              <span>Vendidas vigentes</span>
-              <strong>{n(stats.totals.issued)}</strong>
-            </div>
-            <div className="kpi">
-              <span>Anuladas</span>
-              <strong>{n(stats.totals.voided)}</strong>
-            </div>
-          </div>
+      {!stats && !error && ids?.sessionId && <Skeleton />}
+      {stats && <Board stats={stats} age={clock - seen} failed={error !== ''} />}
+    </section>
+  );
+}
 
+function Board({ stats, age, failed }: { stats: Stats; age: number; failed: boolean }) {
+  const stale = failed || age > STALE_MS;
+  // Hora del servidor más lo que pasó desde que contestó.
+  const now = Date.parse(stats.at) + Math.max(0, age);
+  const { entered, issued, pending, lastMinute } = stats.totals;
+  const pct = issued > 0 ? Math.min(100, Math.round((entered / issued) * 100)) : 0;
+  const max = Math.max(0, ...stats.perMinute.map((m) => m.count));
+
+  // Antes de que entre nadie, ninguna puerta es un problema.
+  const gates = stats.checkpoints
+    .map((c) => ({
+      ...c,
+      idle: entered > 0 && pending > 0 && (c.lastActivity === null || now - Date.parse(c.lastActivity) > IDLE_MS),
+    }))
+    .sort((a, b) => Number(b.idle) - Number(a.idle));
+  const problems = [
+    ...gates.filter((g) => g.idle).map((g) => `${g.name}: ${g.lastActivity ? `nada ${ago(g.lastActivity, now)}` : 'sin datos'}`),
+    ...(stats.conflicts.length ? [`${stats.conflicts.length} ${stats.conflicts.length === 1 ? 'doble ingreso' : 'dobles ingresos'}`] : []),
+  ];
+
+  // Una persona que insiste ocupa una línea, no veinte.
+  const repeated = new Map<string, { holder: string; checkpoint: string; at: string; times: number }>();
+  for (const r of stats.repeated) {
+    const key = `${r.holder}|${r.checkpoint}`;
+    const prior = repeated.get(key);
+    if (prior) prior.times++;
+    else repeated.set(key, { ...r, times: 1 });
+  }
+  const rejected = Object.entries(stats.rejected);
+
+  return (
+    <>
+      <div className={`live-status ${stale ? 'bad' : problems.length ? 'warn' : 'good'}`}>
+        {stale ? (
+          <p role="alert">
+            <strong>Sin conexión</strong> · datos de las {time(stats.at)}. Se reintenta solo.
+          </p>
+        ) : problems.length ? (
+          <p role="status">
+            <strong>Revisar:</strong> {problems.join(' · ')}
+          </p>
+        ) : (
+          <p role="status">
+            <strong>Todo en orden</strong> · actualizado {time(stats.at)}
+          </p>
+        )}
+      </div>
+
+      <div className={stale ? 'stack stale' : 'stack'}>
+        <section className="total-plate" aria-label="Ingresos">
+          <p className="total-label">Ingresaron</p>
+          <p className="total">{n(entered)}</p>
+          <p className="total-meta">
+            de {n(issued)} ({pct} %) · faltan {n(pending)} · {n(lastMinute)} en el último minuto
+          </p>
+        </section>
+
+        <div className="two-col">
           <article className="panel">
-            <h2>Ingresos por minuto (últimos 30)</h2>
-            <svg
-              viewBox={`0 0 ${stats.perMinute.length * 10} 60`}
-              className="spark"
-              role="img"
-              aria-label="Ingresos por minuto, últimos 30 minutos"
-              preserveAspectRatio="none"
-            >
-              <title>Ingresos por minuto</title>
-              {stats.perMinute.map((m, i) => (
-                <rect
-                  key={m.minute}
-                  x={i * 10 + 1}
-                  width={8}
-                  y={60 - (m.count / max) * 56}
-                  height={(m.count / max) * 56 || 1.5}
-                  rx={1}
-                  className={m.count ? 'bar-on' : 'bar-off'}
-                >
-                  <title>{`${time(m.minute)}: ${m.count}`}</title>
-                </rect>
+            <h2>Puertas</h2>
+            {gates.length === 0 && <p className="muted">Esta sede no tiene puertas.</p>}
+            <ul className="gate-list">
+              {gates.map((c) => (
+                <li key={c.id}>
+                  <strong>{c.name}</strong>
+                  <span className="num">{n(c.entered)}</span>
+                  <span className={c.idle ? 'bad' : 'muted'}>
+                    {ago(c.lastActivity, now)}
+                    {c.idle ? ' · revisar' : ''}
+                  </span>
+                </li>
               ))}
-            </svg>
-            <p className="muted">Máximo: {max} por minuto</p>
+            </ul>
           </article>
-
-          <div className="two-col">
-            <article className="panel">
-              <h2>Por sector</h2>
-              {stats.sectors.map((s) => (
-                <div key={s.id} className="meter">
-                  <div className="line">
-                    <span className="with-plate">
-                      <SectorPlate name={s.name} size="sm" />
-                      <strong>{s.name}</strong>
-                    </span>
-                    <span>
-                      {n(s.entered)} de {n(s.issued)} <span className="muted">· capacidad {n(s.capacity)}</span>
-                    </span>
-                  </div>
-                  <progress value={s.entered} max={Math.max(1, s.issued)} aria-label={`Ingresos en ${s.name}`} />
+          <article className="panel">
+            <h2>Sectores</h2>
+            {stats.sectors.map((s) => (
+              <div key={s.id} className="meter">
+                <div className="line">
+                  <span className="with-plate">
+                    <SectorPlate name={s.name} size="sm" />
+                    <strong>{s.name}</strong>
+                  </span>
+                  <span>
+                    {n(s.entered)} de {n(s.issued)}
+                  </span>
                 </div>
-              ))}
-            </article>
-            <article className="panel">
-              <h2>Por puerta</h2>
-              <TableScroll label="Por puerta">
-                <table className="table">
-                  <thead>
-                    <tr>
-                      <th>Puerta</th>
-                      <th>Ingresos</th>
-                      <th>Última actividad</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {stats.checkpoints.map((c) => {
-                      const idle = c.lastActivity !== null && now - Date.parse(c.lastActivity) > 120_000 && stats.totals.pending > 0;
-                      return (
-                        <tr key={c.id}>
-                          <td>{c.name}</td>
-                          <td>{n(c.entered)}</td>
-                          <td className={idle ? 'bad' : 'muted'}>
-                            {ago(c.lastActivity, now)}
-                            {idle ? ' · revisar' : ''}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </TableScroll>
-            </article>
-          </div>
+                <progress value={s.entered} max={Math.max(1, s.issued)} aria-label={`Ingresos en ${s.name}`} />
+              </div>
+            ))}
+          </article>
+        </div>
 
+        {(stats.conflicts.length > 0 || repeated.size > 0 || rejected.length > 0) && (
           <article className="panel">
             <h2>Alertas</h2>
-            {stats.conflicts.length === 0 && stats.repeated.length === 0 && Object.keys(stats.rejected).length === 0 && (
-              <p className="muted">Sin alertas en la última hora.</p>
-            )}
             {stats.conflicts.length > 0 && (
               <>
-                <h3 className="bad">Conflictos: la misma entrada entró por dos puertas ({stats.conflicts.length})</h3>
+                <h3 className="bad">Entró dos veces</h3>
                 <ul className="alerts">
                   {stats.conflicts.map((c) => (
                     <li key={`${c.ticketId}${c.laterAt}`}>
-                      <strong>{c.holder}</strong>: entró por {c.firstCheckpoint} a las {time(c.firstAt)} y otra vez por {c.laterCheckpoint}{' '}
-                      a las {time(c.laterAt)}. Revise con el titular.
+                      <strong>{c.holder}</strong> · {c.firstCheckpoint} {time(c.firstAt)} y {c.laterCheckpoint} {time(c.laterAt)}
                     </li>
                   ))}
                 </ul>
               </>
             )}
-            {stats.repeated.length > 0 && (
+            {repeated.size > 0 && (
               <>
-                <h3>Intentos con una entrada ya usada (última hora)</h3>
+                <h3>Quiso entrar con una entrada ya usada</h3>
                 <ul className="alerts">
-                  {stats.repeated.map((r) => (
-                    <li key={`${r.holder}${r.at}`}>
-                      <strong>{r.holder}</strong> en {r.checkpoint} a las {time(r.at)}
+                  {[...repeated.values()].map((r) => (
+                    <li key={`${r.holder}${r.checkpoint}`}>
+                      <strong>{r.holder}</strong> · {r.checkpoint} {time(r.at)}
+                      {r.times > 1 ? ` · ${r.times} veces` : ''}
                     </li>
                   ))}
                 </ul>
               </>
             )}
-            {Object.keys(stats.rejected).length > 0 && (
+            {rejected.length > 0 && (
               <>
-                <h3>Rechazos de la última hora</h3>
+                <h3>Rechazos, última hora</h3>
                 <ul className="rejections">
-                  {Object.entries(stats.rejected).map(([k, v]) => (
+                  {rejected.map(([k, v]) => (
                     <li key={k}>
-                      <span className="pill bad">Rechazada</span>
-                      <span>{REASON[k] ?? k}</span>
+                      <span>{REASON[k] ?? 'Otro motivo'}</span>
                       <strong className="num">{v}</strong>
                     </li>
                   ))}
@@ -238,9 +247,42 @@ export function Live() {
               </>
             )}
           </article>
-          <p className="muted">Actualizado {time(stats.at)}</p>
-        </>
-      )}
-    </section>
+        )}
+
+        <article className="panel">
+          <h2>Ingresos por minuto</h2>
+          {max === 0 ? (
+            <p className="muted">Nadie en los últimos 30 minutos.</p>
+          ) : (
+            <>
+              <svg
+                viewBox={`0 0 ${stats.perMinute.length * 10} 60`}
+                className="spark"
+                role="img"
+                aria-label={`Ingresos por minuto, últimos 30 minutos. Máximo ${max}, ahora ${lastMinute}.`}
+                preserveAspectRatio="none"
+              >
+                {stats.perMinute.map((m, i) => (
+                  <rect
+                    key={m.minute}
+                    x={i * 10 + 1}
+                    width={8}
+                    y={60 - (m.count / max) * 56}
+                    height={(m.count / max) * 56 || 1.5}
+                    rx={1}
+                    className={m.count ? 'bar-on' : 'bar-off'}
+                  />
+                ))}
+              </svg>
+              <p className="spark-axis muted">
+                <span>hace 30 min</span>
+                <span>máximo {max}</span>
+                <span>ahora</span>
+              </p>
+            </>
+          )}
+        </article>
+      </div>
+    </>
   );
 }
