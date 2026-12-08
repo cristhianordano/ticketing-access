@@ -27,6 +27,13 @@ export function Scanner({ gate, onAuthLost, onReconfigure }: { gate: Gate; onAut
 
   const mustConfirm = result?.title === 'REVISE DOCUMENTO';
   paused.current = panel !== null || mustConfirm;
+  // Escape cierra la hoja abierta.
+  useEffect(() => {
+    if (!panel) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setPanel(null);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [panel]);
 
   const show = useCallback((r: GateResult) => {
     feedback(r.tone);
@@ -254,7 +261,7 @@ function Search({
   }, [q, gate]);
 
   return (
-    <div className="sheet">
+    <div className="sheet" role="dialog" aria-modal="true" aria-label="Buscar entrada">
       <div className="sheet-head">
         <h2>Buscar entrada</h2>
         <button type="button" onClick={onClose}>
@@ -311,10 +318,11 @@ function Alerts({ onClose }: { onClose: () => void }) {
     db.alerts.toArray().then((all) => setItems(all.sort((a, b) => b.at.localeCompare(a.at))));
   }, []);
   return (
-    <div className="sheet">
+    <div className="sheet" role="dialog" aria-modal="true" aria-label="Avisos">
       <div className="sheet-head">
         <h2>Avisos</h2>
-        <button type="button" onClick={onClose}>
+        {/* biome-ignore lint/a11y/noAutofocus: al abrir la hoja el foco entra en ella */}
+        <button type="button" autoFocus onClick={onClose}>
           Cerrar
         </button>
       </div>

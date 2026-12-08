@@ -23,6 +23,7 @@ async function derive(pin: string, salt: Uint8Array): Promise<Uint8Array> {
 
 export const validPin = (pin: string) => /^\d{4,8}$/.test(pin);
 export const hasPin = async (db: GateDB) => !!(await db.getMeta<Pin>('pin'));
+export const pinAttempts = async (db: GateDB) => (await db.getMeta<Pin>('pin'))?.failed ?? 0;
 export const clearPin = (db: GateDB) => db.meta.delete('pin');
 
 export async function setPin(db: GateDB, pin: string): Promise<void> {
