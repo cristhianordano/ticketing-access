@@ -301,12 +301,15 @@ export function control(db: Db, organizerId: string, eventId: string) {
   return withTenant(db, organizerId, async (tx) => {
     const pool = await tx.execute<{ available: number; assigned: number; sold: number; void: number; printed: number }>(sql`
       select
-        count(*) filter (where status = 'available')::int as available,
-        count(*) filter (where status = 'assigned')::int as assigned,
-        count(*) filter (where status = 'sold')::int as sold,
-        count(*) filter (where status = 'void')::int as void,
+        count(*) filter (where p.status = 'available')::int as available,
+        count(*) filter (where p.status = 'assigned')::int as assigned,
+        -- Una venta anulada después sigue 'sold' en el papel: cuenta como anulada, igual que en la tabla por cajero.
+        count(*) filter (where p.status = 'sold' and t.status = 'issued')::int as sold,
+        count(*) filter (where p.status = 'void' or t.status = 'void')::int as void,
         count(*)::int as printed
-      from tickets.physical_ticket where event_id = ${eventId}`);
+      from tickets.physical_ticket p
+      left join tickets.ticket t on t.id = p.id
+      where p.event_id = ${eventId}`);
 
     const cashiers = await tx.execute<{
       user_id: string;

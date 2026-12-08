@@ -208,6 +208,7 @@ describe('control de entradas físicas por puesto de cajero', () => {
       sold: 1,
       soldAmount: 50_000,
     });
+    expect((await board()).pool).toMatchObject({ sold: 1, void: 1 });
   });
 
   it('repetir el registro de un lote con el mismo id no crea otro', async () => {

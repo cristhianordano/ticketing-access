@@ -2087,9 +2087,6 @@ h2.sb-heading {
     radial-gradient(10px at var(--stub) 0, #0000 98%, #000) top / 100% 51% no-repeat,
     radial-gradient(10px at var(--stub) 100%, #0000 98%, #000) bottom / 100% 51% no-repeat;
 }
-.rates li.on {
-  box-shadow: inset 0 0 0 4px var(--color-ink);
-}
 .rate-stub {
   grid-area: stub;
   display: grid;
@@ -2227,21 +2224,14 @@ h2.sb-heading {
   }
 }
 
-/* Registrar queda a la vista aunque el formulario no entre en la pantalla. */
-.stand-go {
-  position: sticky;
-  bottom: var(--s2);
-  z-index: 4;
-  box-shadow: 0 0 0 3px var(--color-surface);
-}
-@media (max-width: 960px) {
-  /* Encima del menú inferior (57px). */
-  .stand-go {
-    bottom: calc(57px + env(safe-area-inset-bottom) + var(--s2));
+/* En escritorio, Registrar queda a la vista aunque el formulario no entre. En celular no flota: tapaba el cobro. */
+@media (min-width: 961px) {
+  .stand-go:enabled {
+    position: sticky;
+    bottom: var(--s2);
+    z-index: 4;
+    box-shadow: 0 0 0 3px var(--color-surface);
   }
-}
-.stand-go:disabled {
-  position: static;
 }
 @media (max-width: 960px) {
   /* En el paso de datos la barra no flota a media pantalla: baja hasta el borde si el formulario es corto. */
@@ -2307,19 +2297,19 @@ h2.sb-heading {
   width: 100%;
   min-height: 44px;
   padding: 0 var(--s2);
-  border-left-width: 6px;
+  border-color: var(--color-line);
 }
-.holder-chips span {
+.holder-chips span:not(.plate) {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.holder-chips button:not(.done) span {
+.holder-chips button:not(.done) span:not(.plate) {
   color: var(--color-muted);
 }
 .holder-chips button[aria-current="true"] {
-  outline: 3px solid var(--color-ink);
-  outline-offset: -1px;
+  border-color: var(--color-focus);
+  box-shadow: inset 0 0 0 1px var(--color-focus);
 }
 .holder-card {
   display: grid;
