@@ -17,6 +17,7 @@ export function Lock({
   onForget: (reason?: string) => void;
 }) {
   const [pin, setValue] = useState('');
+  const [again, setAgain] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   /** Segundos que faltan cuando hay que esperar para probar otra vez. */
@@ -35,6 +36,7 @@ export function Lock({
     unlockAudio();
     if (create) {
       if (!validPin(pin)) return setError('Use de 4 a 8 números');
+      if (pin !== again) return setError('Los dos PIN no coinciden');
       setBusy(true);
       await setPin(db, pin);
       return onDone();
@@ -71,6 +73,19 @@ export function Lock({
             required
           />
         </label>
+        {create && (
+          <label>
+            Repita el PIN
+            <input
+              type="password"
+              inputMode="numeric"
+              autoComplete="off"
+              value={again}
+              onChange={(e) => setAgain(e.target.value)}
+              required
+            />
+          </label>
+        )}
         {error && (
           <p className="error" role="alert">
             {error}
