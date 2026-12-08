@@ -57,6 +57,7 @@ export interface Api {
   scan(body: ScanBody): Promise<ServerResult>;
   manual(body: { scanId: string; ticketId: string; sessionId: string; checkpointId: string }): Promise<ServerResult>;
   syncScans(scans: ScanBody[]): Promise<BatchResult[]>;
+  mismatch(scanId: string, body: { id: string; sessionId: string; occurredAt: string }): Promise<unknown>;
   changes(q: { checkpointId: string; sessionId: string; since: string }): Promise<SyncPayload>;
   snapshot(q: { checkpointId: string; sessionId: string }): Promise<Snapshot>;
 }
@@ -96,6 +97,7 @@ export function httpApi(send: (url: string, init?: RequestInit) => Promise<Respo
     syncScans: async (scans) =>
       (await call<{ results: BatchResult[] }>('/v1/sync/scans', { method: 'POST', body: JSON.stringify({ scans }), timeoutMs: 20_000 }))
         .results,
+    mismatch: (scanId, b) => post(`/v1/scans/${scanId}/mismatch`, b, 5000),
     changes: (q) => call(`/v1/sync/changes?${qs(q)}`, { timeoutMs: 20_000 }),
     snapshot: (q) => call(`/v1/sync/snapshot?${qs(q)}`, { timeoutMs: 120_000 }),
   };

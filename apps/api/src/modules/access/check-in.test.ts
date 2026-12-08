@@ -6,6 +6,7 @@ import { entry, scanAttempt } from '../../db/schema';
 import { seedWorld, startTestDb, type World } from '../../test/helpers';
 import { sell } from '../sales/sell';
 import { type CheckInInput, checkIn } from './check-in';
+import { documentMismatch } from './scan';
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
 beforeAll(async () => {
@@ -131,5 +132,42 @@ describe('ingreso', () => {
       offline: false,
     });
     expect(r).toEqual({ result: 'rejected', reason: 'unknown_ticket' });
+  });
+});
+
+describe('el documento no coincide', () => {
+  async function entered() {
+    const w = await seedWorld(t.db);
+    const tk = await ticketFor(w);
+    const scanId = uuidv7();
+    await scan(w, tk.id, { scanId, operatorId: w.cashierId });
+    const mismatch = (over: Partial<Parameters<typeof documentMismatch>[1]> = {}) =>
+      documentMismatch(t.db, {
+        organizerId: w.organizerId,
+        id: uuidv7(),
+        scanId,
+        sessionId: w.sessionId,
+        operatorId: w.cashierId,
+        occurredAt: new Date(),
+        ...over,
+      });
+    return { w, tk, mismatch };
+  }
+
+  it('la entrada vuelve a quedar sin usar y queda registrado', async () => {
+    const { w, tk, mismatch } = await entered();
+    const id = uuidv7();
+    expect(await mismatch({ id })).toEqual({ released: true });
+    expect(await mismatch({ id })).toEqual({ released: false });
+    expect((await scan(w, tk.id)).result).toBe('accepted');
+    const attempts = await withTenant(t.db, w.organizerId, (tx) => tx.select().from(scanAttempt).where(eq(scanAttempt.ticketId, tk.id)));
+    expect(attempts.filter((a) => a.reason === 'document_mismatch')).toHaveLength(1);
+  });
+
+  it('no la libera otra persona ni pasado el momento', async () => {
+    const { w, tk, mismatch } = await entered();
+    await expect(mismatch({ operatorId: uuidv7() })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(mismatch({ occurredAt: new Date(Date.now() + 10 * 60_000) })).rejects.toMatchObject({ code: 'INVALID_REQUEST' });
+    expect(await scan(w, tk.id)).toMatchObject({ result: 'rejected', reason: 'already_used' });
   });
 });

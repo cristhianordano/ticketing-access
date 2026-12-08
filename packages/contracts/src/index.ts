@@ -83,6 +83,9 @@ export const renameTicketRequest = z.object({ holder: person, reason });
 export const syncQuery = z.object({ checkpointId: uuid, sessionId: uuid });
 export const changesQuery = syncQuery.extend({ since: z.string().datetime() });
 /** Escaneos hechos sin conexión, subidos en lote. Reenviar el mismo lote no duplica nada. */
+/** El documento no era de la persona: se deshace el ingreso `:scanId`. `id` hace que reenviarlo no duplique el registro. */
+export const mismatchRequest = z.object({ id: z.uuid(), sessionId: z.uuid(), occurredAt: z.iso.datetime() });
+
 export const syncScansRequest = z.object({ scans: z.array(scanRequest).min(1).max(500) });
 
 export const manualScanRequest = z.object({ scanId: uuid, ticketId: uuid, sessionId: uuid, checkpointId: uuid });
