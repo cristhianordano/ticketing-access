@@ -111,28 +111,36 @@ export async function seedWorld(db: Db, opts: { quota?: number; maxPerDocument?:
       organizerId,
       name: 'Caja 1',
       document: DOCS.cashier,
-      role: 'cashier',
       passwordHash: await hashSecret(SECRETS.cashier),
     },
-    { id: gateUserId, organizerId, name: 'Puerta 1', document: DOCS.gate, role: 'gate', pinHash: await hashSecret(SECRETS.gate) },
+    { id: gateUserId, organizerId, name: 'Puerta 1', document: DOCS.gate, pinHash: await hashSecret(SECRETS.gate) },
     {
       id: supervisorId,
       organizerId,
       name: 'Supervisor',
       document: DOCS.supervisor,
-      role: 'supervisor',
       passwordHash: await hashSecret(SECRETS.supervisor),
     },
-    { id: adminId, organizerId, name: 'Admin', document: DOCS.admin, role: 'admin', passwordHash: await hashSecret(SECRETS.admin) },
+    { id: adminId, organizerId, name: 'Admin', document: DOCS.admin, passwordHash: await hashSecret(SECRETS.admin) },
     {
       id: supportId,
       organizerId,
       name: 'Soporte',
       document: DOCS.support,
-      role: 'support',
       passwordHash: await hashSecret(SECRETS.support),
     },
   ]);
+  await db.insert(s.roleAssignment).values(
+    (
+      [
+        [cashierId, 'cashier'],
+        [gateUserId, 'gate'],
+        [supervisorId, 'supervisor'],
+        [adminId, 'admin'],
+        [supportId, 'support'],
+      ] as const
+    ).map(([userId, role]) => ({ id: uuidv7(), organizerId, userId, role })),
+  );
   if (opts.openShifts !== false) {
     await db.insert(s.cashShift).values([
       { id: uuidv7(), organizerId, userId: cashierId },

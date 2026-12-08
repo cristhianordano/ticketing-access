@@ -22,3 +22,17 @@ export const suggestEnd = (from: string, to: string) => {
   if (to && new Date(to) > start) return to;
   return toLocalInput(new Date(start.getTime() + 2 * 3600_000).toISOString());
 };
+
+const day = (d: Date) => d.toLocaleDateString('es-PY', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/[.,]/g, '');
+const hour = (d: Date) => d.toLocaleTimeString('es-PY', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+
+/** "sáb 12 dic" */
+export const shortDate = (iso: string) => day(new Date(iso));
+/** "sáb 12 dic · 20:00" */
+export const shortWhen = (iso: string) => `${day(new Date(iso))} · ${hour(new Date(iso))}`;
+/** "sáb 12 dic · 20:00–23:00"; el día de fin solo si es otro. */
+export const range = (from: string, to: string) => {
+  const [a, b] = [new Date(from), new Date(to)];
+  const sameDay = a.toDateString() === b.toDateString();
+  return `${shortWhen(from)}–${sameDay ? hour(b) : `${day(b)} ${hour(b)}`}`;
+};

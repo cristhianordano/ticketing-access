@@ -52,12 +52,21 @@ const soldOf = async (w: World) =>
   (await withTenant(t.db, w.organizerId, (tx) => tx.select().from(rate).where(eq(rate.id, w.generalRateId))))[0]!.sold;
 
 describe('anulación y devolución', () => {
+  it('nadie anula una venta que hizo: otra persona tiene que hacerlo', async () => {
+    const w = await seedWorld(t.db);
+    const [a] = await buy(w);
+    await expect(
+      voidTicket(t.db, { organizerId: w.organizerId, actorId: w.cashierId, ticketId: a!.id, reason: 'Mi propia venta' }),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect((await row(w, a!.id)).status).toBe('issued');
+  });
+
   it('anula, libera el cupo, devuelve el efectivo y descuenta la caja', async () => {
     const w = await seedWorld(t.db);
     const [a, b] = await buy(w);
     const r = await voidTicket(t.db, {
       organizerId: w.organizerId,
-      actorId: w.cashierId,
+      actorId: w.supervisorId,
       ticketId: a!.id,
       reason: 'Pidió devolución',
       refund: { method: 'cash' },
@@ -67,8 +76,11 @@ describe('anulación y devolución', () => {
     expect((await row(w, a!.id)).status).toBe('void');
     expect((await row(w, b!.id)).status).toBe('issued');
 
-    const report = await closeShift(t.db, { organizerId: w.organizerId, userId: w.cashierId, declaredAmount: 50_000 });
-    expect(report).toMatchObject({ expectedCash: 50_000, difference: 0, refunds: { cash: 50_000 }, byMethod: { cash: 100_000 } });
+    const report = await closeShift(t.db, { organizerId: w.organizerId, userId: w.cashierId, declaredAmount: 100_000 });
+    expect(report).toMatchObject({ expectedCash: 100_000, difference: 0, refunds: {}, byMethod: { cash: 100_000 } });
+    // La devolución sale de la caja de quien anula.
+    const voider = await closeShift(t.db, { organizerId: w.organizerId, userId: w.supervisorId, declaredAmount: 0 });
+    expect(voider).toMatchObject({ expectedCash: -50_000, refunds: { cash: 50_000 } });
 
     const logs = await withTenant(t.db, w.organizerId, (tx) => tx.select().from(auditLog));
     expect(logs.map((l) => l.action)).toContain('ticket.voided');
@@ -77,7 +89,7 @@ describe('anulación y devolución', () => {
   it('una entrada se anula y se devuelve una sola vez; la orden queda anulada cuando no queda ninguna', async () => {
     const w = await seedWorld(t.db);
     const [a, b] = await buy(w);
-    const base = { organizerId: w.organizerId, actorId: w.cashierId, reason: 'Error de venta' };
+    const base = { organizerId: w.organizerId, actorId: w.supervisorId, reason: 'Error de venta' };
     await voidTicket(t.db, { ...base, ticketId: a!.id });
     await expect(voidTicket(t.db, { ...base, ticketId: a!.id })).rejects.toMatchObject({ code: 'TICKET_VOID' });
     await voidTicket(t.db, { ...base, ticketId: b!.id, refund: { method: 'transfer', reference: 'OP-77' } });
@@ -93,12 +105,12 @@ describe('anulación y devolución', () => {
     const w = await seedWorld(t.db);
     const [a] = await buy(w);
     await expect(
-      voidTicket(t.db, { organizerId: w.organizerId, actorId: w.cashierId, ticketId: a!.id, reason: ' ' }),
+      voidTicket(t.db, { organizerId: w.organizerId, actorId: w.supervisorId, ticketId: a!.id, reason: ' ' }),
     ).rejects.toMatchObject({ code: 'INVALID_REQUEST' });
     await expect(
       voidTicket(t.db, {
         organizerId: w.organizerId,
-        actorId: w.cashierId,
+        actorId: w.supervisorId,
         ticketId: a!.id,
         reason: 'Devolución',
         refund: { method: 'pos' },
@@ -111,11 +123,11 @@ describe('anulación y devolución', () => {
   it('devolver en efectivo exige turno abierto, y sin él tampoco se anula', async () => {
     const w = await seedWorld(t.db);
     const [a] = await buy(w);
-    await t.pool.query(`update cashier.cash_shift set closed_at = now() where user_id = $1`, [w.cashierId]);
+    await t.pool.query(`update cashier.cash_shift set closed_at = now() where user_id = $1`, [w.supervisorId]);
     await expect(
       voidTicket(t.db, {
         organizerId: w.organizerId,
-        actorId: w.cashierId,
+        actorId: w.supervisorId,
         ticketId: a!.id,
         reason: 'Devolución',
         refund: { method: 'cash' },
@@ -129,9 +141,9 @@ describe('anulación y devolución', () => {
     const [a, b] = await buy(w);
     await scan(w, a!.id);
     await expect(
-      voidTicket(t.db, { organizerId: w.organizerId, actorId: w.cashierId, ticketId: a!.id, reason: 'Tarde' }),
+      voidTicket(t.db, { organizerId: w.organizerId, actorId: w.supervisorId, ticketId: a!.id, reason: 'Tarde' }),
     ).rejects.toMatchObject({ code: 'TICKET_ALREADY_USED' });
-    await voidTicket(t.db, { organizerId: w.organizerId, actorId: w.cashierId, ticketId: b!.id, reason: 'Devolución' });
+    await voidTicket(t.db, { organizerId: w.organizerId, actorId: w.supervisorId, ticketId: b!.id, reason: 'Devolución' });
     expect(await scan(w, b!.id)).toMatchObject({ result: 'rejected', reason: 'void' });
   });
 
@@ -144,7 +156,7 @@ describe('anulación y devolución', () => {
     const outcomes = await Promise.all(
       tickets.map(async (tk) => {
         const [v, s] = await Promise.allSettled([
-          voidTicket(t.db, { organizerId: w.organizerId, actorId: w.cashierId, ticketId: tk.id, reason: 'Carrera' }),
+          voidTicket(t.db, { organizerId: w.organizerId, actorId: w.supervisorId, ticketId: tk.id, reason: 'Carrera' }),
           scan(w, tk.id),
         ]);
         const voided = (await row(w, tk.id)).status === 'void';
@@ -171,7 +183,7 @@ describe('reimpresión y cambio de nombre', () => {
   it('reimprimir invalida el QR perdido y exige el documento del titular', async () => {
     const w = await seedWorld(t.db);
     const [a] = await buy(w);
-    const base = { organizerId: w.organizerId, actorId: w.cashierId, ticketId: a!.id, reason: 'Perdió la entrada' };
+    const base = { organizerId: w.organizerId, actorId: w.supervisorId, ticketId: a!.id, reason: 'Perdió la entrada' };
     await expect(reissueTicket(t.db, { ...base, holderDocument: '0000' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     expect(await reissueTicket(t.db, { ...base, holderDocument: ' 1234567 ' })).toEqual({ ticketId: a!.id, revision: 1 });
 
@@ -185,7 +197,7 @@ describe('reimpresión y cambio de nombre', () => {
     const [a] = await buy(w);
     const r = await renameTicket(t.db, {
       organizerId: w.organizerId,
-      actorId: w.cashierId,
+      actorId: w.supervisorId,
       ticketId: a!.id,
       holder: { name: 'Marta Díaz', document: '999' },
       reason: 'Regalo',
@@ -202,7 +214,7 @@ describe('reimpresión y cambio de nombre', () => {
     const w = await seedWorld(t.db);
     const [a, b] = await buy(w);
     await scan(w, a!.id);
-    const base = { organizerId: w.organizerId, actorId: w.cashierId, reason: 'Motivo' };
+    const base = { organizerId: w.organizerId, actorId: w.supervisorId, reason: 'Motivo' };
     await expect(reissueTicket(t.db, { ...base, ticketId: a!.id, holderDocument: '1234567' })).rejects.toMatchObject({
       code: 'TICKET_ALREADY_USED',
     });

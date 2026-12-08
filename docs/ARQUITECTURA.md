@@ -47,7 +47,7 @@ flowchart LR
 | `apps/backoffice` | Panel de taquilla, soporte, administración y reportes. |
 | `apps/door` | App de puerta. Escanea con la cámara, valida sin conexión y sincroniza. |
 | `packages/ticket-crypto` | Formato del QR, firma y verificación. **Mismo código en servidor y celular.** |
-| `packages/contracts` | Esquemas compartidos entre API y apps (login, roles, ids). |
+| `packages/contracts` | Esquemas compartidos entre API y apps (validaciones, permisos y roles). |
 | `packages/design` | Tema claro/oscuro y componentes visuales comunes. |
 | `infra/docker` | Docker Compose: base, migraciones, API y Caddy. |
 
@@ -61,7 +61,7 @@ Cada módulo tiene su esquema de PostgreSQL.
 ```mermaid
 flowchart TB
   APP["app.ts · rutas /v1"]
-  APP --> ID["identity<br/>login, usuarios, roles"]
+  APP --> ID["identity<br/>Google, invitaciones, permisos, dispositivos"]
   APP --> ADM["admin<br/>sedes, sectores, eventos, tarifas"]
   APP --> CAT["catalog<br/>catálogo de venta"]
   APP --> SAL["sales<br/>venta, cupo, pagos"]
@@ -262,7 +262,28 @@ Los celulares se enteran con la siguiente sincronización.
 Toda operación de negocio corre dentro de `withTenant`, que declara el organizador de la transacción.
 Si agregas una tabla con `organizer_id`, habilita RLS en su migración: hay una prueba que lo exige.
 
-## 11. Roles y pantallas
+## 11. Acceso, roles y pantallas
+
+Se entra con **Google y por invitación** ([ACCESO.md](ACCESO.md)). La API hace OpenID Connect con PKCE, guarda su propia
+sesión en una cookie `HttpOnly` y en cada petición lee las asignaciones vigentes. Una asignación es un rol en todo el
+organizador o en un evento. En la puerta, el celular registra una clave que no se puede extraer y firma cada petición.
+
+```mermaid
+sequenceDiagram
+  participant N as Navegador
+  participant A as API
+  participant G as Google
+  N->>A: /v1/auth/google/start
+  A-->>N: cookie cifrada (state, nonce, PKCE) y redirección
+  N->>G: elige la cuenta
+  G-->>N: redirección con el código
+  N->>A: /v1/auth/google/callback
+  A->>G: canjea el código (PKCE)
+  G-->>A: id_token
+  A->>A: invitación o cuenta ya vinculada (sub)
+  A-->>N: cookie de sesión
+```
+
 
 | Rol | Entra a |
 |---|---|

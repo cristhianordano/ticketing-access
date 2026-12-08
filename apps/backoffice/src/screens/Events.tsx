@@ -1,12 +1,13 @@
 import { SectorPlate } from '@acceso/design/SectorPlate';
 import { useCallback, useEffect, useState } from 'react';
 import { Confirm, type ConfirmSpec } from '../components/Confirm';
-import { Dialog } from '../components/Dialog';
+import { FormDialog } from '../components/FormDialog';
+import { LoadError } from '../components/LoadError';
 import { MoneyInput } from '../components/MoneyInput';
 import { Skeleton } from '../components/Skeleton';
-import { TableScroll } from '../components/TableScroll';
-import { ApiProblem, api, fmtInt, gs } from '../lib/api';
-import { dateTime, maskToIdxs, suggestEnd, toIso, toLocalInput } from '../lib/dates';
+import { useToast } from '../components/Toast';
+import { api, errText, fmtInt, gs } from '../lib/api';
+import { maskToIdxs, range, shortDate, shortWhen, suggestEnd, toIso, toLocalInput } from '../lib/dates';
 
 interface EventRow {
   id: string;
@@ -43,20 +44,27 @@ interface Detail {
 }
 
 const STATUS: Record<string, string> = { draft: 'Borrador', on_sale: 'A la venta', closed: 'Cerrado' };
-const errText = (e: unknown) => (e instanceof ApiProblem ? e.message : 'Error inesperado');
+const pill = (status: string) => `pill ${status === 'on_sale' ? 'good' : status === 'closed' ? 'bad' : 'warn'}`;
+const digits = (v: string) => v.replace(/\D/g, '');
 
 export function Events() {
   const [events, setEvents] = useState<EventRow[]>();
-  const [venues, setVenues] = useState<Venue[]>([]);
+  const [venues, setVenues] = useState<Venue[]>();
   const [openId, setOpenId] = useState<string>();
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
   const load = useCallback(async () => {
-    setEvents((await api<{ events: EventRow[] }>('/v1/admin/events')).events);
-    setVenues((await api<{ venues: Venue[] }>('/v1/admin/venues')).venues);
+    setError('');
+    try {
+      const [e, v] = await Promise.all([api<{ events: EventRow[] }>('/v1/admin/events'), api<{ venues: Venue[] }>('/v1/admin/venues')]);
+      setEvents(e.events);
+      setVenues(v.venues);
+    } catch (err) {
+      setError(errText(err));
+    }
   }, []);
   useEffect(() => {
-    load().catch((e) => setError(errText(e)));
+    void load();
   }, [load]);
 
   if (openId)
@@ -69,40 +77,31 @@ export function Events() {
         }}
       />
     );
+  if (!events || !venues) return error ? <LoadError text={error} onRetry={load} /> : <Skeleton />;
 
   return (
     <section className="stack">
-      <div className="row">
-        <button type="button" className="primary" onClick={() => setCreating(true)} disabled={venues.length === 0}>
-          Nuevo evento
-        </button>
-        {venues.length === 0 && <span className="muted">Primero cree una sede con sus sectores y puertas.</span>}
-      </div>
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      {events?.length === 0 && <p className="panel muted">Todavía no hay eventos.</p>}
-      <ul className="results">
-        {events?.map((e) => (
-          <li key={e.id} className="panel line">
-            <div>
-              <strong>{e.name}</strong>{' '}
+      <button type="button" className="primary start" onClick={() => setCreating(true)} disabled={venues.length === 0}>
+        Nuevo evento
+      </button>
+      {venues.length === 0 && <p className="muted">Primero cree una sede en Sedes.</p>}
+      {events.length === 0 && <p className="panel muted">Todavía no hay eventos.</p>}
+      <ul className="rows">
+        {events.map((e) => (
+          <li key={e.id}>
+            <button type="button" className="item" onClick={() => setOpenId(e.id)}>
+              <strong>{e.name}</strong>
               <span className="muted">
-                · {e.venueName}
-                {e.firstStart ? ` · ${dateTime(e.firstStart)}` : ''}
+                {e.firstStart ? `${shortWhen(e.firstStart)} · ` : ''}
+                {e.venueName}
               </span>
-              <div className="muted">
-                Vendidas {fmtInt(e.sold)} de {fmtInt(e.quota)}
-              </div>
-            </div>
-            <div className="row">
-              <span className={`pill ${e.status === 'on_sale' ? 'good' : e.status === 'closed' ? 'bad' : 'warn'}`}>{STATUS[e.status]}</span>
-              <button type="button" onClick={() => setOpenId(e.id)}>
-                Abrir
-              </button>
-            </div>
+              <span className="item-foot">
+                <span className={pill(e.status)}>{STATUS[e.status]}</span>
+                <span className="num">
+                  {fmtInt(e.sold)} de {fmtInt(e.quota)} vendidas
+                </span>
+              </span>
+            </button>
           </li>
         ))}
       </ul>
@@ -120,540 +119,493 @@ export function Events() {
   );
 }
 
+type DateRow = { key: number; from: string; to: string };
+
+/** Inicio y fin de una fecha; el fin se sugiere solo. */
+function DateFields({ value, onChange }: { value: { from: string; to: string }; onChange: (v: { from: string; to: string }) => void }) {
+  return (
+    <div className="two">
+      <label>
+        Empieza
+        <input
+          type="datetime-local"
+          value={value.from}
+          onChange={(e) => onChange({ from: e.target.value, to: suggestEnd(e.target.value, value.to) })}
+          required
+        />
+      </label>
+      <label>
+        Termina
+        <input
+          type="datetime-local"
+          value={value.to}
+          min={value.from}
+          onChange={(e) => onChange({ ...value, to: e.target.value })}
+          required
+        />
+      </label>
+    </div>
+  );
+}
+
 function CreateEvent({ venues, onClose, onCreated }: { venues: Venue[]; onClose: () => void; onCreated: (id: string) => void }) {
   const [name, setName] = useState('');
   const [venueId, setVenueId] = useState(venues[0]?.id ?? '');
   const [max, setMax] = useState('10');
-  const [dates, setDates] = useState([{ from: '', to: '' }]);
-  const [error, setError] = useState('');
-
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setError('');
-    try {
-      const r = await api<{ id: string }>('/v1/admin/events', {
-        body: {
-          name,
-          venueId,
-          maxTicketsPerDocument: Number(max),
-          sessions: dates.map((d) => ({ startsAt: toIso(d.from), endsAt: toIso(d.to) })),
-        },
-      });
-      onCreated(r.id);
-    } catch (err) {
-      setError(errText(err));
-    }
-  }
+  const [dates, setDates] = useState<DateRow[]>([{ key: 0, from: '', to: '' }]);
 
   return (
-    <Dialog title="Nuevo evento" onClose={onClose}>
-      <form className="stack" onSubmit={submit}>
-        <label>
-          Nombre
-          <input value={name} onChange={(e) => setName(e.target.value)} required />
-        </label>
-        <div className="two">
-          <label>
-            Sede
-            <select value={venueId} onChange={(e) => setVenueId(e.target.value)}>
-              {venues.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Máximo de entradas por documento
-            <input value={max} onChange={(e) => setMax(e.target.value.replace(/\D/g, ''))} inputMode="numeric" required />
-          </label>
-        </div>
-        <fieldset>
-          <legend>Fechas (una por día; un abono vale para varias)</legend>
-          {dates.map((d, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: las fechas se identifican por su posición
-            <div className="two" key={i}>
-              <label>
-                Empieza
-                <input
-                  type="datetime-local"
-                  value={d.from}
-                  onChange={(e) =>
-                    setDates(dates.map((x, j) => (j === i ? { ...x, from: e.target.value, to: suggestEnd(e.target.value, x.to) } : x)))
-                  }
-                  required
-                />
-              </label>
-              <label>
-                Termina
-                <input
-                  type="datetime-local"
-                  value={d.to}
-                  min={d.from}
-                  onChange={(e) => setDates(dates.map((x, j) => (j === i ? { ...x, to: e.target.value } : x)))}
-                  required
-                />
-              </label>
-            </div>
+    <FormDialog
+      title="Nuevo evento"
+      submit="Crear evento"
+      onClose={onClose}
+      onSubmit={async () => {
+        const r = await api<{ id: string }>('/v1/admin/events', {
+          body: {
+            name,
+            venueId,
+            maxTicketsPerDocument: Number(max),
+            sessions: dates.map((d) => ({ startsAt: toIso(d.from), endsAt: toIso(d.to) })),
+          },
+        });
+        onCreated(r.id);
+      }}
+    >
+      <label>
+        Nombre
+        <input value={name} onChange={(e) => setName(e.target.value)} required />
+      </label>
+      <label>
+        Sede
+        <select value={venueId} onChange={(e) => setVenueId(e.target.value)}>
+          {venues.map((v) => (
+            <option key={v.id} value={v.id}>
+              {v.name}
+            </option>
           ))}
-          <button type="button" onClick={() => setDates([...dates, { from: '', to: '' }])} disabled={dates.length >= 16}>
-            Agregar otra fecha
-          </button>
-        </fieldset>
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-        <div className="row">
-          <button type="submit" className="primary">
-            Crear evento
-          </button>
-          <button type="button" onClick={onClose}>
-            Cancelar
-          </button>
-        </div>
-      </form>
-    </Dialog>
+        </select>
+      </label>
+      <label>
+        Máximo por comprador
+        <input value={max} onChange={(e) => setMax(digits(e.target.value))} inputMode="numeric" required />
+      </label>
+      <fieldset>
+        <legend>Fechas</legend>
+        {dates.map((d) => (
+          <div key={d.key} className="date-row">
+            <DateFields value={d} onChange={(v) => setDates(dates.map((x) => (x.key === d.key ? { ...x, ...v } : x)))} />
+            {dates.length > 1 && (
+              <button type="button" className="link" onClick={() => setDates(dates.filter((x) => x.key !== d.key))}>
+                Quitar fecha
+              </button>
+            )}
+          </div>
+        ))}
+        <button
+          type="button"
+          className="start"
+          disabled={dates.length >= 16}
+          onClick={() => setDates([...dates, { key: Math.max(...dates.map((d) => d.key)) + 1, from: '', to: '' }])}
+        >
+          Agregar otra fecha
+        </button>
+      </fieldset>
+    </FormDialog>
   );
 }
+
+type Form =
+  | { kind: 'data'; name: string; max: string }
+  | { kind: 'session'; id?: string; from: string; to: string }
+  | {
+      kind: 'rate';
+      id?: string;
+      sectorId: string;
+      stage: string;
+      price: string;
+      quota: string;
+      idxs: number[];
+      from: string;
+      until: string;
+      sold: number;
+    };
 
 function EventDetail({ id, onBack }: { id: string; onBack: () => void }) {
   const [d, setD] = useState<Detail>();
   const [error, setError] = useState('');
-  const [rateForm, setRateForm] = useState<null | {
-    sectorId: string;
-    stage: string;
-    price: string;
-    quota: string;
-    idxs: number[];
-    from: string;
-    until: string;
-  }>(null);
-  const [editing, setEditing] = useState<null | { id: string; price: string; quota: string; from: string; until: string; sold: number }>(
-    null,
-  );
-  const [session, setSession] = useState<null | { from: string; to: string }>(null);
+  const [form, setForm] = useState<Form>();
   const [confirm, setConfirm] = useState<ConfirmSpec>();
-  const load = useCallback(async () => setD(await api<Detail>(`/v1/admin/events/${id}`)), [id]);
-  useEffect(() => {
-    load().catch((e) => setError(errText(e)));
-  }, [load]);
-
-  async function run(fn: () => Promise<unknown>, after?: () => void) {
+  /** Resultado del control de documento, junto a la casilla que se tocó. */
+  const [policy, setPolicyState] = useState<{ sectorId: string; ok: boolean; text: string }>();
+  const [say, toast] = useToast();
+  const load = useCallback(async () => {
     setError('');
     try {
-      await fn();
-      after?.();
-      await load();
+      setD(await api<Detail>(`/v1/admin/events/${id}`));
     } catch (e) {
       setError(errText(e));
     }
-  }
+  }, [id]);
+  useEffect(() => {
+    void load();
+  }, [load]);
 
-  /** Se marca al instante y, si el servidor lo rechaza, vuelve a como estaba. */
-  function setPolicy(sectorId: string, requireDocument: boolean) {
-    setD((cur) => cur && { ...cur, sectors: cur.sectors.map((x) => (x.id === sectorId ? { ...x, requireDocument } : x)) });
-    void run(() => api(`/v1/admin/events/${id}/sectors/${sectorId}`, { method: 'PUT', body: { requireDocument } }), undefined).then(() =>
-      load(),
-    );
+  const send = async (path: string, method: 'POST' | 'PATCH' | 'DELETE', body: unknown, done: string) => {
+    await api(path, { method, ...(body ? { body } : {}) });
+    await load();
+    say(done);
+  };
+
+  /** Se marca al instante y, si el servidor lo rechaza, vuelve a como estaba y lo dice. */
+  async function setPolicy(sectorId: string, requireDocument: boolean) {
+    const mark = (value: boolean) =>
+      setD((cur) => cur && { ...cur, sectors: cur.sectors.map((x) => (x.id === sectorId ? { ...x, requireDocument: value } : x)) });
+    mark(requireDocument);
+    setPolicyState(undefined);
+    try {
+      await api(`/v1/admin/events/${id}/sectors/${sectorId}`, { method: 'PUT', body: { requireDocument } });
+      setPolicyState({ sectorId, ok: true, text: 'Guardado' });
+    } catch (e) {
+      mark(!requireDocument);
+      setPolicyState({ sectorId, ok: false, text: `No se guardó: ${errText(e)}` });
+    }
   }
 
   if (!d)
-    return error ? (
-      <p className="error" role="alert">
-        {error}
-      </p>
-    ) : (
-      <Skeleton />
+    return (
+      <section className="stack">
+        <button type="button" className="link start" onClick={onBack}>
+          ‹ Eventos
+        </button>
+        {error ? <LoadError text={error} onRetry={load} /> : <Skeleton />}
+      </section>
     );
   const editable = d.status !== 'closed';
+  const newRate = () =>
+    setForm({
+      kind: 'rate',
+      sectorId: d.sectors[0]?.id ?? '',
+      stage: 'General',
+      price: '',
+      quota: '',
+      idxs: d.sessions.map((s) => s.idx),
+      from: '',
+      until: '',
+      sold: 0,
+    });
+  /** Solo se dice lo que restringe la tarifa: lo normal (todas las fechas, siempre) no se escribe. */
+  const limits = (r: Detail['rates'][number]) => {
+    const parts: string[] = [];
+    const idxs = maskToIdxs(r.sessionMask);
+    if (idxs.length < d.sessions.length)
+      parts.push(
+        `Solo ${d.sessions
+          .filter((s) => idxs.includes(s.idx))
+          .map((s) => shortDate(s.startsAt))
+          .join(', ')}`,
+      );
+    if (r.validFrom) parts.push(`Desde ${shortWhen(r.validFrom)}`);
+    if (r.validUntil) parts.push(`Hasta ${shortWhen(r.validUntil)}`);
+    return parts.join(' · ');
+  };
 
   return (
     <section className="stack">
-      <div className="row">
-        <button type="button" onClick={onBack}>
-          Volver a eventos
-        </button>
-        <h2 className="grow">{d.name}</h2>
-        <span className={`pill ${d.status === 'on_sale' ? 'good' : d.status === 'closed' ? 'bad' : 'warn'}`}>{STATUS[d.status]}</span>
-        {d.status === 'draft' && (
-          <button
-            type="button"
-            className="primary"
-            onClick={() =>
-              setConfirm({
-                title: 'Poner a la venta',
-                label: 'Poner a la venta',
-                body: <p>Taquilla podrá vender entradas de “{d.name}” desde este momento.</p>,
-                onConfirm: async () => {
-                  await api(`/v1/admin/events/${id}`, { method: 'PATCH', body: { status: 'on_sale' } });
-                  await load();
-                },
-              })
-            }
-          >
-            Poner a la venta
-          </button>
-        )}
-        {d.status !== 'closed' && (
-          <button
-            type="button"
-            className="danger"
-            onClick={() =>
-              setConfirm({
-                title: 'Cerrar evento',
-                label: 'Cerrar evento',
-                danger: true,
-                body: <p>“{d.name}” se cierra y no se puede reabrir ni vender. Esto no se puede deshacer.</p>,
-                onConfirm: async () => {
-                  await api(`/v1/admin/events/${id}`, { method: 'PATCH', body: { status: 'closed' } });
-                  await load();
-                },
-              })
-            }
-          >
-            Cerrar evento
+      {toast}
+      <button type="button" className="link start" onClick={onBack}>
+        ‹ Eventos
+      </button>
+      <div className="row title-row">
+        <div className="grow">
+          <h2>{d.name}</h2>
+          <p className="item-foot">
+            <span className={pill(d.status)}>{STATUS[d.status]}</span>
+            <span className="muted">Máximo {d.maxTicketsPerDocument} por comprador</span>
+          </p>
+        </div>
+        {editable && (
+          <button type="button" onClick={() => setForm({ kind: 'data', name: d.name, max: String(d.maxTicketsPerDocument) })}>
+            Editar
           </button>
         )}
       </div>
-      {confirm && <Confirm spec={confirm} onClose={() => setConfirm(undefined)} />}
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
+      {d.status === 'draft' && (
+        <div className="stack tight">
+          <button
+            type="button"
+            className="primary start"
+            disabled={d.rates.length === 0}
+            onClick={() =>
+              setConfirm({
+                title: 'Poner a la venta',
+                label: 'Poner a la venta',
+                body: <p>Taquilla podrá vender desde ahora.</p>,
+                onConfirm: () => send(`/v1/admin/events/${id}`, 'PATCH', { status: 'on_sale' }, 'Evento a la venta'),
+              })
+            }
+          >
+            Poner a la venta
+          </button>
+          {d.rates.length === 0 && <p className="muted">Falta una tarifa.</p>}
+        </div>
+      )}
 
       <article className="panel">
-        <h3>Fechas</h3>
-        <ul className="chips">
-          {d.sessions.map((s) => (
-            <li key={s.id}>
-              {s.idx + 1}. {dateTime(s.startsAt)} hasta {dateTime(s.endsAt)}
+        <h3>Tarifas</h3>
+        <ul className="rows">
+          {d.rates.map((r) => (
+            <li key={r.id}>
+              <button
+                type="button"
+                className="item"
+                disabled={!editable}
+                onClick={() =>
+                  setForm({
+                    kind: 'rate',
+                    id: r.id,
+                    sectorId: r.sectorId,
+                    stage: r.stage,
+                    price: String(r.price),
+                    quota: String(r.quota),
+                    idxs: maskToIdxs(r.sessionMask),
+                    from: toLocalInput(r.validFrom),
+                    until: toLocalInput(r.validUntil),
+                    sold: r.sold,
+                  })
+                }
+              >
+                <span className="with-plate">
+                  <SectorPlate name={r.sectorName} size="sm" />
+                  <strong>{r.sectorName}</strong>
+                  <span className="muted">{r.stage}</span>
+                </span>
+                <span className="item-foot num">
+                  <strong>{gs(r.price)}</strong>
+                  <span className="muted">
+                    {fmtInt(r.sold)} de {fmtInt(r.quota)} vendidas
+                  </span>
+                </span>
+                {limits(r) && <span className="muted">{limits(r)}</span>}
+              </button>
             </li>
           ))}
         </ul>
         {editable && (
-          <button type="button" onClick={() => setSession({ from: '', to: '' })}>
+          <button type="button" className="start" onClick={newRate} disabled={d.sectors.length === 0}>
+            Agregar tarifa
+          </button>
+        )}
+        {d.sectors.length === 0 && <p className="muted">La sede no tiene sectores.</p>}
+      </article>
+
+      <article className="panel">
+        <h3>Fechas</h3>
+        <ul className="rows">
+          {d.sessions.map((s) => (
+            <li key={s.id}>
+              <button
+                type="button"
+                className="item"
+                disabled={!editable}
+                onClick={() => setForm({ kind: 'session', id: s.id, from: toLocalInput(s.startsAt), to: toLocalInput(s.endsAt) })}
+              >
+                <span>{range(s.startsAt, s.endsAt)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        {editable && (
+          <button type="button" className="start" onClick={() => setForm({ kind: 'session', from: '', to: '' })}>
             Agregar fecha
           </button>
         )}
       </article>
 
       <article className="panel">
-        <h3>Tarifas</h3>
-        <p className="muted">
-          Cada tarifa es un sector con un precio y un cupo. Para precios por etapa (preventa, general) cree una tarifa por etapa.
-        </p>
-        <TableScroll label="Tarifas">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Sector</th>
-                <th>Etapa</th>
-                <th>Precio</th>
-                <th>Vendidas / cupo</th>
-                <th>Fechas</th>
-                <th>Vigencia</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {d.rates.map((r) => (
-                <tr key={r.id}>
-                  <td>
-                    <span className="with-plate">
-                      <SectorPlate name={r.sectorName} size="sm" />
-                      {r.sectorName}
-                    </span>
-                  </td>
-                  <td>{r.stage}</td>
-                  <td>{gs(r.price)}</td>
-                  <td>
-                    {r.sold} / {r.quota}
-                  </td>
-                  <td>
-                    {maskToIdxs(r.sessionMask)
-                      .map((i) => i + 1)
-                      .join(', ')}
-                  </td>
-                  <td className="muted">
-                    {r.validFrom || r.validUntil
-                      ? `${r.validFrom ? dateTime(r.validFrom) : '…'} hasta ${r.validUntil ? dateTime(r.validUntil) : '…'}`
-                      : 'Siempre'}
-                  </td>
-                  <td>
-                    {editable && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setEditing({
-                            id: r.id,
-                            price: String(r.price),
-                            quota: String(r.quota),
-                            from: toLocalInput(r.validFrom),
-                            until: toLocalInput(r.validUntil),
-                            sold: r.sold,
-                          })
-                        }
-                      >
-                        Editar
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-              {d.rates.length === 0 && (
-                <tr>
-                  <td colSpan={7} className="muted">
-                    Sin tarifas: el evento no se puede poner a la venta.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </TableScroll>
-        {editable && (
-          <button
-            type="button"
-            onClick={() =>
-              setRateForm({
-                sectorId: d.sectors[0]?.id ?? '',
-                stage: 'General',
-                price: '',
-                quota: '',
-                idxs: d.sessions.map((s) => s.idx),
-                from: '',
-                until: '',
-              })
-            }
-          >
-            Agregar tarifa
-          </button>
-        )}
-      </article>
-
-      <article className="panel">
-        <h3>Control de documento en la puerta</h3>
-        <p className="muted">
-          Si se activa, la pantalla de la puerta pide comprobar el documento y muestra los últimos 3 dígitos. Se aplica en las puertas que
-          descarguen los datos después del cambio.
-        </p>
+        <h3>Pedir documento en la puerta</h3>
         {d.sectors.map((s) => (
-          <label key={s.id} className="check">
-            <input type="checkbox" checked={s.requireDocument} disabled={!editable} onChange={(e) => setPolicy(s.id, e.target.checked)} />
-            {s.name}: pedir documento
-          </label>
+          <div key={s.id}>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={s.requireDocument}
+                disabled={!editable}
+                onChange={(e) => void setPolicy(s.id, e.target.checked)}
+              />
+              {s.name}
+            </label>
+            {policy?.sectorId === s.id && (
+              <p className={policy.ok ? 'success-line' : 'error'} role="status">
+                {policy.text}
+              </p>
+            )}
+          </div>
         ))}
+        <p className="muted">Las puertas lo aplican al actualizar sus datos.</p>
       </article>
 
-      {rateForm && (
-        <Dialog title="Nueva tarifa" onClose={() => setRateForm(null)}>
-          <form
-            className="stack"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void run(
-                () =>
-                  api(`/v1/admin/events/${id}/rates`, {
-                    body: {
-                      sectorId: rateForm.sectorId,
-                      stage: rateForm.stage,
-                      price: Number(rateForm.price),
-                      quota: Number(rateForm.quota),
-                      sessionIdxs: rateForm.idxs,
-                      validFrom: rateForm.from ? toIso(rateForm.from) : null,
-                      validUntil: rateForm.until ? toIso(rateForm.until) : null,
-                    },
-                  }),
-                () => setRateForm(null),
-              );
-            }}
-          >
-            <div className="two">
-              <label>
-                Sector
-                <select value={rateForm.sectorId} onChange={(e) => setRateForm({ ...rateForm, sectorId: e.target.value })}>
-                  {d.sectors.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name} (capacidad {s.capacity})
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Etapa
-                <input value={rateForm.stage} onChange={(e) => setRateForm({ ...rateForm, stage: e.target.value })} required />
-              </label>
-              <label>
-                Precio (₲)
-                <MoneyInput value={rateForm.price} onChange={(v) => setRateForm({ ...rateForm, price: v })} required />
-              </label>
-              <label>
-                Cupo
-                <input
-                  value={rateForm.quota}
-                  onChange={(e) => setRateForm({ ...rateForm, quota: e.target.value.replace(/\D/g, '') })}
-                  inputMode="numeric"
-                  required
-                />
-              </label>
-              <label>
-                Vende desde (opcional)
-                <input type="datetime-local" value={rateForm.from} onChange={(e) => setRateForm({ ...rateForm, from: e.target.value })} />
-              </label>
-              <label>
-                Vende hasta (opcional)
-                <input type="datetime-local" value={rateForm.until} onChange={(e) => setRateForm({ ...rateForm, until: e.target.value })} />
-              </label>
-            </div>
-            <fieldset>
-              <legend>Vale para las fechas</legend>
-              {d.sessions.map((s) => (
-                <label key={s.id} className="check">
-                  <input
-                    type="checkbox"
-                    checked={rateForm.idxs.includes(s.idx)}
-                    onChange={(e) =>
-                      setRateForm({
-                        ...rateForm,
-                        idxs: e.target.checked ? [...rateForm.idxs, s.idx] : rateForm.idxs.filter((x) => x !== s.idx),
-                      })
-                    }
-                  />
-                  {s.idx + 1}. {dateTime(s.startsAt)}
+      {editable && (
+        <button
+          type="button"
+          className="danger start"
+          onClick={() =>
+            setConfirm({
+              title: 'Cerrar evento',
+              label: 'Cerrar evento',
+              danger: true,
+              body: <p>No se podrá vender ni reabrir.</p>,
+              onConfirm: () => send(`/v1/admin/events/${id}`, 'PATCH', { status: 'closed' }, 'Evento cerrado'),
+            })
+          }
+        >
+          Cerrar evento
+        </button>
+      )}
+      {confirm && <Confirm spec={confirm} onClose={() => setConfirm(undefined)} />}
+
+      {form?.kind === 'data' && (
+        <FormDialog
+          title="Editar evento"
+          submit="Guardar"
+          onClose={() => setForm(undefined)}
+          onSubmit={() => send(`/v1/admin/events/${id}`, 'PATCH', { name: form.name, maxTicketsPerDocument: Number(form.max) }, 'Guardado')}
+        >
+          <label>
+            Nombre
+            <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
+          </label>
+          <label>
+            Máximo por comprador
+            <input value={form.max} onChange={(e) => setForm({ ...form, max: digits(e.target.value) })} inputMode="numeric" required />
+          </label>
+        </FormDialog>
+      )}
+
+      {form?.kind === 'session' && (
+        <FormDialog
+          title={form.id ? 'Editar fecha' : 'Nueva fecha'}
+          submit="Guardar"
+          onClose={() => setForm(undefined)}
+          onSubmit={() => {
+            const body = { startsAt: toIso(form.from), endsAt: toIso(form.to) };
+            return form.id
+              ? send(`/v1/admin/events/${id}/sessions/${form.id}`, 'PATCH', body, 'Guardado')
+              : send(`/v1/admin/events/${id}/sessions`, 'POST', body, 'Fecha agregada');
+          }}
+          remove={
+            form.id
+              ? {
+                  label: 'Borrar la fecha',
+                  run: () => send(`/v1/admin/events/${id}/sessions/${form.id}`, 'DELETE', null, 'Fecha borrada'),
+                }
+              : undefined
+          }
+        >
+          <DateFields value={form} onChange={(v) => setForm({ ...form, ...v })} />
+        </FormDialog>
+      )}
+
+      {form?.kind === 'rate' && (
+        <FormDialog
+          title={form.id ? 'Editar tarifa' : 'Nueva tarifa'}
+          submit="Guardar"
+          blocked={form.idxs.length === 0 && 'Marque al menos una fecha.'}
+          onClose={() => setForm(undefined)}
+          onSubmit={() => {
+            const shared = {
+              price: Number(form.price),
+              quota: Number(form.quota),
+              validFrom: form.from ? toIso(form.from) : null,
+              validUntil: form.until ? toIso(form.until) : null,
+            };
+            return form.id
+              ? send(`/v1/admin/rates/${form.id}`, 'PATCH', shared, 'Guardado')
+              : send(
+                  `/v1/admin/events/${id}/rates`,
+                  'POST',
+                  { ...shared, sectorId: form.sectorId, stage: form.stage, sessionIdxs: form.idxs },
+                  'Tarifa creada',
+                );
+          }}
+          remove={
+            form.id
+              ? { label: 'Borrar la tarifa', run: () => send(`/v1/admin/rates/${form.id}`, 'DELETE', null, 'Tarifa borrada') }
+              : undefined
+          }
+        >
+          {form.id ? (
+            <p className="muted">{fmtInt(form.sold)} vendidas. El precio nuevo vale desde ahora.</p>
+          ) : (
+            <label>
+              Sector
+              <select value={form.sectorId} onChange={(e) => setForm({ ...form, sectorId: e.target.value })}>
+                {d.sectors.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} ({fmtInt(s.capacity)} lugares)
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <div className="two">
+            <label>
+              Precio (Gs.)
+              <MoneyInput value={form.price} onChange={(price) => setForm({ ...form, price })} required />
+            </label>
+            <label>
+              Cupo
+              <input
+                value={form.quota}
+                onChange={(e) => setForm({ ...form, quota: digits(e.target.value) })}
+                inputMode="numeric"
+                required
+              />
+            </label>
+          </div>
+          {!form.id && (
+            <label>
+              Etapa (General, Preventa…)
+              <input value={form.stage} onChange={(e) => setForm({ ...form, stage: e.target.value })} required />
+            </label>
+          )}
+          <details className="more">
+            <summary>Más opciones</summary>
+            <div className="stack">
+              <div className="two">
+                <label>
+                  Vender desde
+                  <input type="datetime-local" value={form.from} onChange={(e) => setForm({ ...form, from: e.target.value })} />
                 </label>
-              ))}
-            </fieldset>
-            {error && (
-              <p className="error" role="alert">
-                {error}
-              </p>
-            )}
-            <div className="row">
-              <button type="submit" className="primary" disabled={rateForm.idxs.length === 0}>
-                Crear tarifa
-              </button>
-              <button type="button" onClick={() => setRateForm(null)}>
-                Cancelar
-              </button>
+                <label>
+                  Vender hasta
+                  <input type="datetime-local" value={form.until} onChange={(e) => setForm({ ...form, until: e.target.value })} />
+                </label>
+              </div>
+              {!form.id && d.sessions.length > 1 && (
+                <fieldset>
+                  <legend>Vale para</legend>
+                  {d.sessions.map((s) => (
+                    <label key={s.id} className="check">
+                      <input
+                        type="checkbox"
+                        checked={form.idxs.includes(s.idx)}
+                        onChange={(e) =>
+                          setForm({ ...form, idxs: e.target.checked ? [...form.idxs, s.idx] : form.idxs.filter((x) => x !== s.idx) })
+                        }
+                      />
+                      {shortWhen(s.startsAt)}
+                    </label>
+                  ))}
+                </fieldset>
+              )}
             </div>
-          </form>
-        </Dialog>
-      )}
-
-      {editing && (
-        <Dialog title="Editar tarifa" onClose={() => setEditing(null)}>
-          <form
-            className="stack"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void run(
-                () =>
-                  api(`/v1/admin/rates/${editing.id}`, {
-                    method: 'PATCH',
-                    body: {
-                      price: Number(editing.price),
-                      quota: Number(editing.quota),
-                      validFrom: editing.from ? toIso(editing.from) : null,
-                      validUntil: editing.until ? toIso(editing.until) : null,
-                    },
-                  }),
-                () => setEditing(null),
-              );
-            }}
-          >
-            <p className="muted">
-              El precio nuevo rige para las próximas ventas; lo ya vendido conserva el precio que pagó. Ya se vendieron {editing.sold}.
-            </p>
-            <div className="two">
-              <label>
-                Precio (₲)
-                <MoneyInput value={editing.price} onChange={(v) => setEditing({ ...editing, price: v })} required />
-              </label>
-              <label>
-                Cupo
-                <input
-                  value={editing.quota}
-                  onChange={(e) => setEditing({ ...editing, quota: e.target.value.replace(/\D/g, '') })}
-                  inputMode="numeric"
-                  required
-                />
-              </label>
-              <label>
-                Vende desde
-                <input type="datetime-local" value={editing.from} onChange={(e) => setEditing({ ...editing, from: e.target.value })} />
-              </label>
-              <label>
-                Vende hasta
-                <input type="datetime-local" value={editing.until} onChange={(e) => setEditing({ ...editing, until: e.target.value })} />
-              </label>
-            </div>
-            {error && (
-              <p className="error" role="alert">
-                {error}
-              </p>
-            )}
-            <div className="row">
-              <button type="submit" className="primary">
-                Guardar
-              </button>
-              <button type="button" onClick={() => setEditing(null)}>
-                Cancelar
-              </button>
-            </div>
-          </form>
-        </Dialog>
-      )}
-
-      {session && (
-        <Dialog title="Nueva fecha" onClose={() => setSession(null)}>
-          <form
-            className="stack"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void run(
-                () => api(`/v1/admin/events/${id}/sessions`, { body: { startsAt: toIso(session.from), endsAt: toIso(session.to) } }),
-                () => setSession(null),
-              );
-            }}
-          >
-            <div className="two">
-              <label>
-                Empieza
-                <input
-                  type="datetime-local"
-                  value={session.from}
-                  onChange={(e) => setSession({ ...session, from: e.target.value, to: suggestEnd(e.target.value, session.to) })}
-                  required
-                />
-              </label>
-              <label>
-                Termina
-                <input
-                  type="datetime-local"
-                  value={session.to}
-                  min={session.from}
-                  onChange={(e) => setSession({ ...session, to: e.target.value })}
-                  required
-                />
-              </label>
-            </div>
-            {error && (
-              <p className="error" role="alert">
-                {error}
-              </p>
-            )}
-            <div className="row">
-              <button type="submit" className="primary">
-                Agregar
-              </button>
-              <button type="button" onClick={() => setSession(null)}>
-                Cancelar
-              </button>
-            </div>
-          </form>
-        </Dialog>
+          </details>
+        </FormDialog>
       )}
     </section>
   );

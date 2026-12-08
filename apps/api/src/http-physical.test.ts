@@ -10,7 +10,7 @@ const secrets = new Map<string, Uint8Array>();
 
 beforeAll(async () => {
   t = await startTestDb();
-  app = await buildApp({ db: t.db, keys: { secretKey: (org) => secrets.get(org) }, loginRateMax: 1000 });
+  app = await buildApp({ devLogin: true, db: t.db, keys: { secretKey: (org) => secrets.get(org) }, loginRateMax: 1000 });
 });
 afterAll(async () => {
   await app.close();
@@ -39,8 +39,9 @@ async function scenario() {
     payload: { quantity: 8, print: false },
   });
   expect(batch.statusCode).toBe(201);
-  const cashierUser = (await t.pool.query(`select id from identity.app_user where organizer_id = $1 and role = 'cashier'`, [w.organizerId]))
-    .rows[0].id as string;
+  const cashierUser = (
+    await t.pool.query(`select user_id as id from identity.role_assignment where organizer_id = $1 and role = 'cashier'`, [w.organizerId])
+  ).rows[0].id as string;
   return {
     w,
     admin,

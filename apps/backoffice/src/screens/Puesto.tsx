@@ -1,3 +1,4 @@
+import type { Permission } from '@acceso/contracts';
 import { SectorPlate } from '@acceso/design/SectorPlate';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Confirm, type ConfirmSpec } from '../components/Confirm';
@@ -30,7 +31,7 @@ const errText = (e: unknown) => (e instanceof ApiProblem ? e.message : 'Error in
  * Puesto del cajero: las entradas numeradas que tiene a su cargo, la venta física por números y lo que devuelve o daña.
  * La venta ocurre en el papel; aquí se registra para que la caja y el control central cuadren.
  */
-export function Puesto({ role }: { role: string }) {
+export function Puesto({ permissions }: { permissions: Permission[] }) {
   const [events, setEvents] = useState<SaleEvent[]>();
   const [eventId, setEventId] = useState('');
   const [mine, setMine] = useState<Mine>();
@@ -46,7 +47,7 @@ export function Puesto({ role }: { role: string }) {
   const nonce = useRef(crypto.randomUUID());
   const [confirm, setConfirm] = useState<ConfirmSpec>();
   const [tries, setTries] = useState(0);
-  const canCourtesy = role === 'supervisor' || role === 'admin';
+  const canCourtesy = permissions.includes('sale.courtesy');
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: tries solo existe para forzar el reintento
   useEffect(() => {

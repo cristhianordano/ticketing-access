@@ -1,4 +1,5 @@
-import { and, eq, ilike, or, sql } from 'drizzle-orm';
+import { normalizeDocument } from '@acceso/contracts';
+import { and, eq, ilike, inArray, or, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { type Db, type Tx, withTenant } from '../../db/client';
 import { cashShift, order, presence, rate, refund, sector, ticket } from '../../db/schema';
@@ -37,6 +38,10 @@ export async function voidTicket(db: Db, i: VoidInput): Promise<{ ticketId: stri
   const reason = needReason(i.reason);
   return withTenant(db, i.organizerId, async (tx) => {
     const t = await lockEditable(tx, i.ticketId);
+    // Separación de funciones: quien cobró no anula (es la vía clásica para quedarse con el efectivo).
+    const [sold] = await tx.select({ sellerId: order.sellerId }).from(order).where(eq(order.id, t.orderId));
+    if (sold?.sellerId === i.actorId)
+      throw new DomainError('FORBIDDEN', 'No puede anular una venta que usted mismo hizo. Pídalo a otro supervisor o administrador.');
     await tx.update(ticket).set({ status: 'void', voidReason: reason, updatedAt: new Date() }).where(eq(ticket.id, t.id));
     await tx
       .update(rate)
@@ -98,7 +103,7 @@ export async function reissueTicket(
   const reason = needReason(i.reason);
   return withTenant(db, i.organizerId, async (tx) => {
     const t = await lockEditable(tx, i.ticketId);
-    if (t.holderDocument !== i.holderDocument.trim())
+    if (normalizeDocument(t.holderDocument) !== normalizeDocument(i.holderDocument))
       throw new DomainError('FORBIDDEN', 'El documento no coincide con el titular de la entrada');
     const revision = await bumpRevision(tx, t.id, t.revision, {});
     await record(tx, {
@@ -164,7 +169,11 @@ export interface TicketHit {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Búsqueda para soporte: por documento exacto, número de entrada u orden, o parte del nombre. */
-export async function searchTickets(db: Db, i: { organizerId: string; q: string; eventId?: string }): Promise<TicketHit[]> {
+export async function searchTickets(
+  db: Db,
+  /** `eventIds`: límite de lo que puede ver quien busca. */
+  i: { organizerId: string; q: string; eventId?: string; eventIds?: string[] },
+): Promise<TicketHit[]> {
   const q = i.q.trim();
   if (q.length < 3) throw new DomainError('INVALID_REQUEST', 'Escriba al menos 3 caracteres');
   const like = `%${q.replace(/[\\%_]/g, '\\$&')}%`;
@@ -177,8 +186,9 @@ export async function searchTickets(db: Db, i: { organizerId: string; q: string;
       .where(
         and(
           i.eventId ? eq(ticket.eventId, i.eventId) : undefined,
+          i.eventIds ? inArray(ticket.eventId, i.eventIds) : undefined,
           or(
-            eq(ticket.holderDocument, q),
+            eq(ticket.holderDocument, normalizeDocument(q)),
             ilike(ticket.holderName, like),
             UUID.test(q) ? or(eq(ticket.id, q), eq(ticket.orderId, q)) : undefined,
           ),

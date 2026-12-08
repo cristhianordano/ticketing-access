@@ -382,3 +382,195 @@ export function setSectorPolicy(db: Db, c: Ctx, eventId: string, sectorId: strin
     return { eventId, sectorId, requireDocument };
   });
 }
+
+// ---------- corregir y borrar ----------
+// Regla: se borra solo lo que no tiene ventas ni ingresos. Las claves foráneas de la base son la última barrera.
+
+const inUse = (message: string) => new DomainError('INVALID_REQUEST', message);
+
+/** Convierte el rechazo de la base ("todavía hay algo que apunta a esto") en un mensaje claro. */
+async function unlessUsed<T>(message: string, fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (e) {
+    const code = (e as { cause?: { code?: string } }).cause?.code ?? (e as { code?: string }).code;
+    if (code === '23503') throw inUse(message);
+    throw e;
+  }
+}
+
+export function updateVenue(db: Db, c: Ctx, venueId: string, i: { name: string; address?: string }) {
+  return withTenant(db, c.organizerId, async (tx) => {
+    const [v] = await tx.select().from(venue).where(eq(venue.id, venueId));
+    if (!v) throw missing('La sede');
+    await tx
+      .update(venue)
+      .set({ name: i.name, address: i.address ?? null })
+      .where(eq(venue.id, venueId));
+    await record(tx, { ...c, action: 'venue.updated', entity: 'venue', entityId: venueId, before: { name: v.name }, after: i });
+    return { id: venueId };
+  });
+}
+
+export function deleteVenue(db: Db, c: Ctx, venueId: string) {
+  const message = 'La sede ya se usa en un evento o en una puerta con ingresos: no se puede borrar';
+  return unlessUsed(message, () =>
+    withTenant(db, c.organizerId, async (tx) => {
+      const [v] = await tx.select().from(venue).where(eq(venue.id, venueId));
+      if (!v) throw missing('La sede');
+      const [used] = await tx.select({ id: event.id }).from(event).where(eq(event.venueId, venueId)).limit(1);
+      if (used) throw inUse('La sede tiene eventos: no se puede borrar');
+      const points = (await tx.select({ id: checkpoint.id }).from(checkpoint).where(eq(checkpoint.venueId, venueId))).map((p) => p.id);
+      if (points.length) {
+        await tx.delete(checkpointSector).where(inArray(checkpointSector.checkpointId, points));
+        await tx.delete(checkpoint).where(inArray(checkpoint.id, points));
+      }
+      await tx.delete(sector).where(eq(sector.venueId, venueId));
+      await tx.delete(venue).where(eq(venue.id, venueId));
+      await record(tx, { ...c, action: 'venue.deleted', entity: 'venue', entityId: venueId, before: { name: v.name } });
+      return { id: venueId };
+    }),
+  );
+}
+
+export function updateSector(db: Db, c: Ctx, sectorId: string, i: { name: string; capacity: number }) {
+  return withTenant(db, c.organizerId, async (tx) => {
+    const [s] = await tx.select().from(sector).where(eq(sector.id, sectorId)).for('update');
+    if (!s) throw missing('El sector');
+    if (i.capacity !== s.capacity) {
+      const used = await tx.execute<{ sold: number; assigned: number }>(sql`
+        select coalesce(sum(sold), 0)::int as sold,
+               coalesce((select max(total) from (select sum(quota) as total from catalog.rate where sector_id = ${sectorId} group by event_id) q), 0)::int as assigned
+        from catalog.rate where sector_id = ${sectorId}`);
+      const { sold = 0, assigned = 0 } = used.rows[0] ?? {};
+      if (sold > 0) throw inUse('Ya hay entradas vendidas en este sector: solo se puede cambiar el nombre');
+      if (i.capacity < assigned) throw inUse(`Hay ${assigned} lugares asignados en tarifas: la capacidad no puede ser menor`);
+    }
+    await tx.update(sector).set({ name: i.name, capacity: i.capacity }).where(eq(sector.id, sectorId));
+    await record(tx, {
+      ...c,
+      action: 'sector.updated',
+      entity: 'sector',
+      entityId: sectorId,
+      before: { name: s.name, capacity: s.capacity },
+      after: i,
+    });
+    return { id: sectorId };
+  });
+}
+
+export function deleteSector(db: Db, c: Ctx, sectorId: string) {
+  return unlessUsed('El sector tiene tarifas o entradas: no se puede borrar', () =>
+    withTenant(db, c.organizerId, async (tx) => {
+      const [s] = await tx.select().from(sector).where(eq(sector.id, sectorId));
+      if (!s) throw missing('El sector');
+      // Una puerta sin sectores no dejaría pasar a nadie.
+      const alone = await tx.execute<{ name: string }>(sql`
+        select p.name from catalog.checkpoint p
+        join catalog.checkpoint_sector l on l.checkpoint_id = p.id
+        group by p.id, p.name having count(*) = 1 and bool_and(l.sector_id = ${sectorId})`);
+      if (alone.rows[0]) throw inUse(`La puerta ${alone.rows[0].name} solo acepta este sector: cámbiela primero`);
+      await tx.delete(checkpointSector).where(eq(checkpointSector.sectorId, sectorId));
+      await tx.delete(eventSector).where(eq(eventSector.sectorId, sectorId));
+      await tx.delete(sector).where(eq(sector.id, sectorId));
+      await record(tx, { ...c, action: 'sector.deleted', entity: 'sector', entityId: sectorId, before: { name: s.name } });
+      return { id: sectorId };
+    }),
+  );
+}
+
+export function deleteCheckpoint(db: Db, c: Ctx, checkpointId: string) {
+  return unlessUsed('La puerta ya registró ingresos: no se puede borrar', () =>
+    withTenant(db, c.organizerId, async (tx) => {
+      const [cp] = await tx.select().from(checkpoint).where(eq(checkpoint.id, checkpointId));
+      if (!cp) throw missing('La puerta');
+      await tx.delete(checkpointSector).where(eq(checkpointSector.checkpointId, checkpointId));
+      await tx.delete(checkpoint).where(eq(checkpoint.id, checkpointId));
+      await record(tx, { ...c, action: 'checkpoint.deleted', entity: 'checkpoint', entityId: checkpointId, before: { name: cp.name } });
+      return { id: checkpointId };
+    }),
+  );
+}
+
+/** La fecha de un evento, solo si todavía no se vendió ninguna entrada que la incluya. */
+async function unsoldSession(tx: Tx, eventId: string, sessionId: string) {
+  const [s] = await tx
+    .select()
+    .from(eventSession)
+    .where(and(eq(eventSession.id, sessionId), eq(eventSession.eventId, eventId)));
+  if (!s) throw missing('La fecha');
+  const bit = 1 << s.idx;
+  const sold = await tx.execute(sql`
+    select 1 from tickets.ticket where event_id = ${eventId} and (session_mask & ${bit}) <> 0
+    union all
+    select 1 from tickets.physical_ticket p join catalog.rate r on r.id = p.rate_id
+    where p.event_id = ${eventId} and (r.session_mask & ${bit}) <> 0
+    limit 1`);
+  if (sold.rows.length) throw inUse('Ya hay entradas para esta fecha: no se puede cambiar ni borrar');
+  return { s, bit };
+}
+
+export function updateSession(db: Db, c: Ctx, eventId: string, sessionId: string, i: { startsAt: string; endsAt: string }) {
+  checkSessions([i]);
+  return withTenant(db, c.organizerId, async (tx) => {
+    const { s } = await unsoldSession(tx, eventId, sessionId);
+    await tx
+      .update(eventSession)
+      .set({ startsAt: date(i.startsAt), endsAt: date(i.endsAt) })
+      .where(eq(eventSession.id, sessionId));
+    await record(tx, {
+      ...c,
+      action: 'session.updated',
+      entity: 'event_session',
+      entityId: sessionId,
+      before: { startsAt: s.startsAt, endsAt: s.endsAt },
+      after: i,
+    });
+    return { id: sessionId };
+  });
+}
+
+export function deleteSession(db: Db, c: Ctx, eventId: string, sessionId: string) {
+  return unlessUsed('La fecha ya registró ingresos: no se puede borrar', () =>
+    withTenant(db, c.organizerId, async (tx) => {
+      const { s, bit } = await unsoldSession(tx, eventId, sessionId);
+      const all = await tx.select({ id: eventSession.id }).from(eventSession).where(eq(eventSession.eventId, eventId));
+      if (all.length === 1) throw inUse('El evento necesita al menos una fecha');
+      const [only] = await tx
+        .select({ id: rate.id })
+        .from(rate)
+        .where(and(eq(rate.eventId, eventId), eq(rate.sessionMask, bit)))
+        .limit(1);
+      if (only) throw inUse('Hay tarifas que valen solo para esta fecha: bórrelas primero');
+      await tx
+        .update(rate)
+        .set({ sessionMask: sql`${rate.sessionMask} & ~${bit}::int` })
+        .where(eq(rate.eventId, eventId));
+      await tx.delete(eventSession).where(eq(eventSession.id, sessionId));
+      await record(tx, { ...c, action: 'session.deleted', entity: 'event_session', entityId: sessionId, before: { startsAt: s.startsAt } });
+      return { id: sessionId };
+    }),
+  );
+}
+
+export function deleteRate(db: Db, c: Ctx, rateId: string) {
+  return unlessUsed('La tarifa tiene entradas o lotes impresos: no se puede borrar', () =>
+    withTenant(db, c.organizerId, async (tx) => {
+      const [r] = await tx.select().from(rate).where(eq(rate.id, rateId)).for('update');
+      if (!r) throw missing('La tarifa');
+      if (r.sold > 0) throw inUse('La tarifa ya tiene entradas vendidas: no se puede borrar');
+      const [e] = await tx.select({ status: event.status }).from(event).where(eq(event.id, r.eventId));
+      const others = await tx.select({ id: rate.id }).from(rate).where(eq(rate.eventId, r.eventId));
+      if (e?.status === 'on_sale' && others.length === 1) throw inUse('El evento está a la venta y es su única tarifa');
+      await tx.delete(rate).where(eq(rate.id, rateId));
+      await record(tx, {
+        ...c,
+        action: 'rate.deleted',
+        entity: 'rate',
+        entityId: rateId,
+        before: { stage: r.stage, price: r.price, quota: r.quota },
+      });
+      return { id: rateId };
+    }),
+  );
+}

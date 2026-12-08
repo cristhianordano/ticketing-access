@@ -13,7 +13,7 @@ const secrets = new Map<string, Uint8Array>();
 
 beforeAll(async () => {
   t = await startTestDb();
-  app = await buildApp({ db: t.db, keys: { secretKey: (org) => secrets.get(org) }, loginRateMax: 1000 });
+  app = await buildApp({ devLogin: true, db: t.db, keys: { secretKey: (org) => secrets.get(org) }, loginRateMax: 1000 });
 });
 afterAll(async () => {
   await app.close();
@@ -75,7 +75,7 @@ describe('sesión', () => {
     expect(cashier.res.statusCode).toBe(200);
     expect((await app.inject({ method: 'GET', url: '/v1/auth/me', headers: auth(cashier.token) })).json()).toMatchObject({
       name: 'Caja 1',
-      role: 'cashier',
+      grants: [{ role: 'cashier', eventId: null }],
     });
 
     const cookie = cashier.res.cookies.find((c) => c.name === 'session');
@@ -145,7 +145,7 @@ describe('sesión', () => {
   });
 
   it('frena la fuerza bruta de un PIN', async () => {
-    const limited = await buildApp({ db: t.db, keys: { secretKey: () => undefined }, loginRateMax: 3 });
+    const limited = await buildApp({ devLogin: true, db: t.db, keys: { secretKey: () => undefined }, loginRateMax: 3 });
     const w = await world();
     const attempt = () =>
       limited.inject({ method: 'POST', url: '/v1/auth/login', payload: { organizer: w.slug, document: DOCS.gate, secret: '0000' } });
@@ -400,6 +400,8 @@ describe('sincronización de la app de puerta', () => {
     expect(snapRes.statusCode, snapRes.body).toBe(200);
     const snap = snapRes.json();
     expect(snap.tickets).toHaveLength(2); // la Puerta 1 acepta General y VIP
+    expect(Object.values(snap.sectorNames)).toContain('VIP');
+    expect(snap.sectorGates[w.generalSectorId].length).toBeGreaterThan(0);
     expect(snap.tickets.find((t: { holderName: string }) => t.holderName === 'Vera VIP')).toMatchObject({
       documentLast3: '123',
       status: 'issued',
@@ -572,6 +574,20 @@ describe('pantallas: catálogo, contexto de puerta e ingreso manual', () => {
     catalog = (await get(cashier.token, '/v1/catalog/sale')).json().events[0];
     expect(catalog.rates.some((r: { id: string }) => r.id === w.generalRateId)).toBe(false);
     expect((await get((await loginAs(w, 'gate')).token, '/v1/catalog/sale')).statusCode).toBe(403);
+  });
+
+  it('autocompleta el nombre por cédula, con o sin puntos, solo para quien vende', async () => {
+    const w = await world();
+    const cashier = await loginAs(w, 'cashier');
+    await openShift(cashier.token);
+    const person = { name: 'Juan Manuel', document: '4.560.099' };
+    const body = saleBody(w);
+    await sale(cashier.token, { ...body, buyer: person, items: body.items.map((i) => ({ ...i, holders: i.holders.map(() => person) })) });
+    const lookup = async (token: string, document: string) => post(token, '/v1/sales/buyer-lookup', { eventId: w.eventId, document });
+    expect((await lookup(cashier.token, '4560099')).json()).toEqual({ name: 'Juan Manuel' });
+    expect((await lookup(cashier.token, '4.560.099')).json()).toEqual({ name: 'Juan Manuel' });
+    expect((await lookup(cashier.token, '1234567')).json()).toEqual({ name: null });
+    expect((await lookup((await loginAs(w, 'gate')).token, '4560099')).statusCode).toBe(403);
   });
 
   it('el contexto de puerta lista eventos abiertos con sus sesiones y puertas', async () => {

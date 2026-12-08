@@ -53,13 +53,13 @@ instalarla **una vez en cada equipo**. Se descarga desde **https://192.168.100.6
 
 Ingresar a https://192.168.100.67:8443/ con el administrador (organizador `demo`, documento `100`, clave `admin-demo`).
 
-1. **Cambiar las claves de demostración (hacerlo antes de usar datos reales).** *Usuarios* → crear su propio administrador → salir → entrar con él → desactivar el administrador `100`. Reiniciar la clave de los demás.
+1. **Antes de usar datos reales, entrar con Google** ([ACCESO.md](ACCESO.md)): hace falta un dominio, invitar al primer administrador y poner `AUTH_DEV_LOGIN=false`. Un piloto en red local con IP usa el acceso de desarrollo y las claves de demostración, solo con datos de prueba.
 2. **Sedes**: la demostración ya trae "Estadio Demo" con General (5.000) y VIP (200), y dos puertas. Para probar un caso propio: crear una sede, sus sectores y puertas indicando qué sectores acepta cada una.
 3. **Eventos → Nuevo evento**: nombre, sede, máximo de entradas por documento y la fecha de hoy.
 4. **Agregar tarifa** por sector (precio, cupo). Para ver el precio por etapas, crear dos tarifas del mismo sector (por ejemplo "Preventa" y "General").
 5. En *Control de documento en la puerta*, marcar **VIP: pedir documento** (se probará en el ensayo).
 6. **Poner a la venta.**
-7. **Usuarios**: crear un cajero, un supervisor, un soporte y **un usuario de puerta por cada operario** (PIN de 4 a 8 números). Las cuentas de personal eventual pueden llevar fecha de vencimiento.
+7. **Usuarios**: invitar un cajero, un supervisor, un soporte y a cada operario de puerta, con su correo de Google. El personal eventual puede llevar fecha de vencimiento. (En el piloto de red local se usan los usuarios de demostración.)
 
 ## 3. Vender e imprimir las entradas del ensayo
 
@@ -74,7 +74,7 @@ Entrar como **cajero** → *Caja* → abrir turno con el efectivo inicial (anota
 
 En cada celular: abrir **https://192.168.100.67:8443/puerta/**.
 
-1. Iniciar sesión (organizador `demo`, documento y PIN del operario; en la demostración `300` / `1234`).
+1. Iniciar sesión (con Google, o con el acceso de desarrollo: organizador `demo`, `300` / `1234`) y crear el PIN del celular.
 2. Elegir **evento, fecha y puerta** → *Descargar y empezar*. Permitir la cámara cuando lo pida.
 3. **Instalar como app**: Android (Chrome) menú ⋮ → *Instalar aplicación*; iPhone (Safari) Compartir → *Agregar a pantalla de inicio*. Abrir desde el ícono.
 4. **Prueba obligatoria antes de empezar:** activar el *modo avión*, cerrar la app y volver a abrirla. Tiene que abrir directo en el escáner con el nombre de la puerta. Si no abre, el certificado no está bien instalado (paso 1.4).
@@ -139,7 +139,7 @@ de celular con brillo bajo; entrada sostenida a 20 y a 40 cm; **20 personas segu
 | La app no abre sin internet | El certificado no está instalado, así que el navegador no guarda la app | Instalar el certificado (1.4), volver a abrir con internet una vez y reintentar |
 | Dice "Sin conexión" aunque hay wifi | No llega al servidor | Revisar la wifi y que la PC esté encendida con Docker |
 | "Sesión vencida" | La sesión dura 12 horas | Volver a iniciar sesión: lo pendiente no se pierde |
-| Olvidé la clave del administrador | | Otro administrador la reinicia en *Usuarios*. Si no hay otro: ver `README.md` (sembrar de nuevo) |
+| El administrador perdió el acceso | | Otro administrador le genera un enlace nuevo en *Usuarios*. Si no hay otro: `identity:invite-admin` ([ACCESO.md](ACCESO.md)) |
 
 ## 8. Apagar, reiniciar y respaldar
 

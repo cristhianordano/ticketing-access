@@ -8,7 +8,7 @@ let app: FastifyInstance;
 
 beforeAll(async () => {
   t = await startTestDb();
-  app = await buildApp({ db: t.db, keys: { secretKey: () => undefined }, loginRateMax: 1000 });
+  app = await buildApp({ devLogin: true, db: t.db, keys: { secretKey: () => undefined }, loginRateMax: 1000 });
 });
 afterAll(async () => {
   await app.close();

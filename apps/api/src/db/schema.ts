@@ -71,8 +71,12 @@ export const appUser = identity.table(
     id: id(),
     organizerId: organizerId().references(() => organizer.id),
     name: text('name').notNull(),
-    document: text('document').notNull(),
-    role: text('role').notNull(),
+    /** Documento de identidad. Solo es el usuario de acceso en desarrollo; con Google puede faltar. */
+    document: text('document'),
+    /** Correo invitado, en minúsculas. */
+    email: text('email'),
+    /** Identificador estable de la cuenta de Google. Vacío hasta que se acepta la invitación. */
+    googleSub: text('google_sub'),
     passwordHash: text('password_hash'),
     pinHash: text('pin_hash'),
     active: boolean('active').notNull().default(true),
@@ -82,7 +86,32 @@ export const appUser = identity.table(
   },
   (t) => [
     unique('app_user_org_document_uq').on(t.organizerId, t.document),
-    check('app_user_role_ck', sql`${t.role} in ('admin','cashier','gate','supervisor','support','auditor','external_organizer')`),
+    unique('app_user_org_email_uq').on(t.organizerId, t.email),
+    unique('app_user_org_google_uq').on(t.organizerId, t.googleSub),
+  ],
+);
+
+/** Un rol en todo el organizador (sin evento) o en un evento, con vencimiento opcional. Revocar no borra. */
+export const roleAssignment = identity.table(
+  'role_assignment',
+  {
+    id: id(),
+    organizerId: organizerId().references(() => organizer.id),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => appUser.id),
+    role: text('role').notNull(),
+    /** Vacío = todo el organizador. La referencia al evento se declara en la migración (evento se define más abajo). */
+    eventId: uuid('event_id'),
+    expiresAt: ts('expires_at'),
+    grantedBy: uuid('granted_by').references(() => appUser.id),
+    revokedAt: ts('revoked_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('role_assignment_user_idx').on(t.userId),
+    check('role_assignment_role_ck', sql`${t.role} in ('admin','cashier','gate','supervisor','support','auditor','external_organizer')`),
+    check('role_assignment_external_ck', sql`${t.role} <> 'external_organizer' or ${t.eventId} is not null`),
   ],
 );
 
@@ -96,6 +125,10 @@ export const session = identity.table(
       .notNull()
       .references(() => appUser.id),
     tokenHash: bytea('token_hash').notNull().unique(),
+    /** 'google' o 'password' (solo desarrollo). */
+    authMethod: text('auth_method').notNull().default('password'),
+    /** Celular al que quedó atada la sesión: sus peticiones deben ir firmadas. */
+    deviceId: uuid('device_id'),
     createdAt: createdAt(),
     expiresAt: ts('expires_at').notNull(),
     revokedAt: ts('revoked_at'),
@@ -103,10 +136,30 @@ export const session = identity.table(
   (t) => [index('session_user_idx').on(t.userId)],
 );
 
+/** Enlace de un solo uso para vincular una cuenta de Google. Solo se guarda su hash. */
+export const invitation = identity.table(
+  'invitation',
+  {
+    id: id(),
+    organizerId: organizerId().references(() => organizer.id),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => appUser.id),
+    tokenHash: bytea('token_hash').notNull().unique(),
+    expiresAt: ts('expires_at').notNull(),
+    usedAt: ts('used_at'),
+    createdBy: uuid('created_by').references(() => appUser.id),
+    createdAt: createdAt(),
+  },
+  (t) => [index('invitation_user_idx').on(t.userId)],
+);
+
 export const device = identity.table('device', {
   id: id(),
   organizerId: organizerId().references(() => organizer.id),
   label: text('label').notNull(),
+  /** Clave pública del celular (JWK, ECDSA P-256). La privada no sale del equipo. */
+  publicKey: jsonb('public_key'),
   status: text('status').notNull().default('active'),
   lastSyncAt: ts('last_sync_at'),
   appVersion: text('app_version'),

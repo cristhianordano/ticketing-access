@@ -1,6 +1,6 @@
 import { and, eq, gte, inArray, sql } from 'drizzle-orm';
 import { type Db, type Tx, withTenant } from '../../db/client';
-import { checkpoint, checkpointSector, event, eventSector, eventSession, presence, signingKey, ticket } from '../../db/schema';
+import { checkpoint, checkpointSector, event, eventSector, eventSession, presence, sector, signingKey, ticket } from '../../db/schema';
 import { DomainError } from '../../errors';
 
 // Los celulares piden "lo que cambió desde X". Para no perder cambios de transacciones que terminan tarde se retrocede este
@@ -36,6 +36,10 @@ export interface Snapshot extends SyncPayload {
   publicKeys: { keyId: number; publicKey: string }[];
   /** Sectores de este punto donde el evento exige comprobar el documento. */
   requireDocumentSectorIds: string[];
+  /** id de sector → nombre, de toda la sede: placa y "Entrada VIP" también sin conexión. */
+  sectorNames: Record<string, string>;
+  /** id de sector → nombres de las puertas que lo aceptan, para indicar adónde ir. */
+  sectorGates: Record<string, string[]>;
 }
 
 async function context(tx: Tx, i: { checkpointId: string; sessionId: string }) {
@@ -103,8 +107,22 @@ export function snapshot(db: Db, i: { organizerId: string; checkpointId: string;
       .select({ sectorId: eventSector.sectorId })
       .from(eventSector)
       .where(and(eq(eventSector.eventId, ctx.session.s.eventId), eq(eventSector.requireDocument, true)));
+    const names = await tx.select({ id: sector.id, name: sector.name }).from(sector).where(eq(sector.venueId, ctx.cp.venueId));
+    const gates = await tx
+      .select({ sectorId: checkpointSector.sectorId, name: checkpoint.name })
+      .from(checkpointSector)
+      .innerJoin(checkpoint, eq(checkpoint.id, checkpointSector.checkpointId))
+      .where(and(eq(checkpoint.venueId, ctx.cp.venueId), eq(checkpoint.kind, 'gate')))
+      .orderBy(checkpoint.name);
+    const sectorGates: Record<string, string[]> = {};
+    for (const g of gates) {
+      sectorGates[g.sectorId] ??= [];
+      sectorGates[g.sectorId]?.push(g.name);
+    }
     return {
       ...(await payload(tx, ctx)),
+      sectorNames: Object.fromEntries(names.map((s) => [s.id, s.name])),
+      sectorGates,
       session: {
         id: ctx.session.s.id,
         idx: ctx.session.s.idx,

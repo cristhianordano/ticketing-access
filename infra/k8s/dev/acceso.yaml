@@ -55,6 +55,15 @@ spec:
           command: ["node_modules/.bin/tsx", "src/db/migrate.ts"]
           env: [{ name: DATABASE_URL, value: "postgres://acceso:acceso_dev@db:5432/acceso" }]
 ---
+# Configuración del inicio de sesión (docs/ACCESO.md). Las credenciales de Google van en el Secret `google-oauth`,
+# que se crea a mano y no se versiona.
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: acceso-config, namespace: acceso }
+data:
+  PUBLIC_URL: "https://localhost:8443"
+  AUTH_DEV_LOGIN: "true"
+---
 apiVersion: v1
 kind: Service
 metadata: { name: api, namespace: acceso }
@@ -79,6 +88,9 @@ spec:
             - { name: DATABASE_URL, value: "postgres://acceso:acceso_dev@db:5432/acceso" }
             - { name: SIGNING_KEYS_FILE, value: /keys/signing-keys.json }
             - { name: PORT, value: "3000" }
+            - { name: GOOGLE_CLIENT_ID, valueFrom: { secretKeyRef: { name: google-oauth, key: client-id, optional: true } } }
+            - { name: GOOGLE_CLIENT_SECRET, valueFrom: { secretKeyRef: { name: google-oauth, key: client-secret, optional: true } } }
+          envFrom: [{ configMapRef: { name: acceso-config } }]
           ports: [{ containerPort: 3000 }]
           resources:
             requests: { cpu: 100m, memory: 256Mi }
