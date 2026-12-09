@@ -1,5 +1,6 @@
 import { SectorPlate } from '@acceso/design/SectorPlate';
 import { useCallback, useEffect, useState } from 'react';
+import { Confirm, type ConfirmSpec } from '../components/Confirm';
 import { Dialog } from '../components/Dialog';
 import { LoadError } from '../components/LoadError';
 import { Skeleton } from '../components/Skeleton';
@@ -80,6 +81,7 @@ function EventBatches({ eventId }: { eventId: string }) {
   const [error, setError] = useState('');
   const [creating, setCreating] = useState<RateRow>();
   const [printing, setPrinting] = useState('');
+  const [confirm, setConfirm] = useState<ConfirmSpec>();
   const [note, setNote] = useState<{ batchId: string; ok: boolean; text: string }>();
 
   const load = useCallback(async () => {
@@ -165,7 +167,22 @@ function EventBatches({ eventId }: { eventId: string }) {
                   <button
                     type="button"
                     disabled={printing !== ''}
-                    onClick={() => reprint(b.batchId)}
+                    onClick={() =>
+                      setConfirm({
+                        title: 'Reimprimir lote',
+                        label: `Imprimir ${fmtInt(b.available)}`,
+                        body: (
+                          <>
+                            <p>
+                              Etiquetas a imprimir: {fmtInt(b.available)}, las que siguen en bodega del lote N.º {b.firstNumber}–
+                              {b.lastNumber}.
+                            </p>
+                            <p className="muted">Son copias con el mismo QR: no deje circular dos juegos del mismo número.</p>
+                          </>
+                        ),
+                        onConfirm: () => reprint(b.batchId),
+                      })
+                    }
                     aria-label={`Reimprimir ${b.firstNumber} a ${b.lastNumber}`}
                   >
                     {printing === b.batchId ? 'Enviando…' : 'Reimprimir'}
@@ -176,6 +193,8 @@ function EventBatches({ eventId }: { eventId: string }) {
           </ul>
         </article>
       )}
+
+      {confirm && <Confirm spec={confirm} onClose={() => setConfirm(undefined)} />}
 
       {creating && (
         <NewBatch

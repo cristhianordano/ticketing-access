@@ -44,7 +44,7 @@ const ago = (iso: string | null, now: number) => {
   return s < 60 ? `hace ${s} s` : s < 3600 ? `hace ${Math.round(s / 60)} min` : `hace ${Math.round(s / 3600)} h`;
 };
 
-export function Live() {
+export function Live({ onFind }: { onFind?: (name: string) => void }) {
   const [ids, setIds] = useState<{ eventId: string; sessionId: string }>();
   const [stats, setStats] = useState<Stats>();
   const [error, setError] = useState('');
@@ -107,12 +107,20 @@ export function Live() {
         </p>
       )}
       {!stats && !error && ids?.sessionId && <Skeleton />}
-      {stats && <Board stats={stats} age={clock - seen} failed={error !== ''} />}
+      {stats && <Board stats={stats} age={clock - seen} failed={error !== ''} onFind={onFind} />}
     </section>
   );
 }
 
-function Board({ stats, age, failed }: { stats: Stats; age: number; failed: boolean }) {
+function Board({ stats, age, failed, onFind }: { stats: Stats; age: number; failed: boolean; onFind?: (name: string) => void }) {
+  const who = (name: string) =>
+    onFind ? (
+      <button type="button" className="link" onClick={() => onFind(name)}>
+        {name}
+      </button>
+    ) : (
+      <strong>{name}</strong>
+    );
   const stale = failed || age > STALE_MS;
   // Hora del servidor más lo que pasó desde que contestó.
   const now = Date.parse(stats.at) + Math.max(0, age);
@@ -214,7 +222,7 @@ function Board({ stats, age, failed }: { stats: Stats; age: number; failed: bool
                 <ul className="alerts">
                   {stats.conflicts.map((c) => (
                     <li key={`${c.ticketId}${c.laterAt}`}>
-                      <strong>{c.holder}</strong> · {c.firstCheckpoint} {time(c.firstAt)} y {c.laterCheckpoint} {time(c.laterAt)}
+                      {who(c.holder)} · {c.firstCheckpoint} {time(c.firstAt)} y {c.laterCheckpoint} {time(c.laterAt)}
                     </li>
                   ))}
                 </ul>
@@ -226,7 +234,7 @@ function Board({ stats, age, failed }: { stats: Stats; age: number; failed: bool
                 <ul className="alerts">
                   {[...repeated.values()].map((r) => (
                     <li key={`${r.holder}${r.checkpoint}`}>
-                      <strong>{r.holder}</strong> · {r.checkpoint} {time(r.at)}
+                      {who(r.holder)} · {r.checkpoint} {time(r.at)}
                       {r.times > 1 ? ` · ${r.times} veces` : ''}
                     </li>
                   ))}

@@ -107,6 +107,8 @@ export function App() {
   // La venta a medio cargar vive aquí para no perderse al cambiar de pantalla.
   // También en sessionStorage, para que recargar la página no la borre.
   const saleMemory = useRef<SaleMemory>(loadSale());
+  // Persona que se tocó en una alerta: Buscar entradas arranca con ella.
+  const [find, setFind] = useState('');
   const [selling, setSelling] = useState(false);
 
   // Redibuja las placas cuando llegan los colores elegidos.
@@ -288,8 +290,21 @@ export function App() {
             {tab === 'shift' && seller && (
               <Shift permissions={user.permissions} shift={shift} unverified={shiftUnverified} onChange={loadShift} />
             )}
-            {tab === 'support' && tabs.includes('support') && <Support permissions={user.permissions} />}
-            {tab === 'live' && tabs.includes('live') && <Live />}
+            {tab === 'support' && tabs.includes('support') && (
+              <Support permissions={user.permissions} initial={find} onUsed={() => setFind('')} />
+            )}
+            {tab === 'live' && tabs.includes('live') && (
+              <Live
+                onFind={
+                  tabs.includes('support')
+                    ? (name) => {
+                        setFind(name);
+                        setTab('support');
+                      }
+                    : undefined
+                }
+              />
+            )}
             {tab === 'reports' && tabs.includes('reports') && <Reports permissions={user.permissions} />}
             {tab === 'events' && tabs.includes('events') && <Events />}
             {tab === 'venues' && tabs.includes('venues') && <Venues />}

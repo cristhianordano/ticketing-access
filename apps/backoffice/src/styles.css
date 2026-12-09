@@ -2512,3 +2512,12 @@ h2.sb-heading {
     font-size: var(--fs-2xl);
   }
 }
+
+/* En escritorio los resultados van en columnas: una sola tarjeta de lado a lado quedaba casi vacía. */
+@media (min-width: 961px) {
+  .results:has(> .hit) {
+    grid-template-columns: repeat(auto-fill, minmax(24rem, 1fr));
+    gap: var(--s3);
+    align-items: start;
+  }
+}

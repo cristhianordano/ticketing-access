@@ -24,8 +24,8 @@ interface Hit {
 }
 type Action = { kind: 'reissue' | 'rename' | 'void'; hit: Hit };
 
-export function Support({ permissions }: { permissions: Permission[] }) {
-  const [q, setQ] = useState('');
+export function Support({ permissions, initial = '', onUsed }: { permissions: Permission[]; initial?: string; onUsed?: () => void }) {
+  const [q, setQ] = useState(initial);
   const [hits, setHits] = useState<Hit[]>();
   const [error, setError] = useState('');
   const [action, setAction] = useState<Action | null>(null);
@@ -46,12 +46,22 @@ export function Support({ permissions }: { permissions: Permission[] }) {
     setSearching(true);
     try {
       const found = (await api<{ tickets: Hit[] }>(`/v1/tickets/search?q=${encodeURIComponent(q.trim())}`, { timeoutMs: 15_000 })).tickets;
-      if (turn === latest.current) setHits(found);
+      // Primero las que todavía se pueden tocar; al final las usadas y anuladas.
+      const spent = (h: Hit) => (h.status === 'void' || h.enteredAt ? 1 : 0);
+      if (turn === latest.current) setHits(found.sort((a, b) => spent(a) - spent(b)));
     } catch (err) {
       if (turn === latest.current) setError(errText(err));
     }
     if (turn === latest.current) setSearching(false);
   }
+
+  // Si se llegó desde una alerta, se busca sin tener que tocar nada.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: solo al abrir la pantalla
+  useEffect(() => {
+    if (!initial) return;
+    void search();
+    onUsed?.();
+  }, []);
 
   return (
     <section className="stack">
@@ -94,7 +104,12 @@ export function Support({ permissions }: { permissions: Permission[] }) {
                     <strong>{h.holderName || 'Sin nombre'}</strong>
                     <div>
                       {h.sectorName}
-                      {h.holderDocument && ` · doc. ${h.holderDocument}`}
+                      {h.holderDocument && (
+                        <>
+                          {' · doc. '}
+                          <strong>{h.holderDocument}</strong>
+                        </>
+                      )}
                     </div>
                     <div className="muted">
                       {h.eventName}
