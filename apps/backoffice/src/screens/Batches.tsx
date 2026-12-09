@@ -174,7 +174,7 @@ function EventBatches({ eventId }: { eventId: string }) {
                         body: (
                           <>
                             <p>
-                              Salen {fmtInt(b.available)} etiquetas en bodega del lote N.º {b.firstNumber}–{b.lastNumber}.
+                              Etiquetas a imprimir: {fmtInt(b.available)}, las que siguen en bodega del lote N.º {b.firstNumber}–{b.lastNumber}.
                             </p>
                             <p className="muted">Son copias con el mismo QR: no deje circular dos juegos del mismo número.</p>
                           </>
