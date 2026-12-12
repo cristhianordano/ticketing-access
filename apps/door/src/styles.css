@@ -310,6 +310,14 @@
   background: var(--door-bad);
   color: var(--door-ink);
 }
+/* Falla del sistema: ni verde, ni rojo, ni amarillo. Fondo oscuro con marco, para no leerse como decisión. */
+.result.fault,
+.result.fault:hover:not(:disabled),
+.result.fault:focus-visible {
+  background: var(--door-warn-ink);
+  color: var(--door-ink);
+  box-shadow: inset 0 0 0 8px var(--door-warn);
+}
 .result.warn,
 .result.warn:hover:not(:disabled),
 .result.warn:focus-visible {

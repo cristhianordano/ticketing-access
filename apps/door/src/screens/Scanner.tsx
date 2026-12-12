@@ -4,7 +4,7 @@ import { AuthError, NetworkError } from '../core/api';
 import type { Alert, LocalTicket } from '../core/db';
 import type { Gate, GateResult, Tone } from '../core/gate';
 import { db } from '../core/session';
-import { feedback, unlockAudio } from '../lib/feedback';
+import { fault, feedback, unlockAudio } from '../lib/feedback';
 import { useCamera } from '../lib/useCamera';
 
 const SYNC_EVERY_MS = 3000;
@@ -50,6 +50,8 @@ export function Scanner({
 
   const [reading, setReading] = useState(0);
   const [checking, setChecking] = useState(false);
+  /** Registrar el rechazo del documento falló: la pantalla de revisión se queda para reintentar. */
+  const [mismatchFailed, setMismatchFailed] = useState(false);
   // Un documento por revisar sobrevive a una recarga o a un bloqueo: la entrada ya quedó aceptada.
   useEffect(() => {
     void db.getMeta<GateResult>('review').then((r) => r && setResult(r));
@@ -60,7 +62,10 @@ export function Scanner({
   };
   const show = useCallback((r: GateResult) => {
     void (r.title === 'REVISE DOCUMENTO' ? db.setMeta('review', r) : db.meta.delete('review'));
-    feedback(r.tone);
+    // Una falla del sistema suena distinto: con el mismo tono que un aviso parecería "mire y decida".
+    if (r.code === 'error') fault();
+    else feedback(r.tone);
+    setMismatchFailed(false);
     setResult(r);
     setReading((n) => n + 1);
     clearTimeout(hideTimer.current);
@@ -86,14 +91,27 @@ export function Scanner({
         // Texto fijo por causa: el mensaje técnico del servidor no le sirve al operario y parece un rechazo del QR.
         const detail =
           e instanceof NetworkError
-            ? 'Sin conexión. Llame al supervisor.'
-            : 'No se pudo validar. Escanee de nuevo; si sigue, use Buscar o llame al supervisor.';
+            ? 'Esto necesita internet.\nLos QR se siguen validando en el celular.'
+            : 'No se registró nada.\nEscanee de nuevo; si sigue, use Buscar o llame al supervisor.';
         show({ tone: 'warn', code: 'error', title: 'NO SE PUDO VALIDAR', detail, offline: false });
       }
       void refresh();
     },
     [show, refresh, onAuthLost],
   );
+
+  /** El rechazo se anota en el celular: si falla, la entrada sigue aceptada y la revisión no se pierde. */
+  const rejectDocument = async (r: GateResult) => {
+    try {
+      show(await gate.mismatch(r));
+    } catch (e) {
+      if (e instanceof AuthError) return onAuthLost();
+      setMismatchFailed(true);
+      return;
+    }
+    void gate.sync().catch(() => {});
+    void refresh();
+  };
 
   const onCode = useCallback(
     async (code: string) => {
@@ -228,7 +246,8 @@ export function Scanner({
           key={reading}
           r={result}
           onClose={close}
-          onMismatch={() => void guarded(() => gate.mismatch(result).finally(() => void gate.sync().catch(() => {})))}
+          failed={mismatchFailed}
+          onMismatch={() => void rejectDocument(result)}
         />
       )}
       {panel === 'help' && <Help onClose={() => setPanel(null)} onLock={onLock} />}
@@ -255,7 +274,17 @@ export function Scanner({
   );
 }
 
-function ResultOverlay({ r, onClose, onMismatch }: { r: GateResult; onClose: () => void; onMismatch: () => void }) {
+function ResultOverlay({
+  r,
+  failed,
+  onClose,
+  onMismatch,
+}: {
+  r: GateResult;
+  failed: boolean;
+  onClose: () => void;
+  onMismatch: () => void;
+}) {
   // 'No coincide' deja a la persona afuera y no se deshace: pide un segundo toque.
   const [sure, setSure] = useState(false);
   const body = (
@@ -281,6 +310,7 @@ function ResultOverlay({ r, onClose, onMismatch }: { r: GateResult; onClose: () 
       <div className={`result ${r.tone}`} role="alertdialog" aria-label="Revise documento">
         {body}
         {blind && <span className="result-detail">{'Sin datos para comparar.\nPida la entrada y el documento.'}</span>}
+        {failed && <span className="result-detail">{'No se pudo registrar el rechazo.\nToque de nuevo; la persona no pasa.'}</span>}
         <div className="doc-answer">
           <button type="button" className="no" onClick={() => (sure ? onMismatch() : setSure(true))}>
             {sure ? 'Confirmar: no pasa' : blind ? 'No pasa' : 'No coincide'}
@@ -293,7 +323,7 @@ function ResultOverlay({ r, onClose, onMismatch }: { r: GateResult; onClose: () 
     );
   }
   return (
-    <button type="button" className={`result ${r.tone}`} onClick={onClose} aria-live="assertive">
+    <button type="button" className={`result ${r.code === 'error' ? 'fault' : r.tone}`} onClick={onClose} aria-live="assertive">
       {body}
       {r.tone !== 'ok' && <span className="result-next">Toque para seguir</span>}
     </button>
