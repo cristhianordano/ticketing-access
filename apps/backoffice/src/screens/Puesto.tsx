@@ -312,7 +312,7 @@ function Stand({ eventId, eventName, canCourtesy }: { eventId: string; eventName
               </p>
             )}
           </section>
-          {why && (
+          {why && !short && (
             <p className="error" role="status">
               {why}
             </p>

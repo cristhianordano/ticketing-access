@@ -10,7 +10,7 @@ import { useCamera } from '../lib/useCamera';
 const SYNC_EVERY_MS = 3000;
 const SAME_CODE_MS = 3000;
 
-type Panel = null | 'search' | 'alerts' | 'help';
+type Panel = null | 'search' | 'alerts' | 'help' | 'leave';
 
 export function Scanner({
   gate,
@@ -92,7 +92,7 @@ export function Scanner({
         const detail =
           e instanceof NetworkError
             ? 'Esto necesita internet.\nLos QR se siguen validando en el celular.'
-            : 'No se registró nada.\nEscanee de nuevo; si sigue, use Buscar o llame al supervisor.';
+            : 'No se pudo validar esta lectura.\nEscanee de nuevo; si sigue, use Buscar o llame al supervisor.';
         show({ tone: 'warn', code: 'error', title: 'NO SE PUDO VALIDAR', detail, offline: false });
       }
       void refresh();
@@ -106,6 +106,8 @@ export function Scanner({
       show(await gate.mismatch(r));
     } catch (e) {
       if (e instanceof AuthError) return onAuthLost();
+      // Sin sonido, quien mira a la persona y no al celular no se entera de que no quedó registrado.
+      fault();
       setMismatchFailed(true);
       return;
     }
@@ -182,14 +184,7 @@ export function Scanner({
             {cfg?.checkpointName}
             <span>{cfg?.eventName}</span>
           </h1>
-          <button
-            type="button"
-            className="bar-change"
-            onClick={() => {
-              const unsent = stats.pending > 0 ? ` Hay ${stats.pending} sin subir (no se pierden).` : '';
-              if (confirm(`¿Cambiar de puerta?${unsent}`)) onReconfigure();
-            }}
-          >
+          <button type="button" className="bar-change" onClick={() => setPanel('leave')}>
             Cambiar puerta
           </button>
         </div>
@@ -251,6 +246,7 @@ export function Scanner({
         />
       )}
       {panel === 'help' && <Help onClose={() => setPanel(null)} onLock={onLock} />}
+      {panel === 'leave' && <Leave pending={stats.pending} onStay={() => setPanel(null)} onLeave={onReconfigure} />}
       {panel === 'search' && (
         <Search
           gate={gate}
@@ -330,10 +326,21 @@ function ResultOverlay({
   );
 }
 
-const GUIDE: { tone: Tone; name: string; text: string }[] = [
-  { tone: 'ok', name: 'Verde', text: 'Deje pasar.' },
-  { tone: 'warn', name: 'Amarillo', text: 'Mire el mensaje: pida el documento o envíe a la puerta o fecha correcta.' },
-  { tone: 'bad', name: 'Rojo', text: 'No la deje pasar.' },
+const GUIDE: { key: string; name: string; text: string; play: () => void }[] = [
+  { key: 'ok', name: 'Verde', text: 'Deje pasar.', play: () => feedback('ok') },
+  {
+    key: 'warn',
+    name: 'Amarillo',
+    text: 'Mire el mensaje: pida el documento o envíe a la puerta o fecha correcta.',
+    play: () => feedback('warn'),
+  },
+  { key: 'bad', name: 'Rojo', text: 'No la deje pasar.', play: () => feedback('bad') },
+  {
+    key: 'fault',
+    name: 'Oscuro con marco',
+    text: 'Falló el sistema, no la persona. Escanee de nuevo; si sigue, use Buscar o llame al supervisor.',
+    play: fault,
+  },
 ];
 
 function Help({ onClose, onLock }: { onClose: () => void; onLock: () => void }) {
@@ -348,7 +355,7 @@ function Help({ onClose, onLock }: { onClose: () => void; onLock: () => void }) 
       </div>
       <ul className="list">
         {GUIDE.map((g) => (
-          <li key={g.tone}>
+          <li key={g.key}>
             <div>
               <strong>{g.name}</strong>
               <div>{g.text}</div>
@@ -358,7 +365,7 @@ function Help({ onClose, onLock }: { onClose: () => void; onLock: () => void }) 
               className="small"
               onClick={() => {
                 unlockAudio();
-                feedback(g.tone);
+                g.play();
               }}
             >
               Oír
@@ -369,6 +376,29 @@ function Help({ onClose, onLock }: { onClose: () => void; onLock: () => void }) 
       <p>Si el QR está dañado, use Buscar. Ante cualquier duda, llame al supervisor.</p>
       <button type="button" onClick={onLock}>
         Bloquear (cambio de turno)
+      </button>
+    </div>
+  );
+}
+
+/** Confirmar el cambio de puerta: hoja propia, de tamaño táctil. La acción segura es la primera. */
+function Leave({ pending, onStay, onLeave }: { pending: number; onStay: () => void; onLeave: () => void }) {
+  return (
+    <div className="sheet" role="alertdialog" aria-modal="true" aria-label="Cambiar de puerta">
+      <div className="sheet-head">
+        <h2>¿Cambiar de puerta?</h2>
+      </div>
+      <p>
+        {pending > 0
+          ? `Hay ${pending} sin subir. No se pierden: se suben cuando haya conexión.`
+          : 'Esta puerta deja de validar en este celular.'}
+      </p>
+      {/* biome-ignore lint/a11y/noAutofocus: la hoja pide una decisión; el foco empieza en la salida segura */}
+      <button type="button" className="primary big" autoFocus onClick={onStay}>
+        Seguir en esta puerta
+      </button>
+      <button type="button" className="big" onClick={onLeave}>
+        Cambiar de puerta
       </button>
     </div>
   );
