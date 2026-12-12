@@ -12,12 +12,12 @@ const HELP: Record<string, string[]> = {
   ],
   puesto: [
     'Aquí registra lo que vendió en papel, por número: "Desde" y "Hasta", o números salteados.',
-    'En efectivo escriba lo recibido y verá el vuelto.',
-    'Lo que no vendió se devuelve desde Control físico.',
+    'En efectivo toque "Justo" o un billete, o escriba lo recibido: verá el vuelto.',
+    'Lo que no vendió o se dañó se devuelve abajo, en "Devolver o anular".',
   ],
   live: [
     'Muestra los ingresos y los aforos por puerta, al momento.',
-    'Una alerta lleva directo a la entrada para revisarla.',
+    'En "Entró dos veces", el nombre lleva directo a esa entrada para revisarla.',
   ],
   support: [
     'Busque por cédula, nombre o número de entrada.',

@@ -5,9 +5,9 @@ import { Confirm, type ConfirmSpec } from '../components/Confirm';
 import { LoadError } from '../components/LoadError';
 import { MoneyInput } from '../components/MoneyInput';
 import { Skeleton } from '../components/Skeleton';
-import { api, errText, gs } from '../lib/api';
+import { api, errText, fmtInt, gs } from '../lib/api';
 import { formatRanges, parseNumbers } from '../lib/numbers';
-import { idempotencyKey } from '../lib/sale';
+import { idempotencyKey, quickCash } from '../lib/sale';
 
 interface SaleEvent {
   id: string;
@@ -259,12 +259,25 @@ function Stand({ eventId, eventName, canCourtesy }: { eventId: string; eventName
             ))}
           </fieldset>
           {method === 'cash' && total > 0 && (
-            <label>
-              Recibido (Gs.)
-              <MoneyInput value={received} onChange={setReceived} />
-            </label>
+            <>
+              <label>
+                Recibido (Gs.)
+                <MoneyInput value={received} onChange={setReceived} />
+              </label>
+              {/* biome-ignore lint/a11y/useSemanticElements: grupo de botones con nombre, no un conjunto de campos de formulario */}
+              <div className="quick-cash" role="group" aria-label="Recibido rápido">
+                <button type="button" onClick={() => setReceived(String(total))}>
+                  Justo
+                </button>
+                {quickCash(total).map((amount) => (
+                  <button type="button" key={amount} onClick={() => setReceived(String(amount))}>
+                    {fmtInt(amount)}
+                  </button>
+                ))}
+              </div>
+            </>
           )}
-          {method === 'cash' && received !== '' && (
+          {method === 'cash' && total > 0 && received !== '' && (
             <p className={short ? 'vuelto bad' : 'vuelto'} role="status">
               {short ? (
                 `Faltan ${gs(short)}`

@@ -225,6 +225,12 @@ export function App() {
       )}
       <div className="topbar" aria-hidden="true">
         <span className="topbar-title">{LABEL[tab] ?? ''}</span>
+        {seller && (
+          <span className={`topbar-shift ${shift ? 'open' : shiftUnverified ? 'warn' : 'closed'}`}>
+            <span className="shift-dot" aria-hidden="true" />
+            {shift ? 'Turno abierto' : shiftUnverified ? 'Sin verificar' : 'Turno cerrado'}
+          </span>
+        )}
       </div>
       <div className={railOpen ? 'body' : 'body rail-closed'}>
         <Sidebar
