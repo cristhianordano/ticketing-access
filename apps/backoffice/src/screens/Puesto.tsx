@@ -3,6 +3,7 @@ import { SectorPlate } from '@acceso/design/SectorPlate';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Confirm, type ConfirmSpec } from '../components/Confirm';
 import { LoadError } from '../components/LoadError';
+import { MoneyInput } from '../components/MoneyInput';
 import { Skeleton } from '../components/Skeleton';
 import { api, errText, gs } from '../lib/api';
 import { formatRanges, parseNumbers } from '../lib/numbers';
@@ -89,10 +90,11 @@ function Stand({ eventId, eventName, canCourtesy }: { eventId: string; eventName
   const [free, setFree] = useState<string | null>(null);
   const [method, setMethod] = useState<Method>('cash');
   const [reference, setReference] = useState('');
+  const [received, setReceived] = useState('');
   const [names, setNames] = useState<Record<number, { name: string; document: string }>>({});
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<{ numbers: number[]; total: number }>();
+  const [done, setDone] = useState<{ numbers: number[]; total: number; change?: number }>();
   const nonce = useRef(crypto.randomUUID());
   /** Tras una venta, el cursor vuelve a "Desde" para cargar la siguiente. */
   const next = useRef(false);
@@ -124,6 +126,8 @@ function Stand({ eventId, eventName, canCourtesy }: { eventId: string; eventName
   const total = courtesy ? 0 : chargeable.reduce((sum, n) => sum + (priceOf.get(n)?.price ?? 0), 0);
   const sectors = [...new Set(chargeable.map((n) => priceOf.get(n)?.sector).filter((s): s is string => !!s))];
   const needsReference = method === 'pos' || method === 'transfer';
+  const short = method === 'cash' && received !== '' && Number(received) < total ? total - Number(received) : 0;
+  const vuelto = method === 'cash' && received !== '' && !short ? Number(received) - total : null;
   const why = !mine.openShift
     ? 'Abra su turno en Caja para vender.'
     : parsed && 'error' in parsed
@@ -132,7 +136,9 @@ function Stand({ eventId, eventName, canCourtesy }: { eventId: string; eventName
         ? `No están en su puesto: ${formatRanges(foreign)}`
         : needsReference && numbers.length && !reference.trim()
           ? 'Falta el n.º de operación.'
-          : '';
+          : short
+            ? `Faltan ${gs(short)}`
+            : '';
 
   async function sell(e: React.FormEvent) {
     e.preventDefault();
@@ -155,7 +161,7 @@ function Stand({ eventId, eventName, canCourtesy }: { eventId: string; eventName
         headers: { 'Idempotency-Key': await idempotencyKey(nonce.current, body) },
       });
       nonce.current = crypto.randomUUID();
-      setDone(r);
+      setDone({ ...r, ...(vuelto ? { change: vuelto } : {}) });
       void load();
     } catch (err) {
       setError(errText(err));
@@ -170,6 +176,7 @@ function Stand({ eventId, eventName, canCourtesy }: { eventId: string; eventName
     setTo('');
     setFree(null);
     setReference('');
+    setReceived('');
     setNames({});
     setMethod('cash');
   }
@@ -191,6 +198,11 @@ function Stand({ eventId, eventName, canCourtesy }: { eventId: string; eventName
         <section className="panel stack" role="status">
           <p className="success-line">Venta registrada</p>
           <p className="cash-result">{gs(done.total)}</p>
+          {done.change !== undefined && (
+            <p className="change-due">
+              Vuelto: <strong className="num">{gs(done.change)}</strong>
+            </p>
+          )}
           <p>
             {entradas(done.numbers.length)}: <strong>{formatRanges(done.numbers)}</strong>
           </p>
@@ -237,11 +249,32 @@ function Stand({ eventId, eventName, canCourtesy }: { eventId: string; eventName
             <legend>Cobro</legend>
             {[...METHODS, ...(canCourtesy ? [['courtesy', 'Cortesía'] as [Method, string]] : [])].map(([value, label]) => (
               <label key={value} className="pay-method">
-                <input type="radio" name="method" checked={method === value} onChange={() => setMethod(value)} />
+                <input type="radio" name="method" checked={method === value} onChange={() => {
+                    setMethod(value);
+                    setReceived('');
+                  }}
+                />
                 {label}
               </label>
             ))}
           </fieldset>
+          {method === 'cash' && total > 0 && (
+            <label>
+              Recibido (Gs.)
+              <MoneyInput value={received} onChange={setReceived} />
+            </label>
+          )}
+          {method === 'cash' && received !== '' && (
+            <p className={short ? 'vuelto bad' : 'vuelto'} role="status">
+              {short ? (
+                `Faltan ${gs(short)}`
+              ) : (
+                <>
+                  <span>Vuelto:</span> <span className="num">{gs(vuelto ?? 0)}</span>
+                </>
+              )}
+            </p>
+          )}
           {needsReference && (
             <label>
               N.º de operación
