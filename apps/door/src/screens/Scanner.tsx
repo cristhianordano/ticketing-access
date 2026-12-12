@@ -27,6 +27,9 @@ export function Scanner({
   const [result, setResult] = useState<GateResult | null>(null);
   const [stats, setStats] = useState({ pending: 0, alerts: 0, alertsTotal: 0, enteredHere: 0 });
   const [online, setOnline] = useState(true);
+  /** Hora del primer fallo seguido de sincronización; null mientras hay conexión. */
+  const [offlineSince, setOfflineSince] = useState<Date | null>(null);
+  const failures = useRef(0);
   const [panel, setPanel] = useState<Panel>(null);
   const busy = useRef(false);
   const last = useRef({ code: '', at: 0 });
@@ -80,12 +83,11 @@ export function Scanner({
         show(await fn());
       } catch (e) {
         if (e instanceof AuthError) return onAuthLost();
+        // Texto fijo por causa: el mensaje técnico del servidor no le sirve al operario y parece un rechazo del QR.
         const detail =
           e instanceof NetworkError
             ? 'Sin conexión. Llame al supervisor.'
-            : e instanceof Error
-              ? e.message
-              : 'Algo falló. Escanee de nuevo o llame al supervisor.';
+            : 'No se pudo validar. Escanee de nuevo; si sigue, use Buscar o llame al supervisor.';
         show({ tone: 'warn', code: 'error', title: 'NO SE PUDO VALIDAR', detail, offline: false });
       }
       void refresh();
@@ -123,10 +125,17 @@ export function Scanner({
     const tick = async () => {
       try {
         await gate.sync();
+        failures.current = 0;
         setOnline(true);
+        setOfflineSince(null);
       } catch (e) {
         if (e instanceof AuthError) return onAuthLost();
-        setOnline(false);
+        // Un solo fallo no cambia el estado: con red floja el indicador parpadearía cada 3 s.
+        failures.current += 1;
+        if (failures.current >= 2) {
+          setOnline(false);
+          setOfflineSince((d) => d ?? new Date());
+        }
       }
       await refresh();
       if (!stop) timer = setTimeout(tick, SYNC_EVERY_MS);
@@ -159,14 +168,19 @@ export function Scanner({
             type="button"
             className="bar-change"
             onClick={() => {
-              if (stats.pending === 0 || confirm(`¿Cambiar de puerta? ${stats.pending} sin subir (no se pierden).`)) onReconfigure();
+              const unsent = stats.pending > 0 ? ` Hay ${stats.pending} sin subir (no se pierden).` : '';
+              if (confirm(`¿Cambiar de puerta?${unsent}`)) onReconfigure();
             }}
           >
             Cambiar puerta
           </button>
         </div>
         <div className="pills">
-          <span className={`pill ${online ? 'good' : 'warn'}`}>{online ? 'En línea' : 'Sin conexión'}</span>
+          <span className={`pill ${online ? 'good' : 'warn'}`}>
+            {online
+              ? 'En línea'
+              : `Sin conexión${offlineSince ? ` desde ${offlineSince.toLocaleTimeString('es-PY', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}` : ''}`}
+          </span>
           {stats.pending > 0 && <span className="pill warn">{stats.pending} por subir</span>}
           <button type="button" className="pill" onClick={() => setPanel('help')}>
             Ayuda
