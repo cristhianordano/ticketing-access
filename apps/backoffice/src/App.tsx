@@ -223,13 +223,20 @@ export function App() {
       {railOpen && (
         <button type="button" className="sb-backdrop" aria-label="Cerrar menú" tabIndex={-1} onClick={() => setRailOpen(false)} />
       )}
-      <div className="topbar" aria-hidden="true">
-        <span className="topbar-title">{LABEL[tab] ?? ''}</span>
+      <div className="topbar">
+        {/* El título ya está como encabezado de la página: se repite solo a la vista. */}
+        <span className="topbar-title" aria-hidden="true">
+          {LABEL[tab] ?? ''}
+        </span>
         {seller && (
-          <span className={`topbar-shift ${shift ? 'open' : shiftUnverified ? 'warn' : 'closed'}`}>
+          <button
+            type="button"
+            className={`topbar-shift ${shift ? 'open' : shiftUnverified ? 'warn' : 'closed'}`}
+            onClick={() => setTab('shift')}
+          >
             <span className="shift-dot" aria-hidden="true" />
             {shift ? 'Turno abierto' : shiftUnverified ? 'Sin verificar' : 'Turno cerrado'}
-          </span>
+          </button>
         )}
       </div>
       <div className={railOpen ? 'body' : 'body rail-closed'}>

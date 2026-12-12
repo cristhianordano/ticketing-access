@@ -1148,18 +1148,21 @@ a.btn.small {
     align-items: center;
     gap: var(--s2);
     margin-left: auto;
-    padding-left: var(--s3);
+    min-height: var(--touch);
+    padding: 0 var(--s2);
+    border: 0;
+    background: transparent;
     font-size: var(--fs-sm);
     color: var(--color-ink);
   }
   .topbar-shift.open .shift-dot {
-    background: #1f9d5c;
+    background: var(--color-ok);
   }
   .topbar-shift.closed .shift-dot {
-    background: #d6372c;
+    background: var(--color-accent);
   }
   .topbar-shift.warn .shift-dot {
-    background: #c98a14;
+    background: var(--color-warn);
   }
   .topbar-title {
     overflow: hidden;

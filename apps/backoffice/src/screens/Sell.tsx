@@ -3,7 +3,7 @@ import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { Confirm, type ConfirmSpec } from '../components/Confirm';
 import { Holders } from '../components/Holders';
 import { LoadError } from '../components/LoadError';
-import { MoneyInput } from '../components/MoneyInput';
+import { CashTender } from '../components/CashTender';
 import { PersonFields } from '../components/PersonFields';
 import { Skeleton } from '../components/Skeleton';
 import { TicketSheet } from '../components/TicketSheet';
@@ -16,7 +16,6 @@ import {
   METHOD_LABEL,
   type Method,
   type Person,
-  quickCash,
   type Rate,
   type SaleDraft,
   ticketCount,
@@ -487,36 +486,7 @@ export function Sell({
             <input value={draft.reference} onChange={(e) => set({ reference: e.target.value })} autoComplete="off" />
           </label>
         )}
-        {draft.method === 'cash' && (
-          <label>
-            Recibido (Gs.)
-            <MoneyInput value={received} onChange={setReceived} />
-          </label>
-        )}
-        {draft.method === 'cash' && sum > 0 && (
-          // biome-ignore lint/a11y/useSemanticElements: grupo de botones con nombre, no un conjunto de campos de formulario
-          <div className="quick-cash" role="group" aria-label="Recibido rápido">
-            <button type="button" onClick={() => setReceived(String(sum))}>
-              Exacto
-            </button>
-            {quickCash(sum).map((amount) => (
-              <button type="button" key={amount} onClick={() => setReceived(String(amount))}>
-                {fmtInt(amount)}
-              </button>
-            ))}
-          </div>
-        )}
-        {draft.method === 'cash' && received !== '' && (
-          <p className={short ? 'vuelto bad' : 'vuelto'} role="status">
-            {short ? (
-              `Faltan ${gs(short)}`
-            ) : (
-              <>
-                <span>Vuelto:</span> <span className="num">{gs(vuelto ?? 0)}</span>
-              </>
-            )}
-          </p>
-        )}
+        {draft.method === 'cash' && <CashTender due={sum} received={received} onChange={setReceived} />}
         <div className="checkout-action">
           {error && (
             <p className="error" role="alert">

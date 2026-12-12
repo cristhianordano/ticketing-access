@@ -3,11 +3,11 @@ import { SectorPlate } from '@acceso/design/SectorPlate';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Confirm, type ConfirmSpec } from '../components/Confirm';
 import { LoadError } from '../components/LoadError';
-import { MoneyInput } from '../components/MoneyInput';
+import { CashTender } from '../components/CashTender';
 import { Skeleton } from '../components/Skeleton';
-import { api, errText, fmtInt, gs } from '../lib/api';
+import { api, errText, gs } from '../lib/api';
 import { formatRanges, parseNumbers } from '../lib/numbers';
-import { idempotencyKey, quickCash } from '../lib/sale';
+import { idempotencyKey } from '../lib/sale';
 
 interface SaleEvent {
   id: string;
@@ -161,7 +161,7 @@ function Stand({ eventId, eventName, canCourtesy }: { eventId: string; eventName
         headers: { 'Idempotency-Key': await idempotencyKey(nonce.current, body) },
       });
       nonce.current = crypto.randomUUID();
-      setDone({ ...r, ...(vuelto ? { change: vuelto } : {}) });
+      setDone({ ...r, ...(vuelto !== null ? { change: vuelto } : {}) });
       void load();
     } catch (err) {
       setError(errText(err));
@@ -249,7 +249,11 @@ function Stand({ eventId, eventName, canCourtesy }: { eventId: string; eventName
             <legend>Cobro</legend>
             {[...METHODS, ...(canCourtesy ? [['courtesy', 'Cortesía'] as [Method, string]] : [])].map(([value, label]) => (
               <label key={value} className="pay-method">
-                <input type="radio" name="method" checked={method === value} onChange={() => {
+                <input
+                  type="radio"
+                  name="method"
+                  checked={method === value}
+                  onChange={() => {
                     setMethod(value);
                     setReceived('');
                   }}
@@ -258,36 +262,7 @@ function Stand({ eventId, eventName, canCourtesy }: { eventId: string; eventName
               </label>
             ))}
           </fieldset>
-          {method === 'cash' && total > 0 && (
-            <>
-              <label>
-                Recibido (Gs.)
-                <MoneyInput value={received} onChange={setReceived} />
-              </label>
-              {/* biome-ignore lint/a11y/useSemanticElements: grupo de botones con nombre, no un conjunto de campos de formulario */}
-              <div className="quick-cash" role="group" aria-label="Recibido rápido">
-                <button type="button" onClick={() => setReceived(String(total))}>
-                  Justo
-                </button>
-                {quickCash(total).map((amount) => (
-                  <button type="button" key={amount} onClick={() => setReceived(String(amount))}>
-                    {fmtInt(amount)}
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-          {method === 'cash' && total > 0 && received !== '' && (
-            <p className={short ? 'vuelto bad' : 'vuelto'} role="status">
-              {short ? (
-                `Faltan ${gs(short)}`
-              ) : (
-                <>
-                  <span>Vuelto:</span> <span className="num">{gs(vuelto ?? 0)}</span>
-                </>
-              )}
-            </p>
-          )}
+          {method === 'cash' && <CashTender due={total} received={received} onChange={setReceived} />}
           {needsReference && (
             <label>
               N.º de operación
