@@ -130,9 +130,11 @@ export async function renameTicket(
   const reason = needReason(i.reason);
   const name = i.holder.name.trim();
   const document = i.holder.document.trim();
-  if (!name || !document) throw new DomainError('INVALID_REQUEST', 'Falta nombre o documento del nuevo titular');
   return withTenant(db, i.organizerId, async (tx) => {
     const t = await lockEditable(tx, i.ticketId);
+    const [ev] = await tx.select({ n: event.requireHolderName, d: event.requireHolderDocument }).from(event).where(eq(event.id, t.eventId));
+    if ((ev?.n ?? true) && !name) throw new DomainError('INVALID_REQUEST', 'Falta el nombre del nuevo titular');
+    if ((ev?.d ?? true) && !document) throw new DomainError('INVALID_REQUEST', 'Falta el documento del nuevo titular');
     const revision = await bumpRevision(tx, t.id, t.revision, { holderName: name, holderDocument: document });
     await record(tx, {
       organizerId: i.organizerId,
