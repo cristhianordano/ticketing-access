@@ -4,9 +4,9 @@ description: Sistema visual compartido de taquilla (panel) y puerta (PWA): seña
 colors:
   ink: "#101418"
   on-ink: "#ffffff"
-  concrete: "#e9ebec"
-  sheet: "#ffffff"
-  concrete-shaded: "#dde0e2"
+  concrete: "#e6e8e8"
+  sheet: "#f6f7f6"
+  concrete-shaded: "#dadddd"
   ink-2: "#3f4650"
   ink-3: "#565e68"
   line: "#c3c8cc"
@@ -34,13 +34,13 @@ colors:
   door-warn: "#f5b942"
   door-warn-ink: "#101418"
   door-ink: "#ffffff"
-  night-bg: "#0e1114"
-  night-surface: "#171b20"
-  night-surface-2: "#20262d"
-  night-ink: "#f1f3f4"
-  night-ink-2: "#b4bbc3"
+  night-bg: "#13171b"
+  night-surface: "#1b2025"
+  night-surface-2: "#242a31"
+  night-ink: "#e4e7ea"
+  night-ink-2: "#aab2bb"
   night-ink-3: "#8f98a2"
-  night-line: "#2b323a"
+  night-line: "#313942"
   night-field-edge: "#6f7883"
   night-focus: "#7da9ff"
   night-red: "#ff6b61"
@@ -205,7 +205,7 @@ La pantalla es hormigón claro con hojas blancas, tinta casi negra para texto y 
 Hormigón y tinta como base, seis colores de sector como único color de identidad y tres colores de estado que nunca se confunden con ellos.
 
 ### Primary
-- **Tinta** (#101418; en oscuro #f1f3f4): acción primaria (botón lleno), texto principal, barra superior, ítem activo del riel, placa negra del total y barra de cobro móvil.
+- **Tinta** (#101418 en acciones y barra; el texto principal usa #1a1f24; en oscuro #e4e7ea): acción primaria (botón lleno), texto principal, barra superior, ítem activo del riel, placa negra del total y barra de cobro móvil. En oscuro la placa del total es una hoja elevada (#242a31), no una losa clara.
 
 ### Secondary (placas de sector)
 - **Sector 1, cobalto** (#1f5fd1), **Sector 2, naranja quemado** (#bd520e), **Sector 3, violeta** (#6d3fc5), **Sector 4, cian-azul** (#0a79a3), **Sector 5, magenta** (#b3266e), **Sector 6, pizarra** (#4b5d73): fondo de la placa de sector, en ese orden. Letra en #ffffff. En oscuro los seis se aclaran (#4b86f2, #e0762b, #9b7ae8, #4bb4de, #d4468a, #7a8ea8) y la letra pasa a #0e1114. Ninguno coincide con verde, rojo ni ámbar de estado.
@@ -217,13 +217,13 @@ Hormigón y tinta como base, seis colores de sector como único color de identid
 - **Azul de foco** (#1f5fd1; en oscuro #7da9ff): anillo de foco de 3 px.
 
 ### Neutral
-- **Hormigón** (#e9ebec): fondo de página.
-- **Hoja** (#ffffff): tarjetas de sección, riel, campos, diálogos, chips.
-- **Hormigón sombreado** (#dde0e2): hover de botones, pista de progreso, barras del esqueleto de carga.
+- **Hormigón** (#e6e8e8): fondo de página.
+- **Hoja** (#f6f7f6, blanco hueso para cansar menos la vista): tarjetas de sección, riel, campos, diálogos, chips.
+- **Hormigón sombreado** (#dadddd): hover de botones, pista de progreso, barras del esqueleto de carga.
 - **Punto de turno abierto** (#2fd17f): solo el punto de la píldora de turno sobre la barra de tinta; turno cerrado usa #ff6b61 y sin verificar #f5b942.
 - **Tinta 2** (#3f4650) y **Tinta 3** (#565e68): texto secundario y terciario.
 - **Regla** (#c3c8cc): separadores finos. **Borde de campo** (#6b737d): contorno de campos y botón de tema (3:1).
-- **Oscuro**: fondo #0e1114, hoja #171b20, hoja 2 #20262d, regla #2b323a, tinta 2 #b4bbc3, tinta 3 #8f98a2, borde de campo #6f7883; rojo #ff6b61, verde #3dd68c, ámbar #f5b942.
+- **Oscuro**: fondo #13171b, hoja #1b2025, hoja 2 #242a31, regla #313942, tinta #e4e7ea, tinta 2 #aab2bb, tinta 3 #8f98a2, borde de campo #6f7883; rojo #ff6b61, verde #3dd68c, ámbar #f5b942.
 - **Resultado de puerta** (iguales en ambos temas): verde #0b7a48, rojo #d7261e, ámbar #f5b942 con tinta #101418, texto #ffffff.
 
 ### Named Rules

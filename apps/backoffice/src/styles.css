@@ -86,8 +86,8 @@
   gap: var(--s2);
   padding: var(--s5);
   border-radius: var(--radius-plate);
-  background: var(--color-ink);
-  color: var(--color-bg);
+  background: var(--color-hero);
+  color: var(--color-on-hero);
 }
 .total-label {
   font-weight: 600;

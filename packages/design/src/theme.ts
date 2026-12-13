@@ -39,7 +39,7 @@ function syncThemeColor(): void {
   const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
   const explicit = document.documentElement.getAttribute('data-theme');
   const resolved = explicit === 'dark' || (explicit !== 'light' && dark) ? 'dark' : 'light';
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', resolved === 'dark' ? '#0e1114' : '#e9ebec');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', resolved === 'dark' ? '#13171b' : '#e6e8e8');
 }
 
 /** Se llama al arrancar la app, después del script del index.html que evita el destello. */
