@@ -118,6 +118,13 @@ export class Gate {
     this.cfg = cfg;
     setSectorColors(cfg.sectorColors ?? {});
     this.keys = new Map(cfg.keys.map((k) => [k.keyId, new Uint8Array(fromBase64(k.publicKey))]));
+    this.warm();
+  }
+
+  /** Descifrar 50.000 entradas tarda segundos en un celular: se hace de antemano, no en la primera búsqueda. */
+  private warm() {
+    this.opened = undefined;
+    void this.readable().catch(() => {});
   }
 
   private get c(): GateConfig {
@@ -388,6 +395,7 @@ export class Gate {
       this.cfg = { ...c, cursor: p.cursor };
       await this.db.setMeta('config', this.cfg);
     });
+    if (p.tickets.length) this.warm();
     return p.tickets.length + p.entered.length;
   }
 
