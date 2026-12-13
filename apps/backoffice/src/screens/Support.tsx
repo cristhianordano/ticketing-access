@@ -18,6 +18,8 @@ interface Hit {
   enteredAt: string | null;
   enteredGate: string | null;
   eventName: string;
+  requireHolderName: boolean;
+  requireHolderDocument: boolean;
   startsAt: string | null;
   price: number;
   paperNumber: number | null;
@@ -330,12 +332,17 @@ function ActionDialog({ action, canConfirm, onClose }: { action: Action; canConf
         {kind === 'rename' && (
           <div className="two">
             <label>
-              Nuevo nombre
-              <input value={name} onChange={(e) => setName(e.target.value)} required autoComplete="off" />
+              Nuevo nombre{hit.requireHolderName ? '' : ' (opcional)'}
+              <input value={name} onChange={(e) => setName(e.target.value)} required={hit.requireHolderName} autoComplete="off" />
             </label>
             <label>
-              Nuevo documento
-              <input value={document} onChange={(e) => setDocument(e.target.value)} required autoComplete="off" />
+              Nuevo documento{hit.requireHolderDocument ? '' : ' (opcional)'}
+              <input
+                value={document}
+                onChange={(e) => setDocument(e.target.value)}
+                required={hit.requireHolderDocument}
+                autoComplete="off"
+              />
             </label>
           </div>
         )}

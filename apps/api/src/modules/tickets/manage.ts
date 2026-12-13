@@ -187,6 +187,9 @@ export interface TicketHit {
   enteredAt: Date | null;
   enteredGate: string | null;
   eventName: string;
+  /** Si el evento exige anotar nombre y documento del titular. */
+  requireHolderName: boolean;
+  requireHolderDocument: boolean;
   /** Primera fecha del evento: distingue dos entradas de la misma persona. */
   startsAt: Date | null;
   /** Número impreso, solo en entradas de papel. */
@@ -226,6 +229,8 @@ export async function searchTickets(
         sectorName: sector.name,
         paperNumber: sql<number | null>`(select p.number from tickets.physical_ticket p where p.id = ${ticket.id})`,
         eventName: event.name,
+        requireHolderName: event.requireHolderName,
+        requireHolderDocument: event.requireHolderDocument,
         startsAt: sql<Date | null>`(select min(${eventSession.startsAt}) from ${eventSession} where ${eventSession.eventId} = ${event.id})`,
         enteredAt: sql<Date | null>`min(${presence.enteredAt})`,
         enteredGate: sql<string | null>`(array_agg(${checkpoint.name} order by ${presence.enteredAt}))[1]`,
@@ -256,20 +261,24 @@ export async function searchTickets(
       // Lo vendido hace poco es lo que se suele reclamar.
       .orderBy(desc(ticket.createdAt))
       .limit(50);
-    return rows.map(({ t, paperNumber, sectorName, eventName, startsAt, enteredAt, enteredGate }) => ({
-      ticketId: t.id,
-      orderId: t.orderId,
-      holderName: t.holderName,
-      holderDocument: t.holderDocument,
-      sectorName,
-      paperNumber,
-      status: t.status,
-      revision: t.revision,
-      enteredAt: enteredAt ? new Date(enteredAt) : null,
-      enteredGate,
-      eventName,
-      startsAt: startsAt ? new Date(startsAt) : null,
-      price: t.price,
-    }));
+    return rows.map(
+      ({ t, paperNumber, sectorName, eventName, requireHolderName, requireHolderDocument, startsAt, enteredAt, enteredGate }) => ({
+        ticketId: t.id,
+        orderId: t.orderId,
+        holderName: t.holderName,
+        holderDocument: t.holderDocument,
+        sectorName,
+        paperNumber,
+        status: t.status,
+        revision: t.revision,
+        enteredAt: enteredAt ? new Date(enteredAt) : null,
+        enteredGate,
+        eventName,
+        requireHolderName,
+        requireHolderDocument,
+        startsAt: startsAt ? new Date(startsAt) : null,
+        price: t.price,
+      }),
+    );
   });
 }

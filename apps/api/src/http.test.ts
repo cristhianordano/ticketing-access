@@ -388,6 +388,23 @@ describe('después de la venta (permisos y flujo)', () => {
     expect((await post(supervisor.token, url, { holder, reason: 'Regalo', confirmIdentity: true })).statusCode).toBe(200);
   });
 
+  it('si el evento no exige documento, se puede cambiar el titular sin documento', async () => {
+    const { w, tickets } = await sold();
+    const admin = await loginAs(w, 'admin');
+    const patch = await app.inject({
+      method: 'PATCH',
+      url: `/v1/admin/events/${w.eventId}`,
+      headers: auth(admin.token),
+      payload: { requireHolderDocument: false },
+    });
+    expect(patch.statusCode).toBe(200);
+    const support = await loginAs(w, 'support');
+    const hit = (await get(support.token, `/v1/tickets/search?q=${buyer.document}`)).json().tickets[0];
+    expect(hit).toMatchObject({ requireHolderName: true, requireHolderDocument: false });
+    const url = `/v1/tickets/${tickets[0]?.ticketId}/rename`;
+    expect((await post(support.token, url, { holder: { name: 'Marta Díaz', document: '' }, reason: 'Regalo' })).statusCode).toBe(200);
+  });
+
   it('una entrada anulada ya no se puede reimprimir', async () => {
     const { w, cashier, tickets } = await sold();
     const supervisor = await loginAs(w, 'supervisor');
