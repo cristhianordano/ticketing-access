@@ -116,7 +116,7 @@ export function App() {
   useEffect(() => {
     if (!user) return;
     api<{ colors: Record<string, number> }>('/v1/sectors/colors').then(
-      ({ colors }) => {
+      ({ colors = {} }) => {
         setSectorColors(colors);
         setColors(colors);
       },

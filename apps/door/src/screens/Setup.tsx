@@ -1,5 +1,6 @@
 import { ThemeSwitch } from '@acceso/design/ThemeSwitch';
 import { useEffect, useState } from 'react';
+import { ApiError, NetworkError } from '../core/api';
 import type { Gate } from '../core/gate';
 import { confirmLeave } from '../core/leave';
 import { type Auth, type GateContext, loadContext, makeApi } from '../core/session';
@@ -56,7 +57,10 @@ export function Setup({ auth, gate, onDone, onLogout }: { auth: Auth; gate: Gate
       localStorage.setItem('puerta-ultima', checkpointId);
       onDone();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo descargar');
+      // Solo los errores nuestros llegan en español; los del navegador (por ejemplo, IndexedDB) vienen en inglés.
+      setError(
+        e instanceof ApiError || e instanceof NetworkError ? e.message : 'No se pudo guardar la puerta en este celular. Intente de nuevo.',
+      );
       setBusy(false);
     }
   }

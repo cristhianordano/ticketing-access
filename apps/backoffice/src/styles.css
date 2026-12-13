@@ -2259,7 +2259,7 @@ h2.sb-heading {
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    min-height: calc(100dvh - 4.5rem);
+    min-height: calc(100dvh - var(--topbar-h) - var(--page-bottom) - var(--s6));
   }
   .sell.step-buyer .charge-bar {
     margin-top: auto;
