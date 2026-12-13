@@ -441,7 +441,7 @@ Identificador de entrada, organizador, evento, sector, sesiones válidas, versi�
 1. El operario inicia sesión y escanea el QR de su punto de control (asignación en un paso).
 2. El celular descarga:
    - La clave pública del organizador.
-   - Las entradas válidas para ese punto, con nombre y documento, para buscar sin conexión. Se borran al cerrar la sesión; el cifrado local está pendiente (H12).
+   - Las entradas válidas para ese punto, con nombre y documento, para buscar sin conexión. Se borran al cerrar la sesión; van cifrados con una clave del dispositivo (H12).
    - La lista de anuladas y reemplazadas.
 3. La app muestra "Listo para validar" solo cuando la descarga está completa.
 

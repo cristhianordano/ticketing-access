@@ -13,6 +13,9 @@ export interface LocalTicket {
   document?: string;
 }
 
+/** Lo que se guarda: nombre y documento van cifrados en `pii` (ver vault.ts). Las copias anteriores los traen en claro. */
+export type StoredTicket = Omit<LocalTicket, 'holderName' | 'documentLast3'> & Partial<LocalTicket> & { pii?: Uint8Array };
+
 /** Entrada que ya ingresó en esta sesión (aquí o en otra puerta). `at` solo existe si ingresó por este celular. */
 export interface LocalEntered {
   ticketId: string;
@@ -46,6 +49,8 @@ export interface Alert {
   seen?: boolean;
 }
 
+export type StoredAlert = Omit<Alert, 'holder'> & { holder?: string; pii?: Uint8Array };
+
 export interface GateConfig {
   eventName: string;
   checkpointId: string;
@@ -67,10 +72,10 @@ export interface GateConfig {
 }
 
 export class GateDB extends Dexie {
-  tickets!: Table<LocalTicket, string>;
+  tickets!: Table<StoredTicket, string>;
   entered!: Table<LocalEntered, string>;
   outbox!: Table<OutboxItem, string>;
-  alerts!: Table<Alert, string>;
+  alerts!: Table<StoredAlert, string>;
   meta!: Table<{ key: string; value: unknown }, string>;
 
   constructor(name = 'acceso-door') {
