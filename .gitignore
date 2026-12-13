@@ -11,3 +11,4 @@ graphify-out/cost.json
 .codex
 .cursor
 client_secret*.json
+backups/
