@@ -6,6 +6,7 @@ export interface SaleEvent {
   id: string;
   name: string;
   maxTicketsPerDocument: number;
+  requireHolderName: boolean;
   rates: { id: string; sectorName: string; stage: string; price: number; available: number }[];
 }
 
@@ -37,6 +38,7 @@ export function saleCatalog(db: Db, organizerId: string): Promise<SaleEvent[]> {
       id: e.id,
       name: e.name,
       maxTicketsPerDocument: e.maxTicketsPerDocument,
+      requireHolderName: e.requireHolderName,
       rates: rates
         .filter((x) => x.r.eventId === e.id)
         .map((x) => ({ id: x.r.id, sectorName: x.sectorName, stage: x.r.stage, price: x.r.price, available: x.r.quota - x.r.sold })),

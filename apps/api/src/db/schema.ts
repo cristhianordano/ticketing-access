@@ -227,6 +227,8 @@ export const event = catalog.table(
     status: text('status').notNull().default('draft'),
     /** Límite de entradas por documento del comprador, en todo el evento. */
     maxTicketsPerDocument: integer('max_tickets_per_document').notNull().default(10),
+    /** Si es falso, el nombre del comprador y de los titulares se puede dejar vacío (el documento sigue siendo obligatorio). */
+    requireHolderName: boolean('require_holder_name').notNull().default(true),
     createdAt: createdAt(),
   },
   (t) => [check('event_status_ck', sql`${t.status} in ('draft','on_sale','closed')`)],

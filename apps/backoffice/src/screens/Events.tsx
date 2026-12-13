@@ -27,6 +27,7 @@ interface Detail {
   name: string;
   status: 'draft' | 'on_sale' | 'closed';
   maxTicketsPerDocument: number;
+  requireHolderName: boolean;
   sessions: { id: string; idx: number; startsAt: string; endsAt: string }[];
   sectors: { id: string; name: string; capacity: number; requireDocument: boolean }[];
   rates: {
@@ -152,6 +153,7 @@ function CreateEvent({ venues, onClose, onCreated }: { venues: Venue[]; onClose:
   const [name, setName] = useState('');
   const [venueId, setVenueId] = useState(venues[0]?.id ?? '');
   const [max, setMax] = useState('10');
+  const [requireName, setRequireName] = useState(true);
   const [dates, setDates] = useState<DateRow[]>([{ key: 0, from: '', to: '' }]);
 
   return (
@@ -165,6 +167,7 @@ function CreateEvent({ venues, onClose, onCreated }: { venues: Venue[]; onClose:
             name,
             venueId,
             maxTicketsPerDocument: Number(max),
+            requireHolderName: requireName,
             sessions: dates.map((d) => ({ startsAt: toIso(d.from), endsAt: toIso(d.to) })),
           },
         });
@@ -188,6 +191,10 @@ function CreateEvent({ venues, onClose, onCreated }: { venues: Venue[]; onClose:
       <label>
         Máximo por comprador
         <input value={max} onChange={(e) => setMax(digits(e.target.value))} inputMode="numeric" required />
+      </label>
+      <label className="check">
+        <input type="checkbox" checked={requireName} onChange={(e) => setRequireName(e.target.checked)} />
+        Pedir el nombre en cada entrada (si no, alcanza con el documento)
       </label>
       <fieldset>
         <legend>Fechas</legend>
@@ -215,7 +222,7 @@ function CreateEvent({ venues, onClose, onCreated }: { venues: Venue[]; onClose:
 }
 
 type Form =
-  | { kind: 'data'; name: string; max: string }
+  | { kind: 'data'; name: string; max: string; requireName: boolean }
   | { kind: 'session'; id?: string; from: string; to: string }
   | {
       kind: 'rate';
@@ -321,10 +328,11 @@ function EventDetail({ id, onBack }: { id: string; onBack: () => void }) {
           <p className="item-foot">
             <span className={pill(d.status)}>{STATUS[d.status]}</span>
             <span className="muted">Máximo {d.maxTicketsPerDocument} por comprador</span>
+            <span className="muted">{d.requireHolderName ? 'Nombre y documento' : 'Solo documento'}</span>
           </p>
         </div>
         {editable && (
-          <button type="button" onClick={() => setForm({ kind: 'data', name: d.name, max: String(d.maxTicketsPerDocument) })}>
+          <button type="button" onClick={() => setForm({ kind: 'data', name: d.name, max: String(d.maxTicketsPerDocument), requireName: d.requireHolderName })}>
             Editar
           </button>
         )}
@@ -473,7 +481,7 @@ function EventDetail({ id, onBack }: { id: string; onBack: () => void }) {
           title="Editar evento"
           submit="Guardar"
           onClose={() => setForm(undefined)}
-          onSubmit={() => send(`/v1/admin/events/${id}`, 'PATCH', { name: form.name, maxTicketsPerDocument: Number(form.max) }, 'Guardado')}
+          onSubmit={() => send(`/v1/admin/events/${id}`, 'PATCH', { name: form.name, maxTicketsPerDocument: Number(form.max), requireHolderName: form.requireName }, 'Guardado')}
         >
           <label>
             Nombre
@@ -482,6 +490,10 @@ function EventDetail({ id, onBack }: { id: string; onBack: () => void }) {
           <label>
             Máximo por comprador
             <input value={form.max} onChange={(e) => setForm({ ...form, max: digits(e.target.value) })} inputMode="numeric" required />
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={form.requireName} onChange={(e) => setForm({ ...form, requireName: e.target.checked })} />
+            Pedir el nombre en cada entrada (si no, alcanza con el documento)
           </label>
         </FormDialog>
       )}

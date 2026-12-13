@@ -2,7 +2,7 @@ import { eq, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { withTenant } from '../../db/client';
-import { auditLog, rate, ticket } from '../../db/schema';
+import { auditLog, event, rate, ticket } from '../../db/schema';
 import { DomainError } from '../../errors';
 import { seedWorld, startTestDb, type World } from '../../test/helpers';
 import { type SaleInput, sell } from './sell';
@@ -62,6 +62,32 @@ describe('nombre y documento coherentes', () => {
       tx.select().from(auditLog).where(eq(auditLog.action, 'sale.identity_confirmed')),
     );
     expect(log).toHaveLength(1);
+  });
+});
+
+describe('nombre opcional por evento', () => {
+  const sinNombre = (w: World) =>
+    saleFor(w, 3, {
+      buyer: { name: '', document: '3841926' },
+      items: [{ rateId: w.generalRateId, holders: [{ name: '', document: '3841926' }] }],
+    });
+  const setRequired = (w: World, value: boolean) =>
+    withTenant(t.db, w.organizerId, (tx) => tx.update(event).set({ requireHolderName: value }).where(eq(event.id, w.eventId)));
+
+  it('lo exige por defecto', async () => {
+    const w = await seedWorld(t.db);
+    await expect(sell(t.db, sinNombre(w))).rejects.toMatchObject({ code: 'INVALID_REQUEST' });
+  });
+
+  it('con el nombre dispensado vende solo con documento, pero el documento sigue siendo obligatorio', async () => {
+    const w = await seedWorld(t.db);
+    await setRequired(w, false);
+    await expect(sell(t.db, sinNombre(w))).resolves.toMatchObject({ replayed: false });
+    const noDoc = saleFor(w, 4, {
+      buyer: { name: '', document: '' },
+      items: [{ rateId: w.generalRateId, holders: [{ name: '', document: '' }] }],
+    });
+    await expect(sell(t.db, noDoc)).rejects.toMatchObject({ code: 'INVALID_REQUEST' });
   });
 });
 

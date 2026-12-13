@@ -31,6 +31,13 @@ const draft = (over: Partial<SaleDraft> = {}): SaleDraft => ({
 });
 
 describe('venta', () => {
+  it('con el nombre dispensado alcanza el documento, pero el nombre escrito sigue debiendo ser real', () => {
+    const only = (name: string, document: string) => validate(draft({ buyer: { name, document }, holders: [{ name: '', document: '' }, { name: '', document: '6159284' }, { name: '', document: '2468135' }] }), rates, undefined, false);
+    expect(only('', '3841926')).toBeNull();
+    expect(only('', '')).toMatch(/documento/);
+    expect(only('asdf qwer', '3841926')).toMatch(/nombre/);
+  });
+
   it('no deja cobrar con un nombre o documento inventado', () => {
     const bad = (buyer: { name: string; document: string }) => validate(draft({ buyer }), rates);
     expect(bad({ name: 'asdf qwer', document: '3841926' })).toMatch(/nombre del comprador/);

@@ -157,6 +157,7 @@ export function getEvent(db: Db, organizerId: string, eventId: string) {
       status: e.status,
       venueId: e.venueId,
       maxTicketsPerDocument: e.maxTicketsPerDocument,
+      requireHolderName: e.requireHolderName,
       sessions: sessions.map((s) => ({ id: s.id, idx: s.idx, startsAt: s.startsAt, endsAt: s.endsAt })),
       sectors: sectors.map((s) => ({
         id: s.id,
@@ -190,7 +191,7 @@ function checkSessions(list: { startsAt: string; endsAt: string }[]) {
 export function createEvent(
   db: Db,
   c: Ctx,
-  i: { venueId: string; name: string; maxTicketsPerDocument: number; sessions: { startsAt: string; endsAt: string }[] },
+  i: { venueId: string; name: string; maxTicketsPerDocument: number; requireHolderName: boolean; sessions: { startsAt: string; endsAt: string }[] },
 ) {
   checkSessions(i.sessions);
   return withTenant(db, c.organizerId, async (tx) => {
@@ -199,7 +200,14 @@ export function createEvent(
     const id = uuidv7();
     await tx
       .insert(event)
-      .values({ id, organizerId: c.organizerId, venueId: i.venueId, name: i.name, maxTicketsPerDocument: i.maxTicketsPerDocument });
+      .values({
+        id,
+        organizerId: c.organizerId,
+        venueId: i.venueId,
+        name: i.name,
+        maxTicketsPerDocument: i.maxTicketsPerDocument,
+        requireHolderName: i.requireHolderName,
+      });
     await tx.insert(eventSession).values(
       i.sessions.map((s, idx) => ({
         id: uuidv7(),
@@ -221,7 +229,7 @@ export function updateEvent(
   db: Db,
   c: Ctx,
   eventId: string,
-  i: { name?: string; maxTicketsPerDocument?: number; status?: 'on_sale' | 'closed' },
+  i: { name?: string; maxTicketsPerDocument?: number; requireHolderName?: boolean; status?: 'on_sale' | 'closed' },
 ) {
   return withTenant(db, c.organizerId, async (tx) => {
     const [e] = await tx.select().from(event).where(eq(event.id, eventId));
@@ -240,6 +248,7 @@ export function updateEvent(
       .set({
         ...(i.name ? { name: i.name } : {}),
         ...(i.maxTicketsPerDocument ? { maxTicketsPerDocument: i.maxTicketsPerDocument } : {}),
+        ...(i.requireHolderName === undefined ? {} : { requireHolderName: i.requireHolderName }),
         ...(i.status ? { status: i.status } : {}),
       })
       .where(eq(event.id, eventId));
@@ -248,7 +257,7 @@ export function updateEvent(
       action: 'event.updated',
       entity: 'event',
       entityId: eventId,
-      before: { name: e.name, status: e.status, max: e.maxTicketsPerDocument },
+      before: { name: e.name, status: e.status, max: e.maxTicketsPerDocument, requireHolderName: e.requireHolderName },
       after: i,
     });
     return { id: eventId };

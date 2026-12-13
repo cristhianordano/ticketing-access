@@ -21,12 +21,15 @@ export function PersonFields({
   person,
   onChange,
   prefix,
+  requireName = true,
 }: {
   eventId: string;
   person: Person;
   onChange: (patch: Partial<Person>) => void;
   /** Para lectores de pantalla cuando hay varias personas. */
   prefix?: string;
+  /** El evento puede dispensar el nombre: se deja en blanco y solo cuenta el documento. */
+  requireName?: boolean;
 }) {
   const nameInput = useRef<HTMLInputElement>(null);
   const [found, setFound] = useState('');
@@ -99,7 +102,7 @@ export function PersonFields({
       <label>
         <span>
           {prefix && <span className="sr-only">{prefix}</span>}
-          Nombre y apellido
+          Nombre y apellido{requireName ? '' : ' (opcional)'}
         </span>
         <input
           data-flow

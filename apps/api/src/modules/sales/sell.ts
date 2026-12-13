@@ -55,14 +55,14 @@ export async function sell(db: Db, input: SaleInput): Promise<SaleResult> {
 
 function validate(i: SaleInput): void {
   const bad = (m: string) => new DomainError('INVALID_REQUEST', m);
-  if (!i.buyer.name.trim() || !i.buyer.document.trim()) throw bad('Falta nombre o documento del comprador');
+  if (!i.buyer.document.trim()) throw bad('Falta el documento del comprador');
   if (!i.idempotencyKey.trim()) throw bad('Falta la clave de idempotencia');
   if (i.items.length === 0) throw bad('La venta no tiene entradas');
   if (i.payments.length === 0) throw bad('La venta no tiene pagos');
   for (const item of i.items) {
     if (item.holders.length < 1 || item.holders.length > MAX_TICKETS_PER_ITEM)
       throw bad(`Entre 1 y ${MAX_TICKETS_PER_ITEM} entradas por tarifa`);
-    if (item.holders.some((h) => !h.name.trim() || !h.document.trim())) throw bad('Cada entrada necesita nombre y documento');
+    if (item.holders.some((h) => !h.document.trim())) throw bad('Cada entrada necesita documento');
   }
   if (i.payments.some((p) => !Number.isSafeInteger(p.amount) || p.amount < 0)) throw bad('Monto de pago inválido');
 }
@@ -75,6 +75,10 @@ async function sellInTx(tx: Tx, i: SaleInput): Promise<SaleResult> {
 
   const [ev] = await tx.select().from(event).where(eq(event.id, i.eventId));
   if (!ev || ev.status !== 'on_sale') throw new DomainError('EVENT_NOT_ON_SALE', 'El evento no está a la venta');
+
+  // El nombre es obligatorio salvo que el administrador lo haya dispensado para este evento.
+  if (ev.requireHolderName && [i.buyer, ...i.items.flatMap((it) => it.holders)].some((p) => !p.name.trim()))
+    throw new DomainError('INVALID_REQUEST', 'Este evento exige nombre y documento en cada entrada');
 
   const [shift] = await tx
     .select({ id: cashShift.id })
@@ -235,7 +239,9 @@ async function replay(tx: Tx, orderId: string, total: number): Promise<SaleResul
  * Si no coincide, solo lo deja pasar quien tiene permiso de supervisión, y queda en la auditoría.
  */
 async function checkIdentities(tx: Tx, i: SaleInput): Promise<void> {
-  const people = [i.buyer, ...i.items.flatMap((it) => it.holders)];
+  // Sin nombre no hay nada que contrastar: solo cuenta quien lo anotó.
+  const people = [i.buyer, ...i.items.flatMap((it) => it.holders)].filter((p) => p.name.trim());
+  if (people.length === 0) return;
   const known = new Map<string, Map<string, string>>(); // documento → nombre normalizado → nombre
   const add = (document: string, name: string) => {
     const names = known.get(document) ?? new Map<string, string>();

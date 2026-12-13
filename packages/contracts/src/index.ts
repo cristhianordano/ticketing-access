@@ -48,7 +48,8 @@ export function validDocument(document: string): boolean {
 }
 
 const person = z.object({
-  name: text.refine(validName, 'Escriba nombre y apellido reales, solo con letras'),
+  /** Vacío solo vale si el evento no exige nombre (`requireHolderName`); lo comprueba la venta. */
+  name: z.string().trim().max(200).refine((n) => n === '' || validName(n), 'Escriba nombre y apellido reales, solo con letras'),
   document: documentId.refine(validDocument, 'Documento inválido: revise la cédula o el pasaporte'),
 });
 
@@ -150,11 +151,13 @@ export const createEventRequest = z.object({
   venueId: uuid,
   name,
   maxTicketsPerDocument: z.number().int().min(1).max(500).default(10),
+  requireHolderName: z.boolean().default(true),
   sessions: z.array(sessionInput).min(1).max(16),
 });
 export const updateEventRequest = z.object({
   name: name.optional(),
   maxTicketsPerDocument: z.number().int().min(1).max(500).optional(),
+  requireHolderName: z.boolean().optional(),
   status: z.enum(['on_sale', 'closed']).optional(),
 });
 export const addSessionRequest = sessionInput;
