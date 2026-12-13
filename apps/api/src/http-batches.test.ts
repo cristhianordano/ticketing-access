@@ -124,7 +124,7 @@ describe('lotes de entradas físicas: registro e impresión', () => {
       headers: auth(admin),
       payload: { quantity: 2, print: false },
     });
-    const holders = [{ name: 'Persona 1', document: '901' }];
+    const holders = [{ name: 'Persona Uno', document: '5290176' }];
     const res = await app.inject({
       method: 'POST',
       url: '/v1/sales',

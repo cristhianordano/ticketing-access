@@ -36,7 +36,7 @@ async function loginAs(w: World, who: keyof typeof DOCS, appInstance = app) {
 }
 
 const auth = (token: string) => ({ authorization: `Bearer ${token}` });
-const buyer = { name: 'Ana Gómez', document: '1234567' };
+const buyer = { name: 'Ana Gómez', document: '3841926' };
 
 function saleBody(w: World, over: Record<string, unknown> = {}) {
   return {
@@ -297,7 +297,7 @@ describe('validación y reglas en la API', () => {
     const cashier = await loginAs(w, 'cashier');
     await openShift(cashier.token);
     expect((await sale(cashier.token, saleBody(w))).statusCode).toBe(201);
-    const second = await sale(cashier.token, saleBody(w, { buyer: { name: 'Luis', document: '7654321' } }));
+    const second = await sale(cashier.token, saleBody(w, { buyer: { name: 'Luis Pérez', document: '6159284' } }));
     expect(second.statusCode).toBe(409);
     expect(second.json().code).toBe('SOLD_OUT');
   });
@@ -421,7 +421,7 @@ describe('sincronización de la app de puerta', () => {
   });
 
   it('los cambios traen ventas nuevas, anulaciones e ingresos de otras puertas', async () => {
-    const { w, cashier, tickets } = await sold([buyer, { name: 'Luis Pérez', document: '7654321' }]);
+    const { w, cashier, tickets } = await sold([buyer, { name: 'Luis Pérez', document: '6159284' }]);
     const gate = await loginAs(w, 'gate');
     const first = (await get(gate.token, `/v1/sync/snapshot?${q(w)}`)).json();
     expect(first.entered).toEqual([]);
@@ -430,8 +430,8 @@ describe('sincronización de la app de puerta', () => {
     const fresh = await sale(
       cashier.token,
       saleBody(w, {
-        buyer: { name: 'Nueva', document: '4242424' },
-        items: [{ rateId: w.generalRateId, holders: [{ name: 'Nueva', document: '4242424' }] }],
+        buyer: { name: 'Nueva Persona', document: '4242424' },
+        items: [{ rateId: w.generalRateId, holders: [{ name: 'Nueva Persona', document: '4242424' }] }],
       }),
     );
     const supervisor = await loginAs(w, 'supervisor');
@@ -447,7 +447,7 @@ describe('sincronización de la app de puerta', () => {
   });
 
   it('sube escaneos hechos sin conexión: conflictos, reintentos y errores sueltos', async () => {
-    const { w, tickets } = await sold([buyer, { name: 'Luis Pérez', document: '7654321' }]);
+    const { w, tickets } = await sold([buyer, { name: 'Luis Pérez', document: '6159284' }]);
     const gate = await loginAs(w, 'gate');
     const online = await scan(gate.token, w, tickets[0]?.qr ?? '');
     expect(online.json().result).toBe('accepted');
@@ -485,7 +485,7 @@ describe('sincronización de la app de puerta', () => {
   });
 
   it('un rechazo hecho por el celular se registra pero nunca cuenta como ingreso ni como conflicto', async () => {
-    const { w, tickets } = await sold([buyer, { name: 'Luis Pérez', document: '7654321' }]);
+    const { w, tickets } = await sold([buyer, { name: 'Luis Pérez', document: '6159284' }]);
     const gate = await loginAs(w, 'gate');
     expect((await scan(gate.token, w, tickets[0]?.qr ?? '')).json().result).toBe('accepted');
 

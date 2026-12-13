@@ -108,6 +108,7 @@ const STATUS: Record<DomainError['code'], number> = {
   EVENT_NOT_ON_SALE: 409,
   SOLD_OUT: 409,
   DOCUMENT_LIMIT: 409,
+  IDENTITY_CONFLICT: 409,
   NO_OPEN_SHIFT: 409,
   SHIFT_ALREADY_OPEN: 409,
   PAYMENT_MISMATCH: 422,
@@ -348,6 +349,7 @@ export async function buildApp(deps: AppDeps) {
       payments: body.payments,
       idempotencyKey: key.trim(),
       canIssueCourtesy: can(u.grants, 'sale.courtesy', body.eventId),
+      identityConfirmed: !!body.confirmIdentity && can(u.grants, 'sale.confirm_identity', body.eventId),
     });
     const tickets = await printableTickets(db, keys, { organizerId: u.organizerId, orderId: result.orderId });
     return reply

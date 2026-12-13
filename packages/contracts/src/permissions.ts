@@ -24,6 +24,7 @@ export const PERMISSIONS = {
   'shift.manage_opening': ['admin'],
   'sale.create': SELLERS,
   'sale.courtesy': STAFF,
+  'sale.confirm_identity': STAFF,
   'ticket.read': DESK,
   'ticket.print': DESK,
   'ticket.reissue': DESK,

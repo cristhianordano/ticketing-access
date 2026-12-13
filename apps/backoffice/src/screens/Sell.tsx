@@ -78,6 +78,7 @@ export function forgetSale(memory: RefObject<SaleMemory | undefined>) {
 
 export function Sell({
   canCourtesy,
+  canConfirmIdentity,
   shiftOpen,
   shiftUnverified,
   shiftLoading,
@@ -87,6 +88,8 @@ export function Sell({
   onCart,
 }: {
   canCourtesy: boolean;
+  /** Supervisor o administrador: puede aceptar un documento que ya figura con otro nombre. */
+  canConfirmIdentity: boolean;
   shiftOpen: boolean;
   shiftUnverified?: boolean;
   shiftLoading: boolean;
@@ -178,12 +181,12 @@ export function Sell({
       return { ...d, holders: list };
     });
 
-  async function charge() {
+  async function charge(confirmIdentity = false) {
     if (busy) return;
     setBusy(true);
     setError('');
     try {
-      const body = toRequest(draft, rates);
+      const body = { ...toRequest(draft, rates), ...(confirmIdentity && { confirmIdentity: true }) };
       const key = await idempotencyKey(nonce.current, body);
       setDone(await api<Done>('/v1/sales', { body, headers: { 'Idempotency-Key': key } }));
       setReceipt({
@@ -194,6 +197,17 @@ export function Sell({
       onSold();
       void load();
     } catch (e) {
+      if (e instanceof ApiProblem && e.code === 'IDENTITY_CONFLICT' && canConfirmIdentity) {
+        setConfirm({
+          title: 'Nombre y documento no coinciden',
+          label: 'Confirmar y cobrar',
+          danger: true,
+          body: <p>{e.message.replace(/ Corríjalo.*$/, '')} Si lo confirma, la venta sigue y queda anotada en la auditoría.</p>,
+          onConfirm: () => charge(true),
+        });
+        setBusy(false);
+        return;
+      }
       setError(
         e instanceof ApiProblem
           ? e.status === 0
@@ -498,7 +512,7 @@ export function Sell({
               {problem}
             </p>
           )}
-          <button type="button" className="primary big" disabled={!canCharge} onClick={charge}>
+          <button type="button" className="primary big" disabled={!canCharge} onClick={() => charge()}>
             {busy ? 'Registrando…' : `Cobrar ${gs(sum)}`}
           </button>
           <p className="kbd-hint">Teclas 1 a 9: sumar entradas · Ctrl + Enter: cobrar</p>
@@ -544,7 +558,7 @@ export function Sell({
               >
                 Volver
               </button>
-              <button type="button" className="charge-go" disabled={!canCharge} onClick={charge}>
+              <button type="button" className="charge-go" disabled={!canCharge} onClick={() => charge()}>
                 {busy ? 'Registrando…' : `Cobrar ${gs(sum)}`}
               </button>
             </>

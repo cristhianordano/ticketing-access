@@ -62,8 +62,8 @@ describe('impresión directa a la impresora térmica', () => {
   it('envía una etiqueta por entrada en un solo trabajo y registra la impresión', async () => {
     const w = await world();
     const holders = [
-      { name: 'Ana Gómez', document: '1111' },
-      { name: 'Luis Pérez', document: '2222' },
+      { name: 'Ana Gómez', document: '4182736' },
+      { name: 'Luis Pérez', document: '5273841' },
     ];
     const { cashier, orderId, tickets } = await soldOrder(w, holders);
     received = '';
@@ -74,7 +74,7 @@ describe('impresión directa a la impresora térmica', () => {
     expect(received.split('^XA').length - 1).toBe(2);
     for (const tk of tickets) expect(received).toContain(`^FDQA,${tk.qr}^FS`);
     expect(received).toContain('Ana Gomez');
-    expect(received).toContain('Doc. 2222');
+    expect(received).toContain('Doc. 5273841');
     const { rows } = await t.pool.query(`select count(*)::int as n from audit.log where action = 'order.printed' and entity_id = $1`, [
       orderId,
     ]);
@@ -83,7 +83,7 @@ describe('impresión directa a la impresora térmica', () => {
 
   it('si la impresora está apagada responde 503 y la venta queda intacta', async () => {
     const w = await world();
-    const { cashier, orderId, tickets } = await soldOrder(w, [{ name: 'Marta', document: '3333' }]);
+    const { cashier, orderId, tickets } = await soldOrder(w, [{ name: 'Marta Díaz', document: '6384152' }]);
     const down = await buildApp({
       devLogin: true,
       db: t.db,
@@ -103,7 +103,7 @@ describe('impresión directa a la impresora térmica', () => {
 
   it('sin impresora configurada lo dice claramente', async () => {
     const w = await world();
-    const { cashier, orderId } = await soldOrder(w, [{ name: 'Pablo', document: '4444' }]);
+    const { cashier, orderId } = await soldOrder(w, [{ name: 'Pablo Ríos', document: '7495263' }]);
     const none = await buildApp({ devLogin: true, db: t.db, keys: { secretKey: (org) => secrets.get(org) }, loginRateMax: 1000 });
     const res = await none.inject({ method: 'POST', url: `/v1/orders/${orderId}/print`, headers: auth(cashier) });
     await none.close();
@@ -115,7 +115,7 @@ describe('impresión directa a la impresora térmica', () => {
     const w = await world();
     const other = await seedWorld(t.db, { openShifts: false });
     secrets.set(other.organizerId, other.secretKey);
-    const { orderId } = await soldOrder(w, [{ name: 'Rosa', document: '5555' }]);
+    const { orderId } = await soldOrder(w, [{ name: 'Rosa Vega', document: '8516374' }]);
     const gate = await login(w, 'gate');
     expect((await app.inject({ method: 'POST', url: `/v1/orders/${orderId}/print`, headers: auth(gate) })).statusCode).toBe(403);
     const support = await login(w, 'support');

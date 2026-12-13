@@ -33,6 +33,38 @@ function saleFor(w: World, n: number, over: Partial<SaleInput> = {}): SaleInput 
 const soldOf = async (w: World) =>
   (await withTenant(t.db, w.organizerId, (tx) => tx.select().from(rate).where(eq(rate.id, w.generalRateId))))[0]!.sold;
 
+describe('nombre y documento coherentes', () => {
+  const ana = { name: 'Ana Gómez', document: '3841926' };
+  const otra = { name: 'María Benítez', document: '3841926' };
+  const withHolder = (w: World, p: typeof ana, over: Partial<SaleInput> = {}) =>
+    saleFor(w, 1, { buyer: p, items: [{ rateId: w.generalRateId, holders: [p] }], ...over });
+
+  it('rechaza un documento que ya figura con otro nombre, aunque cambien tildes, mayúsculas u orden', async () => {
+    const w = await seedWorld(t.db);
+    await sell(t.db, withHolder(w, ana));
+    await expect(sell(t.db, withHolder(w, otra))).rejects.toMatchObject({ code: 'IDENTITY_CONFLICT' });
+    const same = { name: 'gomez, ANA', document: ana.document };
+    await expect(sell(t.db, withHolder(w, same))).resolves.toMatchObject({ replayed: false });
+  });
+
+  it('rechaza dos nombres para un mismo documento dentro de la misma venta', async () => {
+    const w = await seedWorld(t.db);
+    await expect(
+      sell(t.db, saleFor(w, 2, { buyer: ana, items: [{ rateId: w.generalRateId, holders: [ana, otra] }] })),
+    ).rejects.toMatchObject({ code: 'IDENTITY_CONFLICT' });
+  });
+
+  it('un supervisor puede confirmarlo y queda en la auditoría', async () => {
+    const w = await seedWorld(t.db);
+    await sell(t.db, withHolder(w, ana));
+    await sell(t.db, withHolder(w, otra, { identityConfirmed: true }));
+    const log = await withTenant(t.db, w.organizerId, (tx) =>
+      tx.select().from(auditLog).where(eq(auditLog.action, 'sale.identity_confirmed')),
+    );
+    expect(log).toHaveLength(1);
+  });
+});
+
 describe('venta', () => {
   it('vende, descuenta cupo y deja auditoría', async () => {
     const w = await seedWorld(t.db);

@@ -296,6 +296,7 @@ export function App() {
             {tab === 'sell' && seller && (
               <Sell
                 canCourtesy={user.permissions.includes('sale.courtesy')}
+                canConfirmIdentity={user.permissions.includes('sale.confirm_identity')}
                 shiftOpen={!!shift}
                 shiftUnverified={shiftUnverified}
                 shiftLoading={shift === undefined}

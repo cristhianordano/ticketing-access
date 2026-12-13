@@ -1,4 +1,4 @@
-import type { SaleRequest } from '@acceso/contracts';
+import { normalizeDocument, type SaleRequest, validDocument, validName } from '@acceso/contracts';
 
 export type Method = 'cash' | 'pos' | 'transfer' | 'courtesy';
 /** Un solo nombre por medio de pago en todas las pantallas. */
@@ -68,6 +68,11 @@ export function validate(d: SaleDraft, rates: Rate[], maxPerBuyer = Number.POSIT
   if (ticketCount(d, rates) > maxPerBuyer) return `Máximo ${maxPerBuyer} entradas por comprador`;
   if (!d.buyer.name.trim() || !d.buyer.document.trim()) return 'Falta nombre o documento del comprador';
   if (holdersFor(d, rates).some((h) => !h.name.trim() || !h.document.trim())) return 'Cada entrada necesita nombre y documento';
+  const people = [{ who: 'del comprador', p: d.buyer }, ...holdersFor(d, rates).map((p) => ({ who: 'de la entrada', p }))];
+  for (const { who, p } of people) {
+    if (!validName(p.name)) return `Revise el nombre ${who}: nombre y apellido reales, solo con letras`;
+    if (!validDocument(normalizeDocument(p.document))) return `Revise el documento ${who} (${p.document.trim()})`;
+  }
   if ((d.method === 'pos' || d.method === 'transfer') && !d.reference.trim()) return 'Falta el número de operación';
   if (d.method === 'courtesy' && total(d, rates) !== 0) return 'Cortesía: solo para entradas sin costo';
   return null;

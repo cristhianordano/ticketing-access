@@ -6,6 +6,7 @@ export class DomainError extends Error {
       | 'RATE_UNAVAILABLE'
       | 'SOLD_OUT'
       | 'DOCUMENT_LIMIT'
+      | 'IDENTITY_CONFLICT'
       | 'PAYMENT_MISMATCH'
       | 'NO_OPEN_SHIFT'
       | 'NO_SIGNING_KEY'

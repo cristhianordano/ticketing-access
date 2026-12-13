@@ -1,3 +1,4 @@
+import { nameKey } from '@acceso/contracts';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { type Db, type Tx, withTenant } from '../../db/client';
@@ -25,6 +26,8 @@ export interface SaleInput {
   idempotencyKey: string;
   /** Solo supervisor o administrador pueden emitir cortesías (entradas sin costo). */
   canIssueCourtesy?: boolean;
+  /** Un supervisor aceptó que un documento figure con otro nombre. */
+  identityConfirmed?: boolean;
 }
 
 export interface IssuedTicket {
@@ -80,6 +83,8 @@ async function sellInTx(tx: Tx, i: SaleInput): Promise<SaleResult> {
     // Candado compartido: un cierre de caja en curso espera a que esta venta termine, y no la deja fuera del arqueo.
     .for('share');
   if (!shift) throw new DomainError('NO_OPEN_SHIFT', 'Abra su turno de caja antes de vender');
+
+  await checkIdentities(tx, i);
 
   // Las entradas salen firmadas con la clave activa: sin clave no se vende algo que luego no se puede imprimir.
   const [key] = await tx
@@ -223,6 +228,64 @@ async function replay(tx: Tx, orderId: string, total: number): Promise<SaleResul
       holder: { name: t.holderName, document: t.holderDocument },
     })),
   };
+}
+
+/**
+ * Un documento siempre va con el mismo nombre: en esta venta y en lo que ya figura en el sistema.
+ * Si no coincide, solo lo deja pasar quien tiene permiso de supervisión, y queda en la auditoría.
+ */
+async function checkIdentities(tx: Tx, i: SaleInput): Promise<void> {
+  const people = [i.buyer, ...i.items.flatMap((it) => it.holders)];
+  const known = new Map<string, Map<string, string>>(); // documento → nombre normalizado → nombre
+  const add = (document: string, name: string) => {
+    const names = known.get(document) ?? new Map<string, string>();
+    if (!names.has(nameKey(name))) names.set(nameKey(name), name);
+    known.set(document, names);
+  };
+  const conflicts: string[] = [];
+  const fresh = new Map<string, Map<string, string>>();
+  for (const p of people) {
+    const document = p.document.trim();
+    const names = fresh.get(document) ?? new Map<string, string>();
+    names.set(nameKey(p.name), p.name.trim());
+    fresh.set(document, names);
+  }
+  const documents = [...fresh.keys()];
+  const seen = await tx.execute<{ document: string; name: string }>(sql`
+    select document, name from (
+      select holder_document as document, holder_name as name from tickets.ticket
+      where holder_document in (${sql.join(
+        documents.map((d) => sql`${d}`),
+        sql`, `,
+      )})
+      union
+      select buyer_document, buyer_name from sales.orders
+      where buyer_document in (${sql.join(
+        documents.map((d) => sql`${d}`),
+        sql`, `,
+      )})
+    ) s where name <> 'Venta física'`);
+  for (const r of seen.rows) add(r.document, r.name);
+  for (const [document, names] of fresh) {
+    const before = known.get(document);
+    if (names.size > 1) conflicts.push(`${document}: ${[...names.values()].join(' / ')}`);
+    else if (before && before.size > 0 && ![...names.keys()].some((k) => before.has(k)))
+      conflicts.push(`${document}: figura como ${[...before.values()][0]}`);
+  }
+  if (conflicts.length === 0) return;
+  if (!i.identityConfirmed)
+    throw new DomainError(
+      'IDENTITY_CONFLICT',
+      `Nombre y documento no coinciden (${conflicts.join('; ')}). Corríjalo o pida a un supervisor que lo confirme.`,
+    );
+  await record(tx, {
+    organizerId: i.organizerId,
+    actorId: i.sellerId,
+    action: 'sale.identity_confirmed',
+    entity: 'event',
+    entityId: i.eventId,
+    after: { conflicts },
+  });
 }
 
 /** Nombre con el que figuró este documento la última vez, como comprador o como titular. */
