@@ -3,7 +3,7 @@ const HELP: Record<string, string[]> = {
   shift: [
     'Abra el turno anotando el efectivo con el que empieza.',
     'Venda con el turno abierto: cada cobro y cada devolución quedan en su caja.',
-    'Para cerrar, cuente el dinero y escriba lo que hay. Recién después se muestra la diferencia.',
+    'Para cerrar, cuente el dinero y escriba lo que hay. Recién después se muestra la diferencia. El administrador ve el efectivo esperado en el resumen: conviene contar antes de abrirlo.',
   ],
   sell: [
     'Elija el evento, la cantidad por tarifa y anote a quién va cada entrada.',

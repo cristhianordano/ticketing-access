@@ -235,7 +235,12 @@ export function App() {
             onClick={() => setTab('shift')}
           >
             <span className="shift-dot" aria-hidden="true" />
-            {shift ? 'Turno abierto' : shiftUnverified ? 'Sin verificar' : 'Turno cerrado'}
+            {shift
+              ? `Turno abierto · ${new Date(shift.openedAt).toLocaleTimeString('es-PY', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}`
+              : shiftUnverified
+                ? 'Sin verificar'
+                : 'Turno cerrado'}
+            <Icon name="chevron" />
           </button>
         )}
       </div>

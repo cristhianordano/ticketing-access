@@ -1150,10 +1150,11 @@ a.btn.small {
     margin-left: auto;
     min-height: var(--touch);
     padding: 0 var(--s2);
-    border: 0;
     background: transparent;
     font-size: var(--fs-sm);
     color: var(--color-ink);
+    border: 1px solid var(--color-line);
+    border-radius: var(--s2);
   }
   .topbar-shift.open .shift-dot {
     background: var(--color-ok);
