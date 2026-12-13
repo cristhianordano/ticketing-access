@@ -184,9 +184,14 @@ export function Scanner({
             {cfg?.checkpointName}
             <span>{cfg?.eventName}</span>
           </h1>
-          <button type="button" className="bar-change" onClick={() => setPanel('leave')}>
-            Cambiar puerta
-          </button>
+          <div className="bar-actions">
+            <button type="button" className="bar-change" onClick={() => setPanel('help')}>
+              Ayuda
+            </button>
+            <button type="button" className="bar-change" onClick={() => setPanel('leave')}>
+              Cambiar puerta
+            </button>
+          </div>
         </div>
         <div className="pills">
           <span className={`pill ${online ? 'good' : 'warn'}`}>
@@ -195,9 +200,6 @@ export function Scanner({
               : `Sin conexión${offlineSince ? ` desde ${offlineSince.toLocaleTimeString('es-PY', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}` : ''}`}
           </span>
           {stats.pending > 0 && <span className="pill warn">{stats.pending} por subir</span>}
-          <button type="button" className="pill" onClick={() => setPanel('help')}>
-            Ayuda
-          </button>
           {stats.alertsTotal > 0 && (
             <button type="button" className={stats.alerts ? 'pill bad' : 'pill'} onClick={() => setPanel('alerts')}>
               {stats.alerts ? `${stats.alerts} aviso${stats.alerts > 1 ? 's' : ''}` : 'Avisos'}

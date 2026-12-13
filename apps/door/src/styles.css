@@ -143,6 +143,11 @@
   font-weight: 500;
   color: #c9ccd2;
 }
+.bar-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--s2);
+}
 .bar button.bar-change {
   flex-shrink: 0;
   min-height: var(--touch);
@@ -597,5 +602,16 @@ button.primary.small {
 @media (max-height: 500px) {
   .aim {
     display: none;
+  }
+  /* Acostado: título y estados en una sola fila, y la retícula cabe entre la barra y el pie. */
+  .bar {
+    grid-auto-flow: column;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .frame {
+    top: 50%;
+    width: auto;
+    height: 36vh;
   }
 }
