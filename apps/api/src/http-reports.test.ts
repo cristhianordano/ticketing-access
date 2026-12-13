@@ -88,12 +88,12 @@ beforeAll(async () => {
   };
 
   const tickets: Scenario['tickets'] = {
-    A: await sell(tokens.cashier, w.generalRateId, person('Ana', '111'), 50_000),
-    B: await sell(tokens.cashier, w.generalRateId, person('Beto', '222'), 50_000),
-    C: await sell(tokens.cashier, w.generalRateId, person('Carla', '333'), 50_000),
-    D: await sell(tokens.cashier, w.vipRateId, person('Diego', '444'), 200_000),
-    E: await sell(tokens.supervisor, w.courtesyRateId, person('Eva', '555'), 0, 'courtesy'),
-    F: await sell(tokens.cashier, w.generalRateId, person('Fabio', '666'), 50_000),
+    A: await sell(tokens.cashier, w.generalRateId, person('Ana Gómez', '38417'), 50_000),
+    B: await sell(tokens.cashier, w.generalRateId, person('Beto Núñez', '48527'), 50_000),
+    C: await sell(tokens.cashier, w.generalRateId, person('Carla Ríos', '58637'), 50_000),
+    D: await sell(tokens.cashier, w.vipRateId, person('Diego Vera', '68747'), 200_000),
+    E: await sell(tokens.supervisor, w.courtesyRateId, person('Eva Duarte', '78857'), 0, 'courtesy'),
+    F: await sell(tokens.cashier, w.generalRateId, person('Fabio Mena', '88967'), 50_000),
   };
 
   const scan = (qr: string, checkpointId = w.gateId) =>
@@ -156,9 +156,9 @@ describe('panel en vivo', () => {
   it('señala conflictos y los intentos con una entrada ya usada', async () => {
     const r = (await live()).json();
     expect(r.conflicts).toHaveLength(1);
-    expect(r.conflicts[0]).toMatchObject({ holder: 'Beto', firstCheckpoint: 'Puerta 1', laterCheckpoint: 'Puerta 2' });
+    expect(r.conflicts[0]).toMatchObject({ holder: 'Beto Núñez', firstCheckpoint: 'Puerta 1', laterCheckpoint: 'Puerta 2' });
     expect(r.repeated).toHaveLength(1);
-    expect(r.repeated[0]).toMatchObject({ holder: 'Ana', checkpoint: 'Puerta 2' });
+    expect(r.repeated[0]).toMatchObject({ holder: 'Ana Gómez', checkpoint: 'Puerta 2' });
     expect(r.rejected).toMatchObject({ already_used: 1, 'invalid_qr:format': 1 });
   });
 
@@ -231,7 +231,14 @@ describe('exportación a Excel (CSV)', () => {
         .map((l) => l.split(';'))
         .map((c) => [c[1], c[4]]),
     );
-    expect(states).toEqual({ Ana: 'ingresó', Beto: 'ingresó', Carla: 'ingresó', Diego: 'ingresó', Eva: 'anulada', Fabio: 'anulada' });
+    expect(states).toEqual({
+      'Ana Gómez': 'ingresó',
+      'Beto Núñez': 'ingresó',
+      'Carla Ríos': 'ingresó',
+      'Diego Vera': 'ingresó',
+      'Eva Duarte': 'anulada',
+      'Fabio Mena': 'anulada',
+    });
   });
 
   it('ventas y caja también se exportan', async () => {
