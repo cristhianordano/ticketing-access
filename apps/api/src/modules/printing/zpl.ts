@@ -48,8 +48,11 @@ export function buildTicketZpl(t: TicketLabel, o: LabelOptions): string {
     `^FO${pad},${pad}^A0N,${mm(4.5, o.dpi)},${mm(3.5, o.dpi)}^FB${w - 2 * pad},1,0,C^FD${asciiText(t.eventName)}^FS`,
     `^FO${pad},${pad + mm(7, o.dpi)}^A0N,${mm(3.2, o.dpi)},${mm(2.6, o.dpi)}^FB${w - 2 * pad},1,0,C^FD${asciiText(t.sectorName).toUpperCase()}^FS`,
     `^FO${qrX},${pad + mm(12, o.dpi)}^BQN,2,${qrMag}^FDQA,${t.qr}^FS`,
-    `^FO${pad},${h - mm(17, o.dpi)}^A0N,${mm(4, o.dpi)},${mm(3.2, o.dpi)}^FB${w - 2 * pad},1,0,C^FD${asciiText(t.holderName)}^FS`,
-    `^FO${pad},${h - mm(11, o.dpi)}^A0N,${mm(3, o.dpi)},${mm(2.4, o.dpi)}^FB${w - 2 * pad},1,0,C^FDDoc. ${asciiText(t.holderDocument)}^FS`,
+    // Evento sin nombre o sin documento obligatorio: no se imprime una línea vacía.
+    t.holderName.trim() &&
+      `^FO${pad},${h - mm(17, o.dpi)}^A0N,${mm(4, o.dpi)},${mm(3.2, o.dpi)}^FB${w - 2 * pad},1,0,C^FD${asciiText(t.holderName)}^FS`,
+    t.holderDocument.trim() &&
+      `^FO${pad},${h - mm(11, o.dpi)}^A0N,${mm(3, o.dpi)},${mm(2.4, o.dpi)}^FB${w - 2 * pad},1,0,C^FDDoc. ${asciiText(t.holderDocument)}^FS`,
     `^FO${pad},${h - mm(6, o.dpi)}^A0N,${mm(2.6, o.dpi)},${mm(2.2, o.dpi)}^FB${w - 2 * pad},1,0,C^FDN. ${asciiText(t.shortId)}${reissued}^FS`,
     '^PQ1',
     '^XZ',
