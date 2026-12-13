@@ -1,9 +1,9 @@
 import { SectorPlate, sectorIndex } from '@acceso/design/SectorPlate';
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
+import { CashTender } from '../components/CashTender';
 import { Confirm, type ConfirmSpec } from '../components/Confirm';
 import { Holders } from '../components/Holders';
 import { LoadError } from '../components/LoadError';
-import { CashTender } from '../components/CashTender';
 import { PersonFields } from '../components/PersonFields';
 import { Skeleton } from '../components/Skeleton';
 import { TicketSheet } from '../components/TicketSheet';

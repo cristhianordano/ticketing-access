@@ -1,9 +1,9 @@
 import type { Permission } from '@acceso/contracts';
 import { SectorPlate } from '@acceso/design/SectorPlate';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { CashTender } from '../components/CashTender';
 import { Confirm, type ConfirmSpec } from '../components/Confirm';
 import { LoadError } from '../components/LoadError';
-import { CashTender } from '../components/CashTender';
 import { Skeleton } from '../components/Skeleton';
 import { api, errText, gs } from '../lib/api';
 import { formatRanges, parseNumbers } from '../lib/numbers';
