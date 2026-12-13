@@ -131,7 +131,7 @@ export const voidTicketRequest = z.object({
 });
 /** `holderDocument` vacío solo sirve para entradas sin titular; la regla la aplica el servidor. */
 export const reissueTicketRequest = z.object({ holderDocument: z.union([documentId, z.literal('')]), reason });
-export const renameTicketRequest = z.object({ holder: person, reason });
+export const renameTicketRequest = z.object({ holder: person, reason, confirmIdentity: z.boolean().optional() });
 
 export const syncQuery = z.object({ checkpointId: uuid, sessionId: uuid });
 export const changesQuery = syncQuery.extend({ since: z.string().datetime() });
