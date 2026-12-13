@@ -5,6 +5,7 @@ import { type Db, type Tx, withTenant } from '../../db/client';
 import { cashShift, checkpoint, event, eventSession, order, presence, rate, refund, sector, ticket } from '../../db/schema';
 import { DomainError } from '../../errors';
 import { record } from '../audit';
+import { checkIdentities } from '../sales/sell';
 
 const MAX_REVISION = 255;
 
@@ -125,7 +126,14 @@ export async function reissueTicket(
 /** Cambio de nombre oficial: el QR anterior se invalida y el titular nuevo recibe uno nuevo. */
 export async function renameTicket(
   db: Db,
-  i: { organizerId: string; actorId: string; ticketId: string; holder: { name: string; document: string }; reason: string },
+  i: {
+    organizerId: string;
+    actorId: string;
+    ticketId: string;
+    holder: { name: string; document: string };
+    reason: string;
+    identityConfirmed?: boolean;
+  },
 ) {
   const reason = needReason(i.reason);
   const name = i.holder.name.trim();
@@ -135,6 +143,14 @@ export async function renameTicket(
     const [ev] = await tx.select({ n: event.requireHolderName, d: event.requireHolderDocument }).from(event).where(eq(event.id, t.eventId));
     if ((ev?.n ?? true) && !name) throw new DomainError('INVALID_REQUEST', 'Falta el nombre del nuevo titular');
     if ((ev?.d ?? true) && !document) throw new DomainError('INVALID_REQUEST', 'Falta el documento del nuevo titular');
+    await checkIdentities(tx, {
+      organizerId: i.organizerId,
+      actorId: i.actorId,
+      eventId: t.eventId,
+      people: [{ name, document }],
+      confirmed: i.identityConfirmed,
+      excludeTicketId: t.id,
+    });
     const revision = await bumpRevision(tx, t.id, t.revision, { holderName: name, holderDocument: document });
     await record(tx, {
       organizerId: i.organizerId,

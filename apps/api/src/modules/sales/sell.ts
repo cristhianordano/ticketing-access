@@ -89,7 +89,13 @@ async function sellInTx(tx: Tx, i: SaleInput): Promise<SaleResult> {
     .for('share');
   if (!shift) throw new DomainError('NO_OPEN_SHIFT', 'Abra su turno de caja antes de vender');
 
-  await checkIdentities(tx, i);
+  await checkIdentities(tx, {
+    organizerId: i.organizerId,
+    actorId: i.sellerId,
+    eventId: i.eventId,
+    people: [i.buyer, ...i.items.flatMap((it) => it.holders)],
+    confirmed: i.identityConfirmed,
+  });
 
   // Las entradas salen firmadas con la clave activa: sin clave no se vende algo que luego no se puede imprimir.
   const [key] = await tx
@@ -243,9 +249,20 @@ async function replay(tx: Tx, orderId: string, total: number): Promise<SaleResul
  * Un documento siempre va con el mismo nombre: en esta venta y en lo que ya figura en el sistema.
  * Si no coincide, solo lo deja pasar quien tiene permiso de supervisión, y queda en la auditoría.
  */
-async function checkIdentities(tx: Tx, i: SaleInput): Promise<void> {
+export async function checkIdentities(
+  tx: Tx,
+  c: {
+    organizerId: string;
+    actorId: string;
+    eventId: string;
+    people: { name: string; document: string }[];
+    confirmed?: boolean;
+    /** Entrada que se está corrigiendo: su dato anterior no cuenta como historial. */
+    excludeTicketId?: string;
+  },
+): Promise<void> {
   // Sin nombre o sin documento no hay nada que contrastar: solo cuenta quien anotó los dos.
-  const people = [i.buyer, ...i.items.flatMap((it) => it.holders)].filter((p) => p.name.trim() && p.document.trim());
+  const people = c.people.filter((p) => p.name.trim() && p.document.trim());
   if (people.length === 0) return;
   const known = new Map<string, Map<string, string>>(); // documento → nombre normalizado → nombre
   const add = (document: string, name: string) => {
@@ -265,7 +282,7 @@ async function checkIdentities(tx: Tx, i: SaleInput): Promise<void> {
   const seen = await tx.execute<{ document: string; name: string }>(sql`
     select document, name from (
       select holder_document as document, holder_name as name from tickets.ticket
-      where holder_document in (${sql.join(
+      where ${c.excludeTicketId ? sql`id <> ${c.excludeTicketId} and` : sql``} holder_document in (${sql.join(
         documents.map((d) => sql`${d}`),
         sql`, `,
       )})
@@ -284,17 +301,17 @@ async function checkIdentities(tx: Tx, i: SaleInput): Promise<void> {
       conflicts.push(`${document}: figura como ${[...before.values()][0]}`);
   }
   if (conflicts.length === 0) return;
-  if (!i.identityConfirmed)
+  if (!c.confirmed)
     throw new DomainError(
       'IDENTITY_CONFLICT',
       `Nombre y documento no coinciden (${conflicts.join('; ')}). Corríjalo o pida a un supervisor que lo confirme.`,
     );
   await record(tx, {
-    organizerId: i.organizerId,
-    actorId: i.sellerId,
+    organizerId: c.organizerId,
+    actorId: c.actorId,
     action: 'sale.identity_confirmed',
     entity: 'event',
-    entityId: i.eventId,
+    entityId: c.eventId,
     after: { conflicts },
   });
 }

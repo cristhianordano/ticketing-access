@@ -374,6 +374,20 @@ describe('después de la venta (permisos y flujo)', () => {
     expect((await sale(support.token, saleBody(w))).statusCode).toBe(403);
   });
 
+  it('cambiar el titular a un documento que figura con otro nombre pide a un supervisor', async () => {
+    const { w, tickets } = await sold();
+    const url = `/v1/tickets/${tickets[0]?.ticketId}/rename`;
+    const holder = { name: 'Marta Díaz', document: buyer.document };
+    const support = await loginAs(w, 'support');
+    const blocked = await post(support.token, url, { holder, reason: 'Regalo' });
+    expect(blocked.statusCode).toBe(409);
+    expect(blocked.json().code).toBe('IDENTITY_CONFLICT');
+    // Soporte no puede saltarse el bloqueo aunque lo pida.
+    expect((await post(support.token, url, { holder, reason: 'Regalo', confirmIdentity: true })).statusCode).toBe(409);
+    const supervisor = await loginAs(w, 'supervisor');
+    expect((await post(supervisor.token, url, { holder, reason: 'Regalo', confirmIdentity: true })).statusCode).toBe(200);
+  });
+
   it('una entrada anulada ya no se puede reimprimir', async () => {
     const { w, cashier, tickets } = await sold();
     const supervisor = await loginAs(w, 'supervisor');

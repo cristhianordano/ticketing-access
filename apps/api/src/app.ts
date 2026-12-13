@@ -405,7 +405,10 @@ export async function buildApp(deps: AppDeps) {
     const body = renameTicketRequest.parse(req.body);
     const u = me(req);
     const ticketId = idParam(req);
-    await renameTicket(db, { organizerId: u.organizerId, actorId: u.userId, ticketId, ...body });
+    const { confirmIdentity, ...rest } = body;
+    const identityConfirmed =
+      !!confirmIdentity && can(u.grants, 'sale.confirm_identity', await eventOf(db, u.organizerId, 'ticket', ticketId));
+    await renameTicket(db, { organizerId: u.organizerId, actorId: u.userId, ticketId, ...rest, identityConfirmed });
     return { tickets: await printableTickets(db, keys, { organizerId: u.organizerId, ticketId }) };
   });
 

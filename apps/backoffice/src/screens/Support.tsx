@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Dialog } from '../components/Dialog';
 import { ShareTicket } from '../components/ShareTicket';
 import { TicketSheet } from '../components/TicketSheet';
-import { api, errText, gs, type PrintableTicket } from '../lib/api';
+import { ApiProblem, api, errText, gs, type PrintableTicket } from '../lib/api';
 import { shortDate, shortWhen } from '../lib/dates';
 
 interface Hit {
@@ -147,6 +147,7 @@ export function Support({ permissions, initial = '', onUsed }: { permissions: Pe
       )}
       {action && (
         <ActionDialog
+          canConfirm={permissions.includes('sale.confirm_identity')}
           action={action}
           onClose={() => {
             setAction(null);
@@ -158,7 +159,7 @@ export function Support({ permissions, initial = '', onUsed }: { permissions: Pe
   );
 }
 
-function ActionDialog({ action, onClose }: { action: Action; onClose: () => void }) {
+function ActionDialog({ action, canConfirm, onClose }: { action: Action; canConfirm: boolean; onClose: () => void }) {
   const { kind, hit } = action;
   const [reason, setReason] = useState('');
   const [document, setDocument] = useState('');
@@ -168,6 +169,7 @@ function ActionDialog({ action, onClose }: { action: Action; onClose: () => void
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [reviewing, setReviewing] = useState(false);
+  const [conflict, setConflict] = useState(false);
   const [result, setResult] = useState<{ tickets?: PrintableTicket[]; voided?: boolean; refunded?: number }>();
 
   // Devolver en efectivo no puede salir de una caja que no lo tiene sin que se avise.
@@ -180,7 +182,7 @@ function ActionDialog({ action, onClose }: { action: Action; onClose: () => void
     );
   }, [reviewing, refund]);
 
-  async function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent, confirmIdentity = false) {
     e.preventDefault();
     // Anular no se deshace: primero se revisa qué se anula y qué pasa con el dinero (también con Enter en "Motivo").
     if (kind === 'void' && !reviewing) return setReviewing(true);
@@ -191,7 +193,9 @@ function ActionDialog({ action, onClose }: { action: Action; onClose: () => void
         setResult(await api(`/v1/tickets/${hit.ticketId}/reissue`, { body: { holderDocument: document.trim(), reason } }));
       if (kind === 'rename')
         setResult(
-          await api(`/v1/tickets/${hit.ticketId}/rename`, { body: { holder: { name: name.trim(), document: document.trim() }, reason } }),
+          await api(`/v1/tickets/${hit.ticketId}/rename`, {
+            body: { holder: { name: name.trim(), document: document.trim() }, reason, ...(confirmIdentity && { confirmIdentity: true }) },
+          }),
         );
       if (kind === 'void') {
         const done = await api<{ refunded: number }>(`/v1/tickets/${hit.ticketId}/void`, {
@@ -201,6 +205,7 @@ function ActionDialog({ action, onClose }: { action: Action; onClose: () => void
       }
     } catch (err) {
       setError(errText(err));
+      setConflict(err instanceof ApiProblem && err.code === 'IDENTITY_CONFLICT' && canConfirm);
       setReviewing(false);
     }
     setBusy(false);
@@ -367,6 +372,11 @@ function ActionDialog({ action, onClose }: { action: Action; onClose: () => void
           <button type="submit" className={kind === 'void' ? 'danger' : 'primary'} disabled={busy}>
             {busy ? 'Procesando…' : kind === 'void' ? 'Revisar anulación' : title}
           </button>
+          {conflict && (
+            <button type="button" className="danger" disabled={busy} onClick={(e) => submit(e, true)}>
+              Confirmar y guardar
+            </button>
+          )}
           <button type="button" onClick={onClose} disabled={busy}>
             Cancelar
           </button>
