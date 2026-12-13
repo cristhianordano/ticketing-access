@@ -31,6 +31,15 @@ const HELP: Record<string, string[]> = {
     'El cajero registra lo que vende en Mi puesto y devuelve lo que no vendió.',
     'En esta pantalla se ve cuánto tiene sin vender y cuánto debe rendir cada uno.',
   ],
+  reports: [
+    'Elija el evento: verá el dinero, la asistencia y las ventas por sector.',
+    'En Cierres de caja van primero los turnos con diferencia entre lo contado y lo esperado.',
+    'Descargar Excel baja el detalle del evento.',
+  ],
+  events: [
+    'Cree el evento sobre un local. Después ábralo para cargar sus sectores, tarifas y funciones.',
+    'Sin sectores ni tarifas no se puede vender.',
+  ],
   batches: [
     'Un lote son entradas de papel numeradas de un sector y una tarifa.',
     'Revise la cantidad antes de crear: un lote no se puede borrar.',

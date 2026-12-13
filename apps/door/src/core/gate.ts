@@ -6,6 +6,9 @@ import type { GateConfig, GateDB, LocalTicket, OutboxItem } from './db';
 
 export type Tone = 'ok' | 'bad' | 'warn';
 
+/** Título del resultado que pide revisar el documento: lo usan la puerta y el almacén local. */
+export const REVIEW_TITLE = 'REVISE DOCUMENTO';
+
 /** Lo que se le muestra al operario. Todo lo necesario para decidir en un vistazo. */
 export interface GateResult {
   tone: Tone;
@@ -47,7 +50,7 @@ const REJECTIONS: Record<string, [string, string | undefined, Tone]> = {
 /** Ingreso aceptado. Si hay que mirar el documento, la pantalla es de advertencia y no se va sola. */
 function accepted(r: Omit<GateResult, 'tone' | 'code' | 'title'>): GateResult {
   const check = r.verifyDocument !== undefined || r.unverified;
-  return { ...r, tone: check ? 'warn' : 'ok', code: 'accepted', title: check ? 'REVISE DOCUMENTO' : 'PASE' };
+  return { ...r, tone: check ? 'warn' : 'ok', code: 'accepted', title: check ? REVIEW_TITLE : 'PASE' };
 }
 
 const plain = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
