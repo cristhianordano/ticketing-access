@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
 import { nameKey, normalizeDocument, validDocument, validName } from '@acceso/contracts';
+import { describe, expect, it } from 'vitest';
 
 describe('validName', () => {
   it.each(['Ana Gómez', 'José Peña', "María D'Angelo", 'Juan P. Díaz', 'Li Ng'])('acepta %s', (n) => expect(validName(n)).toBe(true));

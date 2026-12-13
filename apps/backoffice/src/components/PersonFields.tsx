@@ -69,7 +69,8 @@ export function PersonFields({
         <label>
           <span>
             {prefix && <span className="sr-only">{prefix}</span>}
-            {other ? 'Documento' : 'Cédula'}{need?.document === false ? ' (opcional)' : ''}
+            {other ? 'Documento' : 'Cédula'}
+            {need?.document === false ? ' (opcional)' : ''}
           </span>
           <input
             data-flow

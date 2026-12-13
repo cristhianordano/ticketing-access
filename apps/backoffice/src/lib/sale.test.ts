@@ -32,7 +32,20 @@ const draft = (over: Partial<SaleDraft> = {}): SaleDraft => ({
 
 describe('venta', () => {
   it('con el nombre dispensado alcanza el documento, pero el nombre escrito sigue debiendo ser real', () => {
-    const only = (name: string, document: string) => validate(draft({ buyer: { name, document }, holders: [{ name: '', document: '' }, { name: '', document: '6159284' }, { name: '', document: '2468135' }] }), rates, undefined, { name: false, document: true });
+    const only = (name: string, document: string) =>
+      validate(
+        draft({
+          buyer: { name, document },
+          holders: [
+            { name: '', document: '' },
+            { name: '', document: '6159284' },
+            { name: '', document: '2468135' },
+          ],
+        }),
+        rates,
+        undefined,
+        { name: false, document: true },
+      );
     expect(only('', '3841926')).toBeNull();
     expect(only('', '')).toMatch(/cédula/);
     expect(only('asdf qwer', '3841926')).toMatch(/nombre/);

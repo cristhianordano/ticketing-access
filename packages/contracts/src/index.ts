@@ -49,7 +49,11 @@ export function validDocument(document: string): boolean {
 
 const person = z.object({
   /** Vacío solo vale si el evento no exige nombre (`requireHolderName`); lo comprueba la venta. */
-  name: z.string().trim().max(200).refine((n) => n === '' || validName(n), 'Escriba nombre y apellido reales, solo con letras'),
+  name: z
+    .string()
+    .trim()
+    .max(200)
+    .refine((n) => n === '' || validName(n), 'Escriba nombre y apellido reales, solo con letras'),
   /** Vacío solo vale si el evento no exige documento (`requireHolderDocument`). */
   document: z
     .string()
