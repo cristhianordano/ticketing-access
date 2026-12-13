@@ -157,6 +157,8 @@ export function getEvent(db: Db, organizerId: string, eventId: string) {
       status: e.status,
       venueId: e.venueId,
       maxTicketsPerDocument: e.maxTicketsPerDocument,
+      requireHolderName: e.requireHolderName,
+      requireHolderDocument: e.requireHolderDocument,
       sessions: sessions.map((s) => ({ id: s.id, idx: s.idx, startsAt: s.startsAt, endsAt: s.endsAt })),
       sectors: sectors.map((s) => ({
         id: s.id,
@@ -190,16 +192,29 @@ function checkSessions(list: { startsAt: string; endsAt: string }[]) {
 export function createEvent(
   db: Db,
   c: Ctx,
-  i: { venueId: string; name: string; maxTicketsPerDocument: number; sessions: { startsAt: string; endsAt: string }[] },
+  i: {
+    venueId: string;
+    name: string;
+    maxTicketsPerDocument: number;
+    requireHolderName: boolean;
+    requireHolderDocument: boolean;
+    sessions: { startsAt: string; endsAt: string }[];
+  },
 ) {
   checkSessions(i.sessions);
   return withTenant(db, c.organizerId, async (tx) => {
     const [v] = await tx.select({ id: venue.id }).from(venue).where(eq(venue.id, i.venueId));
     if (!v) throw missing('La sede');
     const id = uuidv7();
-    await tx
-      .insert(event)
-      .values({ id, organizerId: c.organizerId, venueId: i.venueId, name: i.name, maxTicketsPerDocument: i.maxTicketsPerDocument });
+    await tx.insert(event).values({
+      id,
+      organizerId: c.organizerId,
+      venueId: i.venueId,
+      name: i.name,
+      maxTicketsPerDocument: i.maxTicketsPerDocument,
+      requireHolderName: i.requireHolderName,
+      requireHolderDocument: i.requireHolderDocument,
+    });
     await tx.insert(eventSession).values(
       i.sessions.map((s, idx) => ({
         id: uuidv7(),
@@ -221,11 +236,25 @@ export function updateEvent(
   db: Db,
   c: Ctx,
   eventId: string,
-  i: { name?: string; maxTicketsPerDocument?: number; status?: 'on_sale' | 'closed' },
+  i: {
+    name?: string;
+    maxTicketsPerDocument?: number;
+    requireHolderName?: boolean;
+    requireHolderDocument?: boolean;
+    status?: 'on_sale' | 'closed';
+  },
 ) {
   return withTenant(db, c.organizerId, async (tx) => {
     const [e] = await tx.select().from(event).where(eq(event.id, eventId));
     if (!e) throw missing('El evento');
+    if (i.requireHolderDocument === false && e.requireHolderDocument) {
+      const [{ n } = { n: 0 }] = (
+        await tx.execute<{ n: number }>(
+          sql`select count(*)::int as n from catalog.event_sector where event_id = ${eventId} and require_document`,
+        )
+      ).rows;
+      if (n > 0) throw bad('Hay sectores que comprueban el documento en la puerta: quíteselo antes de dejar la cédula opcional');
+    }
     if (i.status && i.status !== e.status) {
       if (!NEXT[e.status]?.includes(i.status)) throw bad('Un evento cerrado no se puede reabrir');
       if (i.status === 'on_sale') {
@@ -240,6 +269,8 @@ export function updateEvent(
       .set({
         ...(i.name ? { name: i.name } : {}),
         ...(i.maxTicketsPerDocument ? { maxTicketsPerDocument: i.maxTicketsPerDocument } : {}),
+        ...(i.requireHolderName === undefined ? {} : { requireHolderName: i.requireHolderName }),
+        ...(i.requireHolderDocument === undefined ? {} : { requireHolderDocument: i.requireHolderDocument }),
         ...(i.status ? { status: i.status } : {}),
       })
       .where(eq(event.id, eventId));
@@ -248,7 +279,13 @@ export function updateEvent(
       action: 'event.updated',
       entity: 'event',
       entityId: eventId,
-      before: { name: e.name, status: e.status, max: e.maxTicketsPerDocument },
+      before: {
+        name: e.name,
+        status: e.status,
+        max: e.maxTicketsPerDocument,
+        requireHolderName: e.requireHolderName,
+        requireHolderDocument: e.requireHolderDocument,
+      },
       after: i,
     });
     return { id: eventId };
@@ -384,6 +421,7 @@ export function setSectorPolicy(db: Db, c: Ctx, eventId: string, sectorId: strin
       .from(sector)
       .where(and(eq(sector.id, sectorId), eq(sector.venueId, e.venueId)));
     if (!s) throw bad('El sector no pertenece a la sede del evento');
+    if (requireDocument && !e.requireHolderDocument) throw bad('Este evento no pide la cédula: no se puede comprobar en la puerta');
     await tx
       .insert(eventSector)
       .values({ organizerId: c.organizerId, eventId, sectorId, requireDocument })

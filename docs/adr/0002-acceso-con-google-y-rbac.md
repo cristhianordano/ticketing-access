@@ -64,6 +64,7 @@ Roles: **Ad** administrador, **Su** supervisor, **Ca** cajero, **So** soporte, *
 | `shift.manage_opening` (efectivo inicial) | ✓ | | | | | | |
 | `sale.create` | ✓ | ✓ | ✓ | | | | |
 | `sale.courtesy` | ✓ | ✓ | | | | | |
+| `sale.confirm_identity` | ✓ | ✓ | | | | | |
 | `ticket.read` (buscar, ver QR) | ✓ | ✓ | ✓ | ✓ | | | |
 | `ticket.print` | ✓ | ✓ | ✓ | ✓ | | | |
 | `ticket.reissue` | ✓ | ✓ | ✓ | ✓ | | | |

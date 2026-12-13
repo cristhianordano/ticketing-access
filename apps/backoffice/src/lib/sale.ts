@@ -1,4 +1,4 @@
-import type { SaleRequest } from '@acceso/contracts';
+import { normalizeDocument, type SaleRequest, validDocument, validName } from '@acceso/contracts';
 
 export type Method = 'cash' | 'pos' | 'transfer' | 'courtesy';
 /** Un solo nombre por medio de pago en todas las pantallas. */
@@ -51,23 +51,41 @@ export function holdersFor(d: SaleDraft, rates: Rate[]): Person[] {
   );
 }
 
+/** Qué datos exige el evento de cada persona. */
+export interface Need {
+  name: boolean;
+  document: boolean;
+}
+const ALL: Need = { name: true, document: true };
+
+/** Una persona está lista cuando tiene lo que el evento exige. */
+export const personReady = (p: Person, need: Need = ALL) => (!need.document || !!p.document.trim()) && (!need.name || !!p.name.trim());
+
 /** Próxima persona sin nombre o documento después de `from`, dando la vuelta; -1 si no queda otra. */
-export function nextIncomplete(people: Person[], from: number): number {
+export function nextIncomplete(people: Person[], from: number, need: Need = ALL): number {
   for (let step = 1; step <= people.length; step++) {
     const i = (from + step) % people.length;
     const p = people[i] as Person;
-    if (i !== from && (!p.name.trim() || !p.document.trim())) return i;
+    if (i !== from && !personReady(p, need)) return i;
   }
   return -1;
 }
 
 /** Devuelve el motivo por el que no se puede cobrar todavía, o null si está listo. */
-export function validate(d: SaleDraft, rates: Rate[], maxPerBuyer = Number.POSITIVE_INFINITY): string | null {
+export function validate(d: SaleDraft, rates: Rate[], maxPerBuyer = Number.POSITIVE_INFINITY, need: Need = ALL): string | null {
   if (!d.eventId) return 'Elija un evento';
   if (ticketCount(d, rates) === 0) return 'Elija al menos una entrada';
   if (ticketCount(d, rates) > maxPerBuyer) return `Máximo ${maxPerBuyer} entradas por comprador`;
-  if (!d.buyer.name.trim() || !d.buyer.document.trim()) return 'Falta nombre o documento del comprador';
-  if (holdersFor(d, rates).some((h) => !h.name.trim() || !h.document.trim())) return 'Cada entrada necesita nombre y documento';
+  const what = [need.name && 'nombre', need.document && 'cédula'].filter(Boolean).join(' y ');
+  if (what) {
+    if (!personReady(d.buyer, need)) return `Falta ${what} del comprador`;
+    if (holdersFor(d, rates).some((h) => !personReady(h, need))) return `Cada entrada necesita ${what}`;
+  }
+  const people = [{ who: 'del comprador', p: d.buyer }, ...holdersFor(d, rates).map((p) => ({ who: 'de la entrada', p }))];
+  for (const { who, p } of people) {
+    if (p.name.trim() && !validName(p.name)) return `Revise el nombre ${who}: nombre y apellido reales, solo con letras`;
+    if (p.document.trim() && !validDocument(normalizeDocument(p.document))) return `Revise el documento ${who} (${p.document.trim()})`;
+  }
   if ((d.method === 'pos' || d.method === 'transfer') && !d.reference.trim()) return 'Falta el número de operación';
   if (d.method === 'courtesy' && total(d, rates) !== 0) return 'Cortesía: solo para entradas sin costo';
   return null;

@@ -227,6 +227,10 @@ export const event = catalog.table(
     status: text('status').notNull().default('draft'),
     /** Límite de entradas por documento del comprador, en todo el evento. */
     maxTicketsPerDocument: integer('max_tickets_per_document').notNull().default(10),
+    /** Si es falso, el nombre del comprador y de los titulares se puede dejar vacío. */
+    requireHolderName: boolean('require_holder_name').notNull().default(true),
+    /** Si es falso, la cédula también se puede dejar vacía. Sin documento no hay límite por comprador ni control en la puerta. */
+    requireHolderDocument: boolean('require_holder_document').notNull().default(true),
     createdAt: createdAt(),
   },
   (t) => [check('event_status_ck', sql`${t.status} in ('draft','on_sale','closed')`)],

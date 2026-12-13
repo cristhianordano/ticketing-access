@@ -110,8 +110,8 @@ describe('corregir y borrar', () => {
       headers: { ...auth(cashier), 'idempotency-key': crypto.randomUUID() },
       payload: {
         eventId: w.eventId,
-        buyer: { name: 'Ana', document: '1234567' },
-        items: [{ rateId: w.generalRateId, holders: [{ name: 'Ana', document: '1234567' }] }],
+        buyer: { name: 'Ana Gómez', document: '3841926' },
+        items: [{ rateId: w.generalRateId, holders: [{ name: 'Ana Gómez', document: '3841926' }] }],
         payments: [{ method: 'cash', amount: 50_000 }],
       },
     });
@@ -206,7 +206,7 @@ describe('eventos y tarifas', () => {
     const catalog = (await call(cashier, 'GET', '/v1/catalog/sale')).json().events.find((e: { id: string }) => e.id === eventId);
     expect(catalog.rates).toEqual([{ id: rate.json().id, sectorName: 'General', stage: 'preventa', price: 80_000, available: 60 }]);
 
-    const buyer = { name: 'Ana Gómez', document: '1234567' };
+    const buyer = { name: 'Ana Gómez', document: '3841926' };
     const sale = await app.inject({
       method: 'POST',
       url: '/v1/sales',
@@ -266,12 +266,58 @@ describe('eventos y tarifas', () => {
     expect((await call(admin, 'PATCH', `/v1/admin/rates/${first.json().id}`, { quota: 61 })).json().code).toBe('CAPACITY_EXCEEDED');
   });
 
+  it('el administrador decide por evento si el nombre es obligatorio, y la venta lo respeta', async () => {
+    const w = await world();
+    const admin = await loginAs(w, 'admin');
+    const cashier = await loginAs(w, 'cashier');
+    await call(cashier, 'POST', '/v1/shifts/open', { openingAmount: 0 });
+    const sellWith = async (name: string) => {
+      const p = { name, document: '3841926' };
+      return app.inject({
+        method: 'POST',
+        url: '/v1/sales',
+        headers: { ...auth(cashier), 'idempotency-key': crypto.randomUUID() },
+        payload: {
+          eventId: w.eventId,
+          buyer: p,
+          items: [{ rateId: w.generalRateId, holders: [p] }],
+          payments: [{ method: 'cash', amount: 50_000 }],
+        },
+      });
+    };
+    const catalog = async () =>
+      (await call(cashier, 'GET', '/v1/catalog/sale')).json().events.find((e: { id: string }) => e.id === w.eventId);
+
+    expect((await catalog()).requireHolderName).toBe(true);
+    expect((await sellWith('')).statusCode).toBe(400);
+
+    expect((await call(cashier, 'PATCH', `/v1/admin/events/${w.eventId}`, { requireHolderName: false })).statusCode).toBe(403);
+    expect((await call(admin, 'PATCH', `/v1/admin/events/${w.eventId}`, { requireHolderName: false })).statusCode).toBe(200);
+    expect((await call(admin, 'GET', `/v1/admin/events/${w.eventId}`)).json().requireHolderName).toBe(false);
+    expect((await catalog()).requireHolderName).toBe(false);
+    expect((await sellWith('')).statusCode).toBe(201);
+    expect((await sellWith('asdf qwer')).statusCode).toBe(400); // si lo escribe, tiene que ser real
+  });
+
+  it('la cédula opcional no convive con comprobar el documento en la puerta', async () => {
+    const w = await world();
+    const admin = await loginAs(w, 'admin');
+    const sector = `/v1/admin/events/${w.eventId}/sectors/${w.generalSectorId}`;
+    expect((await call(admin, 'PUT', sector, { requireDocument: true })).statusCode).toBe(200);
+    const blocked = await call(admin, 'PATCH', `/v1/admin/events/${w.eventId}`, { requireHolderDocument: false });
+    expect(blocked.statusCode).toBe(400);
+    expect(blocked.json().detail).toMatch(/puerta/);
+    expect((await call(admin, 'PUT', sector, { requireDocument: false })).statusCode).toBe(200);
+    expect((await call(admin, 'PATCH', `/v1/admin/events/${w.eventId}`, { requireHolderDocument: false })).statusCode).toBe(200);
+    expect((await call(admin, 'PUT', sector, { requireDocument: true })).statusCode).toBe(400);
+  });
+
   it('no se baja el cupo por debajo de lo vendido y el precio nuevo no cambia lo ya vendido', async () => {
     const w = await world();
     const admin = await loginAs(w, 'admin');
     const cashier = await loginAs(w, 'cashier');
     await call(cashier, 'POST', '/v1/shifts/open', { openingAmount: 0 });
-    const buyer = { name: 'Luis', document: '7654321' };
+    const buyer = { name: 'Luis Pérez', document: '6159284' };
     const sale = await app.inject({
       method: 'POST',
       url: '/v1/sales',
@@ -279,7 +325,7 @@ describe('eventos y tarifas', () => {
       payload: {
         eventId: w.eventId,
         buyer,
-        items: [{ rateId: w.generalRateId, holders: [buyer, { name: 'Marta', document: '1' }] }],
+        items: [{ rateId: w.generalRateId, holders: [buyer, { name: 'Marta Díaz', document: '2468135' }] }],
         payments: [{ method: 'cash', amount: 100_000 }],
       },
     });
@@ -366,7 +412,7 @@ describe('eventos y tarifas', () => {
     const admin = await loginAs(w, 'admin');
     const cashier = await loginAs(w, 'cashier');
     await call(cashier, 'POST', '/v1/shifts/open', { openingAmount: 0 });
-    const buyer = { name: 'Ana Gómez', document: '1234567' };
+    const buyer = { name: 'Ana Gómez', document: '3841926' };
     const sale = await app.inject({
       method: 'POST',
       url: '/v1/sales',
@@ -374,7 +420,7 @@ describe('eventos y tarifas', () => {
       payload: {
         eventId: w.eventId,
         buyer,
-        items: [{ rateId: w.generalRateId, holders: [buyer, { name: 'Luis Pérez', document: '7654321' }] }],
+        items: [{ rateId: w.generalRateId, holders: [buyer, { name: 'Luis Pérez', document: '6159284' }] }],
         payments: [{ method: 'cash', amount: 100_000 }],
       },
     });
@@ -387,7 +433,7 @@ describe('eventos y tarifas', () => {
     expect(
       (await call(admin, 'PUT', `/v1/admin/events/${w.eventId}/sectors/${w.generalSectorId}`, { requireDocument: true })).statusCode,
     ).toBe(200);
-    expect((await scan(second.qr)).json()).toMatchObject({ result: 'accepted', holder: 'Luis Pérez', verifyDocument: '321' });
+    expect((await scan(second.qr)).json()).toMatchObject({ result: 'accepted', holder: 'Luis Pérez', verifyDocument: '284' });
 
     const snap = (await call(gate, 'GET', `/v1/sync/snapshot?checkpointId=${w.gateId}&sessionId=${w.sessionId}`)).json();
     expect(snap.requireDocumentSectorIds).toEqual([w.generalSectorId]);

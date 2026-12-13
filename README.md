@@ -117,7 +117,7 @@ resume quién lo tiene; la definición está en `packages/contracts/src/permissi
 | Ruta | Roles | Qué hace |
 |---|---|---|
 | `GET /v1/catalog/sale` | cajero, supervisor, admin | Eventos a la venta con tarifas vigentes y cupo disponible |
-| `POST /v1/sales` | cajero, supervisor, admin | Vende y devuelve las entradas con su QR. Exige `Idempotency-Key`. Cortesías: solo supervisor/admin |
+| `POST /v1/sales` | cajero, supervisor, admin | Vende y devuelve las entradas con su QR. Exige `Idempotency-Key`. Cortesías: solo supervisor/admin. Nombre y documento deben ser coherentes: formato válido y el mismo nombre que ya figura para ese documento (si no, 409 `IDENTITY_CONFLICT`; supervisor/admin lo confirman con `confirmIdentity`) |
 | `POST /v1/physical/sales` | cajero, supervisor, admin | Registra la venta de entradas numeradas. La cortesía queda en cero y no suma a la caja |
 | `GET /v1/physical/mine` | cajero, supervisor, admin | Números del puesto con su precio y lo vendido en el turno abierto |
 | `POST /v1/admin/rates/:id/batches` | quien crea lotes | Crea un lote. Con el mismo `id`, reintentar no lo duplica ni lo reimprime |

@@ -20,24 +20,59 @@ const rates: Rate[] = [
 ];
 const draft = (over: Partial<SaleDraft> = {}): SaleDraft => ({
   ...emptyDraft('e1'),
-  buyer: { name: 'Ana Gómez', document: '123' },
+  buyer: { name: 'Ana Gómez', document: '3841926' },
   qty: { g: 2, v: 1 },
   holders: [
     { name: '', document: '' },
-    { name: 'Luis', document: '456' },
-    { name: 'Marta', document: '789' },
+    { name: 'Luis Pérez', document: '6159284' },
+    { name: 'Marta Díaz', document: '2468135' },
   ],
   ...over,
 });
 
 describe('venta', () => {
+  it('con el nombre dispensado alcanza el documento, pero el nombre escrito sigue debiendo ser real', () => {
+    const only = (name: string, document: string) =>
+      validate(
+        draft({
+          buyer: { name, document },
+          holders: [
+            { name: '', document: '' },
+            { name: '', document: '6159284' },
+            { name: '', document: '2468135' },
+          ],
+        }),
+        rates,
+        undefined,
+        { name: false, document: true },
+      );
+    expect(only('', '3841926')).toBeNull();
+    expect(only('', '')).toMatch(/cédula/);
+    expect(only('asdf qwer', '3841926')).toMatch(/nombre/);
+  });
+
+  it('con nombre y cédula dispensados se puede cobrar sin ellos, pero lo escrito sigue validándose', () => {
+    const none = { name: false, document: false };
+    const anon = draft({ buyer: { name: '', document: '' }, holders: [] });
+    expect(validate(anon, rates, undefined, none)).toBeNull();
+    expect(validate(anon, rates)).toMatch(/nombre y cédula/);
+    expect(validate(draft({ buyer: { name: '', document: '1234567' }, holders: [] }), rates, undefined, none)).toMatch(/documento/);
+  });
+
+  it('no deja cobrar con un nombre o documento inventado', () => {
+    const bad = (buyer: { name: string; document: string }) => validate(draft({ buyer }), rates);
+    expect(bad({ name: 'asdf qwer', document: '3841926' })).toMatch(/nombre del comprador/);
+    expect(bad({ name: 'Ana Gómez', document: '1234567' })).toMatch(/documento del comprador/);
+    expect(bad({ name: 'Ana Gómez', document: '3.841.926' })).toBeNull();
+  });
+
   it('calcula cantidad y total', () => {
     expect(ticketCount(draft(), rates)).toBe(3);
     expect(total(draft(), rates)).toBe(300_000);
   });
 
   it('la primera entrada sale a nombre del comprador y las otras de la lista', () => {
-    expect(holdersFor(draft(), rates).map((h) => h.name)).toEqual(['Ana Gómez', 'Luis', 'Marta']);
+    expect(holdersFor(draft(), rates).map((h) => h.name)).toEqual(['Ana Gómez', 'Luis Pérez', 'Marta Díaz']);
     expect(holdersFor(draft({ firstIsBuyer: false, holders: [{ name: 'Otro', document: '1' }] }), rates)[0]?.name).toBe('Otro');
   });
 
@@ -47,11 +82,11 @@ describe('venta', () => {
       {
         rateId: 'g',
         holders: [
-          { name: 'Ana Gómez', document: '123' },
-          { name: 'Luis', document: '456' },
+          { name: 'Ana Gómez', document: '3841926' },
+          { name: 'Luis Pérez', document: '6159284' },
         ],
       },
-      { rateId: 'v', holders: [{ name: 'Marta', document: '789' }] },
+      { rateId: 'v', holders: [{ name: 'Marta Díaz', document: '2468135' }] },
     ]);
     expect(req.payments).toEqual([{ method: 'cash', amount: 300_000 }]);
   });

@@ -11,7 +11,57 @@ export const normalizeDocument = (document: string) => {
   return /^\d[\d. ]*$/.test(trimmed) ? trimmed.replace(/[. ]/g, '') : trimmed;
 };
 const documentId = text.transform(normalizeDocument);
-const person = z.object({ name: text, document: documentId });
+
+const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+/** Para comparar nombres: sin tildes ni mayúsculas, sin importar el orden ("Pérez, Ana" = "ana perez"). */
+export const nameKey = (name: string) =>
+  plain(name)
+    .replace(/[^a-z\s]/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean)
+    .sort()
+    .join(' ');
+
+const ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'].flatMap((r) => [r, [...r].reverse().join('')]);
+/** Cuatro teclas seguidas de una fila del teclado: "asdf", "qwer", "hjkl". */
+const keyboardMash = (letters: string) =>
+  ROWS.some((r) => Array.from({ length: Math.max(0, r.length - 3) }, (_, i) => r.slice(i, i + 4)).some((c) => letters.includes(c)));
+
+/** Nombre y apellido con letras; rechaza lo evidentemente inventado ("asdf qwer", "aaa bbb", "Juan 2"). No prueba que la persona exista. */
+export function validName(name: string): boolean {
+  const words = name.trim().split(/\s+/);
+  if (words.length < 2 || !words.every((w) => /^\p{L}[\p{L}'’.-]*$/u.test(w))) return false;
+  const real = words.map((w) => plain(w).replace(/[^a-z]/g, '')).filter((l) => l.length >= 2);
+  return real.length >= 2 && real.every((l) => !/^(.)\1+$/.test(l) && !keyboardMash(l) && (l.length < 3 || /[aeiouy]/.test(l)));
+}
+
+/** Recibe el documento ya normalizado. Cédula: 5 a 10 dígitos que no sean repetidos ni una secuencia. Pasaporte: letras y números, con al menos un dígito. */
+export function validDocument(document: string): boolean {
+  if (/^\d+$/.test(document)) {
+    const seq = '01234567890';
+    const rev = '09876543210';
+    return (
+      document.length >= 5 && document.length <= 10 && !/^(\d)\1+$/.test(document) && !seq.includes(document) && !rev.includes(document)
+    );
+  }
+  return /^[A-Za-z0-9][A-Za-z0-9-]{4,19}$/.test(document) && /\d/.test(document) && !/^(.)\1+$/.test(document);
+}
+
+const person = z.object({
+  /** Vacío solo vale si el evento no exige nombre (`requireHolderName`); lo comprueba la venta. */
+  name: z
+    .string()
+    .trim()
+    .max(200)
+    .refine((n) => n === '' || validName(n), 'Escriba nombre y apellido reales, solo con letras'),
+  /** Vacío solo vale si el evento no exige documento (`requireHolderDocument`). */
+  document: z
+    .string()
+    .trim()
+    .max(200)
+    .transform(normalizeDocument)
+    .refine((d) => d === '' || validDocument(d), 'Documento inválido: revise la cédula o el pasaporte'),
+});
 
 /** Para autocompletar el nombre en la venta. Solo número exacto de cédula. */
 export const buyerLookupRequest = z.object({ eventId: uuid, document: documentId.pipe(z.string().min(5).max(20)) });
@@ -47,6 +97,8 @@ export const saleRequest = z.object({
     )
     .min(1)
     .max(10),
+  /** Solo con permiso de supervisión: usar un documento que ya figura con otro nombre. */
+  confirmIdentity: z.boolean().optional(),
 });
 
 export const registerDeviceRequest = z.object({
@@ -109,11 +161,15 @@ export const createEventRequest = z.object({
   venueId: uuid,
   name,
   maxTicketsPerDocument: z.number().int().min(1).max(500).default(10),
+  requireHolderName: z.boolean().default(true),
+  requireHolderDocument: z.boolean().default(true),
   sessions: z.array(sessionInput).min(1).max(16),
 });
 export const updateEventRequest = z.object({
   name: name.optional(),
   maxTicketsPerDocument: z.number().int().min(1).max(500).optional(),
+  requireHolderName: z.boolean().optional(),
+  requireHolderDocument: z.boolean().optional(),
   status: z.enum(['on_sale', 'closed']).optional(),
 });
 export const addSessionRequest = sessionInput;

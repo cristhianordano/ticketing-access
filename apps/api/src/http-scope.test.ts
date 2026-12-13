@@ -76,8 +76,8 @@ async function as(...grants: [Role, string | null, Date?][]) {
 
 const sale = (eventId: string, rateId: string) => ({
   eventId,
-  buyer: { name: 'Ana', document: '1' },
-  items: [{ rateId, holders: [{ name: 'Ana', document: '1' }] }],
+  buyer: { name: 'Ana Gómez', document: '2468135' },
+  items: [{ rateId, holders: [{ name: 'Ana Gómez', document: '2468135' }] }],
   payments: [{ method: 'cash', amount: 50_000 }],
 });
 const ids = (res: { json: () => { events: { id: string }[] } }) => res.json().events.map((e) => e.id);

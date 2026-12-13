@@ -133,7 +133,7 @@ describe('control de entradas físicas por puesto de cajero', () => {
       numbers: [1, 2],
       payment: { method: 'cash', amount: 100_000 },
       holders: [
-        { name: 'Ana Gómez', document: '1234567' },
+        { name: 'Ana Gómez', document: '3841926' },
         { name: '', document: '' },
       ],
     };
@@ -286,7 +286,7 @@ describe('control de entradas físicas por puesto de cajero', () => {
       numbers: [1, 2],
       payment: { method: 'cash', amount: 100_000 },
       holders: [
-        { name: 'Ana Gómez', document: '1234567' },
+        { name: 'Ana Gómez', document: '3841926' },
         { name: '', document: '' },
       ],
     });

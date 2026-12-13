@@ -1,6 +1,6 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { api, fmtInt } from '../lib/api';
-import type { Person } from '../lib/sale';
+import type { Need, Person } from '../lib/sale';
 
 /** En Paraguay las cédulas aún no pasan de 7 cifras. */
 const CEDULA_DIGITS = 7;
@@ -21,12 +21,15 @@ export function PersonFields({
   person,
   onChange,
   prefix,
+  need,
 }: {
   eventId: string;
   person: Person;
   onChange: (patch: Partial<Person>) => void;
   /** Para lectores de pantalla cuando hay varias personas. */
   prefix?: string;
+  /** El evento puede dispensar el nombre o la cédula: se dejan en blanco. */
+  need?: Need;
 }) {
   const nameInput = useRef<HTMLInputElement>(null);
   const [found, setFound] = useState('');
@@ -67,6 +70,7 @@ export function PersonFields({
           <span>
             {prefix && <span className="sr-only">{prefix}</span>}
             {other ? 'Documento' : 'Cédula'}
+            {need?.document === false ? ' (opcional)' : ''}
           </span>
           <input
             data-flow
@@ -99,7 +103,7 @@ export function PersonFields({
       <label>
         <span>
           {prefix && <span className="sr-only">{prefix}</span>}
-          Nombre y apellido
+          Nombre y apellido{need?.name === false ? ' (opcional)' : ''}
         </span>
         <input
           data-flow

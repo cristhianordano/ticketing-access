@@ -2,7 +2,7 @@ import { eq, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { withTenant } from '../../db/client';
-import { auditLog, rate, ticket } from '../../db/schema';
+import { auditLog, event, rate, ticket } from '../../db/schema';
 import { DomainError } from '../../errors';
 import { seedWorld, startTestDb, type World } from '../../test/helpers';
 import { type SaleInput, sell } from './sell';
@@ -32,6 +32,107 @@ function saleFor(w: World, n: number, over: Partial<SaleInput> = {}): SaleInput 
 
 const soldOf = async (w: World) =>
   (await withTenant(t.db, w.organizerId, (tx) => tx.select().from(rate).where(eq(rate.id, w.generalRateId))))[0]!.sold;
+
+describe('nombre y documento coherentes', () => {
+  const ana = { name: 'Ana Gómez', document: '3841926' };
+  const otra = { name: 'María Benítez', document: '3841926' };
+  const withHolder = (w: World, p: typeof ana, over: Partial<SaleInput> = {}) =>
+    saleFor(w, 1, { buyer: p, items: [{ rateId: w.generalRateId, holders: [p] }], ...over });
+
+  it('rechaza un documento que ya figura con otro nombre, aunque cambien tildes, mayúsculas u orden', async () => {
+    const w = await seedWorld(t.db);
+    await sell(t.db, withHolder(w, ana));
+    await expect(sell(t.db, withHolder(w, otra))).rejects.toMatchObject({ code: 'IDENTITY_CONFLICT' });
+    const same = { name: 'gomez, ANA', document: ana.document };
+    await expect(sell(t.db, withHolder(w, same))).resolves.toMatchObject({ replayed: false });
+  });
+
+  it('rechaza dos nombres para un mismo documento dentro de la misma venta', async () => {
+    const w = await seedWorld(t.db);
+    await expect(
+      sell(t.db, saleFor(w, 2, { buyer: ana, items: [{ rateId: w.generalRateId, holders: [ana, otra] }] })),
+    ).rejects.toMatchObject({ code: 'IDENTITY_CONFLICT' });
+  });
+
+  it('un supervisor puede confirmarlo y queda en la auditoría', async () => {
+    const w = await seedWorld(t.db);
+    await sell(t.db, withHolder(w, ana));
+    await sell(t.db, withHolder(w, otra, { identityConfirmed: true }));
+    const log = await withTenant(t.db, w.organizerId, (tx) =>
+      tx.select().from(auditLog).where(eq(auditLog.action, 'sale.identity_confirmed')),
+    );
+    expect(log).toHaveLength(1);
+  });
+});
+
+describe('nombre opcional por evento', () => {
+  const sinNombre = (w: World) =>
+    saleFor(w, 3, {
+      buyer: { name: '', document: '3841926' },
+      items: [{ rateId: w.generalRateId, holders: [{ name: '', document: '3841926' }] }],
+    });
+  const setRequired = (w: World, value: boolean) =>
+    withTenant(t.db, w.organizerId, (tx) => tx.update(event).set({ requireHolderName: value }).where(eq(event.id, w.eventId)));
+
+  it('lo exige por defecto', async () => {
+    const w = await seedWorld(t.db);
+    await expect(sell(t.db, sinNombre(w))).rejects.toMatchObject({ code: 'INVALID_REQUEST' });
+  });
+
+  it('con el nombre dispensado vende solo con documento, pero el documento sigue siendo obligatorio', async () => {
+    const w = await seedWorld(t.db);
+    await setRequired(w, false);
+    await expect(sell(t.db, sinNombre(w))).resolves.toMatchObject({ replayed: false });
+    const noDoc = saleFor(w, 4, {
+      buyer: { name: '', document: '' },
+      items: [{ rateId: w.generalRateId, holders: [{ name: '', document: '' }] }],
+    });
+    await expect(sell(t.db, noDoc)).rejects.toMatchObject({ code: 'INVALID_REQUEST' });
+  });
+});
+
+describe('cédula opcional por evento', () => {
+  const anonima = (w: World) =>
+    saleFor(w, 5, { buyer: { name: '', document: '' }, items: [{ rateId: w.generalRateId, holders: [{ name: '', document: '' }] }] });
+  const set = (w: World, values: { requireHolderName?: boolean; requireHolderDocument?: boolean }) =>
+    withTenant(t.db, w.organizerId, (tx) => tx.update(event).set(values).where(eq(event.id, w.eventId)));
+
+  it('sin cédula ni nombre solo vende si el evento dispensó los dos', async () => {
+    const w = await seedWorld(t.db);
+    await expect(sell(t.db, anonima(w))).rejects.toMatchObject({ code: 'INVALID_REQUEST' });
+    await set(w, { requireHolderName: false });
+    await expect(sell(t.db, anonima(w))).rejects.toMatchObject({ code: 'INVALID_REQUEST', message: expect.stringMatching(/cédula/) });
+    await set(w, { requireHolderDocument: false });
+    await expect(sell(t.db, anonima(w))).resolves.toMatchObject({ replayed: false });
+  });
+
+  it('con la cédula dispensada el tope por comprador solo cuenta dentro de la venta', async () => {
+    const w = await seedWorld(t.db, { maxPerDocument: 2 });
+    await set(w, { requireHolderName: false, requireHolderDocument: false });
+    const two = (n: number) =>
+      saleFor(w, n, {
+        buyer: { name: '', document: '' },
+        items: [
+          {
+            rateId: w.generalRateId,
+            holders: [
+              { name: '', document: '' },
+              { name: '', document: '' },
+            ],
+          },
+        ],
+        payments: [{ method: 'cash', amount: 100_000 }],
+      });
+    await sell(t.db, two(6));
+    await sell(t.db, two(7)); // otro comprador anónimo: no se suma al anterior
+    const three = saleFor(w, 8, {
+      buyer: { name: '', document: '' },
+      items: [{ rateId: w.generalRateId, holders: [1, 2, 3].map(() => ({ name: '', document: '' })) }],
+      payments: [{ method: 'cash', amount: 150_000 }],
+    });
+    await expect(sell(t.db, three)).rejects.toMatchObject({ code: 'DOCUMENT_LIMIT' });
+  });
+});
 
 describe('venta', () => {
   it('vende, descuenta cupo y deja auditoría', async () => {
