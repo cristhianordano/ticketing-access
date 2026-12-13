@@ -2,7 +2,7 @@ import { SectorPlate } from '@acceso/design/SectorPlate';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AuthError, NetworkError } from '../core/api';
 import type { Alert, LocalTicket } from '../core/db';
-import type { Gate, GateResult, Tone } from '../core/gate';
+import { type Gate, type GateResult, REVIEW_TITLE, type Tone } from '../core/gate';
 import { db } from '../core/session';
 import { fault, feedback, unlockAudio } from '../lib/feedback';
 import { useCamera } from '../lib/useCamera';
@@ -38,7 +38,7 @@ export function Scanner({
   const hideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const cfg = gate.config;
 
-  const mustConfirm = result?.title === 'REVISE DOCUMENTO';
+  const mustConfirm = result?.title === REVIEW_TITLE;
   paused.current = panel !== null || mustConfirm;
   // Escape cierra la hoja abierta.
   useEffect(() => {
@@ -61,7 +61,7 @@ export function Scanner({
     setResult(null);
   };
   const show = useCallback((r: GateResult) => {
-    void (r.title === 'REVISE DOCUMENTO' ? db.setMeta('review', r) : db.meta.delete('review'));
+    void (r.title === REVIEW_TITLE ? db.setMeta('review', r) : db.meta.delete('review'));
     // Una falla del sistema suena distinto: con el mismo tono que un aviso parecería "mire y decida".
     if (r.code === 'error') fault();
     else feedback(r.tone);
@@ -127,7 +127,7 @@ export function Scanner({
       if (busy.current || paused.current) return;
       busy.current = true;
       last.current = { code, at: now };
-      setResult((r) => (r?.title === 'REVISE DOCUMENTO' ? r : null));
+      setResult((r) => (r?.title === REVIEW_TITLE ? r : null));
       setChecking(true);
       await guarded(() => gate.scan(code));
       setChecking(false);
@@ -299,7 +299,7 @@ function ResultOverlay({
     </>
   );
   // Revisar el documento pide una respuesta: son dos botones, no "toque en cualquier parte".
-  if (r.title === 'REVISE DOCUMENTO') {
+  if (r.title === REVIEW_TITLE) {
     // Una venta posterior a la descarga no trae el documento: no se puede pedir que "coincida" con nada.
     const blind = !r.verifyDocument;
     return (
