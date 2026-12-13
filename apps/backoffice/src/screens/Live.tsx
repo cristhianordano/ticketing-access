@@ -113,9 +113,10 @@ export function Live({ onFind }: { onFind?: (name: string) => void }) {
 }
 
 function Board({ stats, age, failed, onFind }: { stats: Stats; age: number; failed: boolean; onFind?: (name: string) => void }) {
-  const who = (name: string) =>
+  // `key` es lo que se busca: el id de la entrada si se conoce (los homónimos no se mezclan), si no el nombre.
+  const who = (name: string, key = name) =>
     onFind ? (
-      <button type="button" className="link" onClick={() => onFind(name)}>
+      <button type="button" className="link" onClick={() => onFind(key)}>
         {name}
       </button>
     ) : (
@@ -222,7 +223,7 @@ function Board({ stats, age, failed, onFind }: { stats: Stats; age: number; fail
                 <ul className="alerts">
                   {stats.conflicts.map((c) => (
                     <li key={`${c.ticketId}${c.laterAt}`}>
-                      {who(c.holder)} · {c.firstCheckpoint} {time(c.firstAt)} y {c.laterCheckpoint} {time(c.laterAt)}
+                      {who(c.holder, c.ticketId)} · {c.firstCheckpoint} {time(c.firstAt)} y {c.laterCheckpoint} {time(c.laterAt)}
                     </li>
                   ))}
                 </ul>

@@ -26,6 +26,14 @@ function beep(freq: number, start: number, duration: number) {
   osc.stop(ctx.currentTime + start + duration);
 }
 
+/** Falla del sistema (no de la persona ni del QR): descendente y largo, distinto de aviso y de rechazo. */
+export function fault() {
+  beep(440, 0, 0.15);
+  beep(300, 0.18, 0.15);
+  beep(200, 0.36, 0.3);
+  navigator.vibrate?.([80, 40, 80, 40, 300]);
+}
+
 /** Sonido y vibración distintos por resultado: se entiende sin mirar la pantalla. */
 export function feedback(tone: Tone) {
   if (tone === 'ok') {

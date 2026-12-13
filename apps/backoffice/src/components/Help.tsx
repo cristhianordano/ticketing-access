@@ -3,7 +3,21 @@ const HELP: Record<string, string[]> = {
   shift: [
     'Abra el turno anotando el efectivo con el que empieza.',
     'Venda con el turno abierto: cada cobro y cada devolución quedan en su caja.',
-    'Para cerrar, cuente el dinero y escriba lo que hay. Recién después se muestra la diferencia.',
+    'Para cerrar, cuente el dinero y escriba lo que hay. Recién después se muestra la diferencia. El administrador ve el efectivo esperado en el resumen: conviene contar antes de abrirlo.',
+  ],
+  sell: [
+    'Elija el evento, la cantidad por tarifa y anote a quién va cada entrada.',
+    'En efectivo escriba lo recibido: se muestra el vuelto. Si falta plata, no deja cobrar.',
+    'Necesita un turno abierto en Caja.',
+  ],
+  puesto: [
+    'Aquí registra lo que vendió en papel, por número: "Desde" y "Hasta", o números salteados.',
+    'En efectivo toque "Justo" o un billete, o escriba lo recibido: verá el vuelto.',
+    'Lo que no vendió o se dañó se devuelve abajo, en "Devolver o anular".',
+  ],
+  live: [
+    'Muestra los ingresos y los aforos por puerta, al momento.',
+    'En "Entró dos veces", el nombre lleva directo a esa entrada para revisarla.',
   ],
   support: [
     'Busque por cédula, nombre o número de entrada.',

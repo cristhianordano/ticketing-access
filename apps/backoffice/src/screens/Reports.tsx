@@ -61,6 +61,10 @@ export function Reports({ permissions }: { permissions: Permission[] }) {
   // Solo administración y contabilidad bajan listas con nombres y documentos (la API también lo exige).
   const canExport = permissions.includes('report.export');
   const canSeeCash = permissions.includes('report.cash');
+  // Un cierre que no cuadra no puede quedar escondido tras "Ver los N": van primero (el orden es estable).
+  const hasDiff = (c: CashRow) => c.difference !== null && c.difference !== 0;
+  const sortedCash = [...(cash ?? [])].sort((a, b) => Number(hasDiff(b)) - Number(hasDiff(a)));
+  const offCount = sortedCash.filter(hasDiff).length;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: tries solo existe para forzar el reintento
   useEffect(() => {
@@ -223,7 +227,10 @@ export function Reports({ permissions }: { permissions: Permission[] }) {
       {canSeeCash && cash && (
         <article className="panel">
           <h2>Cierres de caja</h2>
-          <p className="muted">De todos los eventos.</p>
+          <p className="muted">
+            De todos los eventos.
+            {offCount > 0 && ` ${offCount} con diferencia, primero.`}
+          </p>
           {cash.length === 0 ? (
             <p className="muted">No hay turnos registrados.</p>
           ) : (
@@ -240,7 +247,7 @@ export function Reports({ permissions }: { permissions: Permission[] }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {(allCash ? cash : cash.slice(0, CASH_SHOWN)).map((c) => (
+                  {(allCash ? sortedCash : sortedCash.slice(0, CASH_SHOWN)).map((c) => (
                     <tr key={c.shiftId}>
                       <td>{c.user}</td>
                       <td>{when(c.openedAt)}</td>

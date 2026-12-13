@@ -251,6 +251,15 @@
 .camera-error p {
   margin: 0;
 }
+/* En horizontal el dock queda bajo el aviso: se sube por encima y, si no cabe, se desplaza. */
+@media (max-height: 500px) {
+  .camera-error {
+    top: auto;
+    bottom: calc(var(--s4) * 2 + 3rem + env(safe-area-inset-bottom));
+    max-height: 45%;
+    overflow-y: auto;
+  }
+}
 /* Sobre el rojo: el primero lleno en blanco y el otro con borde; el hover no cambia cuál es cuál. */
 .camera-error button,
 .camera-error button:hover:not(:disabled) {
@@ -300,6 +309,14 @@
 .result.bad:focus-visible {
   background: var(--door-bad);
   color: var(--door-ink);
+}
+/* Falla del sistema: ni verde, ni rojo, ni amarillo. Fondo oscuro con marco, para no leerse como decisión. */
+.result.fault,
+.result.fault:hover:not(:disabled),
+.result.fault:focus-visible {
+  background: var(--door-warn-ink);
+  color: var(--door-ink);
+  box-shadow: inset 0 0 0 8px var(--door-warn);
 }
 .result.warn,
 .result.warn:hover:not(:disabled),

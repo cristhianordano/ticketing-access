@@ -4,13 +4,13 @@ import { AuthError, NetworkError } from '../core/api';
 import type { Alert, LocalTicket } from '../core/db';
 import type { Gate, GateResult, Tone } from '../core/gate';
 import { db } from '../core/session';
-import { feedback, unlockAudio } from '../lib/feedback';
+import { fault, feedback, unlockAudio } from '../lib/feedback';
 import { useCamera } from '../lib/useCamera';
 
 const SYNC_EVERY_MS = 3000;
 const SAME_CODE_MS = 3000;
 
-type Panel = null | 'search' | 'alerts' | 'help';
+type Panel = null | 'search' | 'alerts' | 'help' | 'leave';
 
 export function Scanner({
   gate,
@@ -27,6 +27,9 @@ export function Scanner({
   const [result, setResult] = useState<GateResult | null>(null);
   const [stats, setStats] = useState({ pending: 0, alerts: 0, alertsTotal: 0, enteredHere: 0 });
   const [online, setOnline] = useState(true);
+  /** Hora del primer fallo seguido de sincronización; null mientras hay conexión. */
+  const [offlineSince, setOfflineSince] = useState<Date | null>(null);
+  const failures = useRef(0);
   const [panel, setPanel] = useState<Panel>(null);
   const busy = useRef(false);
   const last = useRef({ code: '', at: 0 });
@@ -47,6 +50,8 @@ export function Scanner({
 
   const [reading, setReading] = useState(0);
   const [checking, setChecking] = useState(false);
+  /** Registrar el rechazo del documento falló: la pantalla de revisión se queda para reintentar. */
+  const [mismatchFailed, setMismatchFailed] = useState(false);
   // Un documento por revisar sobrevive a una recarga o a un bloqueo: la entrada ya quedó aceptada.
   useEffect(() => {
     void db.getMeta<GateResult>('review').then((r) => r && setResult(r));
@@ -57,7 +62,10 @@ export function Scanner({
   };
   const show = useCallback((r: GateResult) => {
     void (r.title === 'REVISE DOCUMENTO' ? db.setMeta('review', r) : db.meta.delete('review'));
-    feedback(r.tone);
+    // Una falla del sistema suena distinto: con el mismo tono que un aviso parecería "mire y decida".
+    if (r.code === 'error') fault();
+    else feedback(r.tone);
+    setMismatchFailed(false);
     setResult(r);
     setReading((n) => n + 1);
     clearTimeout(hideTimer.current);
@@ -80,18 +88,32 @@ export function Scanner({
         show(await fn());
       } catch (e) {
         if (e instanceof AuthError) return onAuthLost();
+        // Texto fijo por causa: el mensaje técnico del servidor no le sirve al operario y parece un rechazo del QR.
         const detail =
           e instanceof NetworkError
-            ? 'Sin conexión. Llame al supervisor.'
-            : e instanceof Error
-              ? e.message
-              : 'Algo falló. Escanee de nuevo o llame al supervisor.';
+            ? 'Esto necesita internet.\nLos QR se siguen validando en el celular.'
+            : 'No se pudo validar esta lectura.\nEscanee de nuevo; si sigue, use Buscar o llame al supervisor.';
         show({ tone: 'warn', code: 'error', title: 'NO SE PUDO VALIDAR', detail, offline: false });
       }
       void refresh();
     },
     [show, refresh, onAuthLost],
   );
+
+  /** El rechazo se anota en el celular: si falla, la entrada sigue aceptada y la revisión no se pierde. */
+  const rejectDocument = async (r: GateResult) => {
+    try {
+      show(await gate.mismatch(r));
+    } catch (e) {
+      if (e instanceof AuthError) return onAuthLost();
+      // Sin sonido, quien mira a la persona y no al celular no se entera de que no quedó registrado.
+      fault();
+      setMismatchFailed(true);
+      return;
+    }
+    void gate.sync().catch(() => {});
+    void refresh();
+  };
 
   const onCode = useCallback(
     async (code: string) => {
@@ -123,10 +145,17 @@ export function Scanner({
     const tick = async () => {
       try {
         await gate.sync();
+        failures.current = 0;
         setOnline(true);
+        setOfflineSince(null);
       } catch (e) {
         if (e instanceof AuthError) return onAuthLost();
-        setOnline(false);
+        // Un solo fallo no cambia el estado: con red floja el indicador parpadearía cada 3 s.
+        failures.current += 1;
+        if (failures.current >= 2) {
+          setOnline(false);
+          setOfflineSince((d) => d ?? new Date());
+        }
       }
       await refresh();
       if (!stop) timer = setTimeout(tick, SYNC_EVERY_MS);
@@ -155,18 +184,16 @@ export function Scanner({
             {cfg?.checkpointName}
             <span>{cfg?.eventName}</span>
           </h1>
-          <button
-            type="button"
-            className="bar-change"
-            onClick={() => {
-              if (stats.pending === 0 || confirm(`¿Cambiar de puerta? ${stats.pending} sin subir (no se pierden).`)) onReconfigure();
-            }}
-          >
+          <button type="button" className="bar-change" onClick={() => setPanel('leave')}>
             Cambiar puerta
           </button>
         </div>
         <div className="pills">
-          <span className={`pill ${online ? 'good' : 'warn'}`}>{online ? 'En línea' : 'Sin conexión'}</span>
+          <span className={`pill ${online ? 'good' : 'warn'}`}>
+            {online
+              ? 'En línea'
+              : `Sin conexión${offlineSince ? ` desde ${offlineSince.toLocaleTimeString('es-PY', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}` : ''}`}
+          </span>
           {stats.pending > 0 && <span className="pill warn">{stats.pending} por subir</span>}
           <button type="button" className="pill" onClick={() => setPanel('help')}>
             Ayuda
@@ -214,10 +241,12 @@ export function Scanner({
           key={reading}
           r={result}
           onClose={close}
-          onMismatch={() => void guarded(() => gate.mismatch(result).finally(() => void gate.sync().catch(() => {})))}
+          failed={mismatchFailed}
+          onMismatch={() => void rejectDocument(result)}
         />
       )}
       {panel === 'help' && <Help onClose={() => setPanel(null)} onLock={onLock} />}
+      {panel === 'leave' && <Leave pending={stats.pending} onStay={() => setPanel(null)} onLeave={onReconfigure} />}
       {panel === 'search' && (
         <Search
           gate={gate}
@@ -241,7 +270,17 @@ export function Scanner({
   );
 }
 
-function ResultOverlay({ r, onClose, onMismatch }: { r: GateResult; onClose: () => void; onMismatch: () => void }) {
+function ResultOverlay({
+  r,
+  failed,
+  onClose,
+  onMismatch,
+}: {
+  r: GateResult;
+  failed: boolean;
+  onClose: () => void;
+  onMismatch: () => void;
+}) {
   // 'No coincide' deja a la persona afuera y no se deshace: pide un segundo toque.
   const [sure, setSure] = useState(false);
   const body = (
@@ -267,6 +306,7 @@ function ResultOverlay({ r, onClose, onMismatch }: { r: GateResult; onClose: () 
       <div className={`result ${r.tone}`} role="alertdialog" aria-label="Revise documento">
         {body}
         {blind && <span className="result-detail">{'Sin datos para comparar.\nPida la entrada y el documento.'}</span>}
+        {failed && <span className="result-detail">{'No se pudo registrar el rechazo.\nToque de nuevo; la persona no pasa.'}</span>}
         <div className="doc-answer">
           <button type="button" className="no" onClick={() => (sure ? onMismatch() : setSure(true))}>
             {sure ? 'Confirmar: no pasa' : blind ? 'No pasa' : 'No coincide'}
@@ -279,17 +319,28 @@ function ResultOverlay({ r, onClose, onMismatch }: { r: GateResult; onClose: () 
     );
   }
   return (
-    <button type="button" className={`result ${r.tone}`} onClick={onClose} aria-live="assertive">
+    <button type="button" className={`result ${r.code === 'error' ? 'fault' : r.tone}`} onClick={onClose} aria-live="assertive">
       {body}
       {r.tone !== 'ok' && <span className="result-next">Toque para seguir</span>}
     </button>
   );
 }
 
-const GUIDE: { tone: Tone; name: string; text: string }[] = [
-  { tone: 'ok', name: 'Verde', text: 'Deje pasar.' },
-  { tone: 'warn', name: 'Amarillo', text: 'Mire el mensaje: pida el documento o envíe a la puerta o fecha correcta.' },
-  { tone: 'bad', name: 'Rojo', text: 'No la deje pasar.' },
+const GUIDE: { key: string; name: string; text: string; play: () => void }[] = [
+  { key: 'ok', name: 'Verde', text: 'Deje pasar.', play: () => feedback('ok') },
+  {
+    key: 'warn',
+    name: 'Amarillo',
+    text: 'Mire el mensaje: pida el documento o envíe a la puerta o fecha correcta.',
+    play: () => feedback('warn'),
+  },
+  { key: 'bad', name: 'Rojo', text: 'No la deje pasar.', play: () => feedback('bad') },
+  {
+    key: 'fault',
+    name: 'Oscuro con marco',
+    text: 'Falló el sistema, no la persona. Escanee de nuevo; si sigue, use Buscar o llame al supervisor.',
+    play: fault,
+  },
 ];
 
 function Help({ onClose, onLock }: { onClose: () => void; onLock: () => void }) {
@@ -304,7 +355,7 @@ function Help({ onClose, onLock }: { onClose: () => void; onLock: () => void }) 
       </div>
       <ul className="list">
         {GUIDE.map((g) => (
-          <li key={g.tone}>
+          <li key={g.key}>
             <div>
               <strong>{g.name}</strong>
               <div>{g.text}</div>
@@ -314,7 +365,7 @@ function Help({ onClose, onLock }: { onClose: () => void; onLock: () => void }) 
               className="small"
               onClick={() => {
                 unlockAudio();
-                feedback(g.tone);
+                g.play();
               }}
             >
               Oír
@@ -325,6 +376,29 @@ function Help({ onClose, onLock }: { onClose: () => void; onLock: () => void }) 
       <p>Si el QR está dañado, use Buscar. Ante cualquier duda, llame al supervisor.</p>
       <button type="button" onClick={onLock}>
         Bloquear (cambio de turno)
+      </button>
+    </div>
+  );
+}
+
+/** Confirmar el cambio de puerta: hoja propia, de tamaño táctil. La acción segura es la primera. */
+function Leave({ pending, onStay, onLeave }: { pending: number; onStay: () => void; onLeave: () => void }) {
+  return (
+    <div className="sheet" role="alertdialog" aria-modal="true" aria-label="Cambiar de puerta">
+      <div className="sheet-head">
+        <h2>¿Cambiar de puerta?</h2>
+      </div>
+      <p>
+        {pending > 0
+          ? `Hay ${pending} sin subir. No se pierden: se suben cuando haya conexión.`
+          : 'Esta puerta deja de validar en este celular.'}
+      </p>
+      {/* biome-ignore lint/a11y/noAutofocus: la hoja pide una decisión; el foco empieza en la salida segura */}
+      <button type="button" className="primary big" autoFocus onClick={onStay}>
+        Seguir en esta puerta
+      </button>
+      <button type="button" className="big" onClick={onLeave}>
+        Cambiar de puerta
       </button>
     </div>
   );
