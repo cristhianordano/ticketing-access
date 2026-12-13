@@ -7,10 +7,10 @@
   color-scheme: light;
 
   /* Hormigón claro y hojas blancas. Los pares de texto cumplen WCAG AA (4,5:1) y los bordes de campo 3:1. */
-  --color-bg: #e9ebec;
-  --color-surface: #ffffff;
-  --color-surface-2: #dde0e2;
-  --color-ink: #101418;
+  --color-bg: #e6e8e8;
+  --color-surface: #f6f7f6;
+  --color-surface-2: #dadddd;
+  --color-ink: #1a1f24;
   /* Velo detrás de ventanas y menú: oscurece en ambos temas. */
   --color-scrim: rgb(0 0 0 / 0.55);
   --color-ink-2: #3f4650;
@@ -22,6 +22,9 @@
   /* Acción principal: tinta. El rojo ya no significa "pulse aquí". */
   --color-action: #101418;
   --color-on-action: #ffffff;
+  /* Bloque de cifra grande: tinta sobre claro; en oscuro una hoja elevada, no una losa blanca. */
+  --color-hero: var(--color-ink);
+  --color-on-hero: var(--color-bg);
 
   /* Rojo: solo error, rechazo y acciones destructivas. (Los nombres --color-accent* se conservan como alias de este rojo.) */
   --color-accent: #d7261e;
@@ -94,18 +97,20 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --color-bg: #0e1114;
-    --color-surface: #171b20;
-    --color-surface-2: #20262d;
-    --color-ink: #f1f3f4;
-    --color-ink-2: #b4bbc3;
+    --color-bg: #13171b;
+    --color-surface: #1b2025;
+    --color-surface-2: #242a31;
+    --color-ink: #e4e7ea;
+    --color-ink-2: #aab2bb;
     --color-ink-3: #8f98a2;
-    --color-line: #2b323a;
+    --color-line: #313942;
     --shadow-pop: 0 16px 36px -8px rgba(0, 0, 0, 0.28), 0 2px 6px rgba(0, 0, 0, 0.2);
     --color-field: #6f7883;
 
-    --color-action: #f1f3f4;
+    --color-action: #e4e7ea;
     --color-on-action: #101418;
+    --color-hero: var(--color-surface-2);
+    --color-on-hero: var(--color-ink);
 
     --color-accent: #ff6b61;
     --color-on-accent: #0e1114;
@@ -138,18 +143,20 @@
 /* Oscuro elegido a mano. */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --color-bg: #0e1114;
-  --color-surface: #171b20;
-  --color-surface-2: #20262d;
-  --color-ink: #f1f3f4;
-  --color-ink-2: #b4bbc3;
+  --color-bg: #13171b;
+  --color-surface: #1b2025;
+  --color-surface-2: #242a31;
+  --color-ink: #e4e7ea;
+  --color-ink-2: #aab2bb;
   --color-ink-3: #8f98a2;
-  --color-line: #2b323a;
+  --color-line: #313942;
   --shadow-pop: 0 16px 36px -8px rgba(0, 0, 0, 0.28), 0 2px 6px rgba(0, 0, 0, 0.2);
   --color-field: #6f7883;
 
-  --color-action: #f1f3f4;
+  --color-action: #e4e7ea;
   --color-on-action: #101418;
+  --color-hero: var(--color-surface-2);
+  --color-on-hero: var(--color-ink);
 
   --color-accent: #ff6b61;
   --color-on-accent: #0e1114;

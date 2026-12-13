@@ -22,16 +22,16 @@
       "concrete": {
         "role": "neutral",
         "displayName": "Hormigón",
-        "canonical": "#e9ebec",
+        "canonical": "#e6e8e8",
         "tonalRamp": [
           "#3f4650",
           "#6b737d",
           "#8f98a2",
           "#b4bbc3",
           "#c3c8cc",
-          "#dde0e2",
-          "#e9ebec",
-          "#f6f7f7"
+          "#dadddd",
+          "#e6e8e8",
+          "#f6f7f6"
         ]
       },
       "red": {

@@ -73,8 +73,10 @@ textarea {
 }
 
 /* Barras de desplazamiento del tema, no las del sistema. */
-html {
-  scrollbar-color: var(--color-field) var(--color-bg);
+/* scrollbar-width no se hereda: va en todos, porque en escritorio el que se desplaza es .page, no la ventana. */
+* {
+  scrollbar-color: var(--color-field) transparent;
+  scrollbar-width: thin;
 }
 
 .muted {
