@@ -357,6 +357,11 @@ describe('después de la venta (permisos y flujo)', () => {
   it('soporte cambia el nombre y busca; no vende ni anula', async () => {
     const { w, tickets } = await sold();
     const support = await loginAs(w, 'support');
+    const blank = await post(support.token, `/v1/tickets/${tickets[0]?.ticketId}/rename`, {
+      holder: { name: 'Marta Díaz', document: '' },
+      reason: 'Regalo',
+    });
+    expect(blank.statusCode).toBe(400); // el evento exige documento
     const renamed = await post(support.token, `/v1/tickets/${tickets[0]?.ticketId}/rename`, {
       holder: { name: 'Marta Díaz', document: '999888' },
       reason: 'Regalo',
