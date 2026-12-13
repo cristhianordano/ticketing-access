@@ -262,6 +262,7 @@ export function Scanner({
       )}
       {panel === 'alerts' && (
         <Alerts
+          gate={gate}
           onClose={() => {
             setPanel(null);
             void refresh();
@@ -485,11 +486,11 @@ function Search({
   );
 }
 
-function Alerts({ onClose }: { onClose: () => void }) {
+function Alerts({ gate, onClose }: { gate: Gate; onClose: () => void }) {
   const [items, setItems] = useState<Alert[]>([]);
   useEffect(() => {
-    db.alerts.toArray().then((all) => setItems(all.sort((a, b) => b.at.localeCompare(a.at))));
-  }, []);
+    gate.alertList().then((all) => setItems(all.sort((a, b) => b.at.localeCompare(a.at))));
+  }, [gate]);
   return (
     <div className="sheet" role="dialog" aria-modal="true" aria-label="Avisos">
       <div className="sheet-head">

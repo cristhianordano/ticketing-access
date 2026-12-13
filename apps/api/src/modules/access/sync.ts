@@ -22,7 +22,7 @@ export interface SyncTicket {
   holderName: string;
   /** Lo que se muestra para "revise documento". */
   documentLast3: string;
-  /** Documento normalizado: la búsqueda manual lo autocompleta sin conexión. Queda en claro en el celular hasta H12. */
+  /** Documento normalizado: la búsqueda manual lo autocompleta sin conexión. En el celular se guarda cifrado (H12). */
   document: string;
 }
 

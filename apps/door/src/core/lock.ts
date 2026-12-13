@@ -1,7 +1,7 @@
 import type { GateDB } from './db';
 
 // PIN local: impide que quien levante un celular desatendido siga operando. Funciona sin conexión.
-// No cifra los datos guardados (ver el hallazgo H12 en docs/PLAN-MEJORAS.md).
+// No cifra los datos guardados: de eso se encarga vault.ts (H12).
 
 export const MAX_ATTEMPTS = 5;
 

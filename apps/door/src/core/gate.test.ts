@@ -394,6 +394,19 @@ describe('sincronización', () => {
   });
 });
 
+describe('cifrado local', () => {
+  it('nombre y documento no quedan legibles en la base, pero la búsqueda y el escaneo los usan', async () => {
+    const a = claims();
+    await setup([local(a, { holderName: 'José Peña', documentLast3: '321', document: '1234321' })]);
+    const row = await db.tickets.get(a.ticketId);
+    expect(JSON.stringify([row?.holderName, row?.document, row?.documentLast3])).toBe('[null,null,null]');
+    expect(row?.pii).toBeInstanceOf(Uint8Array);
+    expect((await gate.search('jose'))[0]?.ticket.document).toBe('1234321');
+    api.down = true; // sin conexión decide la copia local, que hay que descifrar
+    expect((await gate.scan(await qr(a))).holder).toBe('José Peña');
+  });
+});
+
 describe('búsqueda manual', () => {
   it('encuentra mientras se escribe por nombre sin tildes o por el comienzo del documento, y marca quién ya entró', async () => {
     const a = claims();
@@ -413,6 +426,8 @@ describe('búsqueda manual', () => {
     expect(await gate.search('999')).toEqual([]); // los últimos dígitos ya no: coinciden entre personas
     expect(await gate.search('x')).toEqual([]);
     await db.tickets.update(b.ticketId, { status: 'void' });
+    gate = new Gate(db, api); // la copia descifrada vive en memoria: otra puerta la lee de nuevo
+    await gate.restore();
     expect(await gate.search('4.321.999')).toMatchObject([{ ticket: { id: b.ticketId, status: 'void' } }]);
   });
 

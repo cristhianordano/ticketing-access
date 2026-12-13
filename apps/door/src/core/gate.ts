@@ -2,7 +2,8 @@ import { normalizeDocument } from '@acceso/contracts';
 import { setSectorColors } from '@acceso/design/SectorPlate';
 import { type TicketClaims, validForSession, verifyTicket } from '@acceso/ticket-crypto';
 import { type Api, ApiError, NetworkError, type ServerResult, type Snapshot, type SyncPayload } from './api';
-import type { GateConfig, GateDB, LocalTicket, OutboxItem } from './db';
+import type { Alert, GateConfig, GateDB, LocalTicket, OutboxItem } from './db';
+import { openAlert, openTicket, sealAlert, sealTicket } from './vault';
 
 export type Tone = 'ok' | 'bad' | 'warn';
 
@@ -99,10 +100,11 @@ export class Gate {
       sectorGates: snap.sectorGates,
     };
     const pending = await this.pendingEntries();
+    const sealed = await this.sealAll(snap.tickets);
     await this.db.transaction('rw', this.db.tickets, this.db.entered, this.db.meta, async () => {
       await this.db.tickets.clear();
       await this.db.entered.clear();
-      await this.db.tickets.bulkPut(snap.tickets);
+      await this.db.tickets.bulkPut(sealed);
       await this.db.entered.bulkPut(snap.entered.map((ticketId) => ({ ticketId })));
       await this.db.entered.bulkPut(
         pending.map((p) => ({ ticketId: p.ticketId as string, at: p.occurredAt, checkpointId: p.checkpointId })),
@@ -116,6 +118,13 @@ export class Gate {
     this.cfg = cfg;
     setSectorColors(cfg.sectorColors ?? {});
     this.keys = new Map(cfg.keys.map((k) => [k.keyId, new Uint8Array(fromBase64(k.publicKey))]));
+    this.warm();
+  }
+
+  /** Descifrar 50.000 entradas tarda segundos en un celular: se hace de antemano, no en la primera búsqueda. */
+  private warm() {
+    this.opened = undefined;
+    void this.readable().catch(() => {});
   }
 
   private get c(): GateConfig {
@@ -163,10 +172,12 @@ export class Gate {
     return this.decideLocally(scanId, qr, verified.claims, occurredAt);
   }
 
-  private decideLocally(scanId: string, qr: string, claims: TicketClaims, occurredAt: string): Promise<GateResult> {
+  private async decideLocally(scanId: string, qr: string, claims: TicketClaims, occurredAt: string): Promise<GateResult> {
     const c = this.c;
+    const stored = await this.db.tickets.get(claims.ticketId);
+    const local = stored && (await openTicket(this.db, stored));
     // Todo dentro de una transacción: dos escaneos casi simultáneos del mismo QR no pueden ganar los dos.
-    return this.db.transaction('rw', this.db.tickets, this.db.entered, this.db.outbox, async () => {
+    return this.db.transaction('rw', this.db.entered, this.db.outbox, async () => {
       const queue = (localResult: string) =>
         this.db.outbox.add({
           scanId,
@@ -188,7 +199,6 @@ export class Gate {
         return this.rejected('wrong_session', true);
       }
 
-      const local = await this.db.tickets.get(claims.ticketId);
       if (local?.status === 'void') {
         await queue('void');
         return this.rejected('void', true, local.holderName);
@@ -259,13 +269,27 @@ export class Gate {
     const needle = plain(q.trim());
     if (needle.length < 2) return [];
     const doc = normalizeDocument(q).toLowerCase();
-    const hits = await this.db.tickets
-      // Las anuladas también salen: si se ocultan, parece que la persona no tiene entrada.
+    // Las anuladas también salen: si se ocultan, parece que la persona no tiene entrada.
+    const hits = (await this.readable())
       .filter((t) => plain(t.holderName).includes(needle) || !!t.document?.toLowerCase().startsWith(doc))
-      .limit(21) // uno de más: la pantalla muestra 20 y avisa si hay más
-      .toArray();
+      .slice(0, 21); // uno de más: la pantalla muestra 20 y avisa si hay más
     const entered = new Set((await this.db.entered.bulkGet(hits.map((h) => h.id))).filter(Boolean).map((e) => e?.ticketId));
     return hits.map((ticket) => ({ ticket, entered: entered.has(ticket.id) }));
+  }
+
+  /** Copia descifrada, solo en memoria. Se rehace cuando cambian las entradas. */
+  private opened?: Promise<LocalTicket[]>;
+  private readable() {
+    this.opened ??= this.db.tickets.toArray().then((all) => Promise.all(all.map((t) => openTicket(this.db, t))));
+    return this.opened;
+  }
+  private sealAll(tickets: LocalTicket[]) {
+    this.opened = undefined;
+    return Promise.all(tickets.map((t) => sealTicket(this.db, t)));
+  }
+
+  async alertList(): Promise<Alert[]> {
+    return Promise.all((await this.db.alerts.toArray()).map((a) => openAlert(this.db, a)));
   }
 
   // ---------- sincronización ----------
@@ -333,7 +357,7 @@ export class Gate {
       message = `Pasó sin conexión, pero la entrada no valía: ${(REJECTIONS[r.reason]?.[0] ?? 'rechazada').toLowerCase()}.`;
     if (!message) return 0;
     const holder = 'holder' in r && r.holder ? r.holder : 'Entrada desconocida';
-    await this.db.alerts.put({ scanId: item.scanId, at: item.occurredAt, holder, message });
+    await this.db.alerts.put(await sealAlert(this.db, { scanId: item.scanId, at: item.occurredAt, holder, message }));
     return 1;
   }
 
@@ -344,13 +368,16 @@ export class Gate {
     } catch (e) {
       // Sin red o sesión vencida: queda pendiente. Si el servidor lo rechaza, reintentar no cambia nada: se avisa.
       if (!(e instanceof ApiError)) throw e;
-      const ticket = item.ticketId ? await this.db.tickets.get(item.ticketId) : undefined;
-      await this.db.alerts.put({
-        scanId: item.scanId,
-        at: item.occurredAt,
-        holder: ticket?.holderName ?? 'Entrada desconocida',
-        message: 'Documento no coincide, pero la entrada quedó como usada.',
-      });
+      const stored = item.ticketId ? await this.db.tickets.get(item.ticketId) : undefined;
+      const ticket = stored && (await openTicket(this.db, stored));
+      await this.db.alerts.put(
+        await sealAlert(this.db, {
+          scanId: item.scanId,
+          at: item.occurredAt,
+          holder: ticket?.holderName ?? 'Entrada desconocida',
+          message: 'Documento no coincide, pero la entrada quedó como usada.',
+        }),
+      );
       alerts = 1;
     }
     await this.db.outbox.update(item.scanId, { status: 'sent' });
@@ -361,12 +388,14 @@ export class Gate {
     const c = this.c;
     const p: SyncPayload = await this.api.changes({ checkpointId: c.checkpointId, sessionId: c.sessionId, since: c.cursor });
     const have = new Set((await this.db.entered.bulkGet(p.entered)).filter(Boolean).map((e) => e?.ticketId));
+    const sealed = await this.sealAll(p.tickets);
     await this.db.transaction('rw', this.db.tickets, this.db.entered, this.db.meta, async () => {
-      await this.db.tickets.bulkPut(p.tickets);
+      await this.db.tickets.bulkPut(sealed);
       await this.db.entered.bulkPut(p.entered.filter((id) => !have.has(id)).map((ticketId) => ({ ticketId })));
       this.cfg = { ...c, cursor: p.cursor };
       await this.db.setMeta('config', this.cfg);
     });
+    if (p.tickets.length) this.warm();
     return p.tickets.length + p.entered.length;
   }
 
