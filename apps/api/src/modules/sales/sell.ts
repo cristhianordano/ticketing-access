@@ -55,14 +55,12 @@ export async function sell(db: Db, input: SaleInput): Promise<SaleResult> {
 
 function validate(i: SaleInput): void {
   const bad = (m: string) => new DomainError('INVALID_REQUEST', m);
-  if (!i.buyer.document.trim()) throw bad('Falta el documento del comprador');
   if (!i.idempotencyKey.trim()) throw bad('Falta la clave de idempotencia');
   if (i.items.length === 0) throw bad('La venta no tiene entradas');
   if (i.payments.length === 0) throw bad('La venta no tiene pagos');
   for (const item of i.items) {
     if (item.holders.length < 1 || item.holders.length > MAX_TICKETS_PER_ITEM)
       throw bad(`Entre 1 y ${MAX_TICKETS_PER_ITEM} entradas por tarifa`);
-    if (item.holders.some((h) => !h.document.trim())) throw bad('Cada entrada necesita documento');
   }
   if (i.payments.some((p) => !Number.isSafeInteger(p.amount) || p.amount < 0)) throw bad('Monto de pago inválido');
 }
@@ -77,8 +75,11 @@ async function sellInTx(tx: Tx, i: SaleInput): Promise<SaleResult> {
   if (!ev || ev.status !== 'on_sale') throw new DomainError('EVENT_NOT_ON_SALE', 'El evento no está a la venta');
 
   // El nombre es obligatorio salvo que el administrador lo haya dispensado para este evento.
-  if (ev.requireHolderName && [i.buyer, ...i.items.flatMap((it) => it.holders)].some((p) => !p.name.trim()))
-    throw new DomainError('INVALID_REQUEST', 'Este evento exige nombre y documento en cada entrada');
+  const everyone = [i.buyer, ...i.items.flatMap((it) => it.holders)];
+  if (ev.requireHolderName && everyone.some((p) => !p.name.trim()))
+    throw new DomainError('INVALID_REQUEST', 'Este evento exige el nombre en cada entrada');
+  if (ev.requireHolderDocument && everyone.some((p) => !p.document.trim()))
+    throw new DomainError('INVALID_REQUEST', 'Este evento exige la cédula en cada entrada');
 
   const [shift] = await tx
     .select({ id: cashShift.id })
@@ -101,12 +102,16 @@ async function sellInTx(tx: Tx, i: SaleInput): Promise<SaleResult> {
 
   // Límite por documento. El candado evita que dos ventas simultáneas del mismo documento se pasen del límite.
   const newCount = i.items.reduce((n, it) => n + it.holders.length, 0);
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${i.eventId + ':' + i.buyer.document}, 0))`);
-  const counted = await tx.execute<{ count: number }>(sql`
+  // Sin documento del comprador (evento que no lo pide) no hay a quién acumular: solo vale el tope de esta venta.
+  const hasDocument = !!i.buyer.document.trim();
+  if (hasDocument) await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${i.eventId + ':' + i.buyer.document}, 0))`);
+  const counted = hasDocument
+    ? await tx.execute<{ count: number }>(sql`
     select count(*)::int as count from tickets.ticket t
     join sales.orders o on o.id = t.order_id
-    where t.event_id = ${i.eventId} and o.buyer_document = ${i.buyer.document} and t.status = 'issued'`);
-  const count = counted.rows[0]?.count ?? 0;
+    where t.event_id = ${i.eventId} and o.buyer_document = ${i.buyer.document} and t.status = 'issued'`)
+    : undefined;
+  const count = counted?.rows[0]?.count ?? 0;
   if (count + newCount > ev.maxTicketsPerDocument) {
     throw new DomainError('DOCUMENT_LIMIT', `Este documento ya tiene ${count} entradas; el límite es ${ev.maxTicketsPerDocument}`);
   }
@@ -239,8 +244,8 @@ async function replay(tx: Tx, orderId: string, total: number): Promise<SaleResul
  * Si no coincide, solo lo deja pasar quien tiene permiso de supervisión, y queda en la auditoría.
  */
 async function checkIdentities(tx: Tx, i: SaleInput): Promise<void> {
-  // Sin nombre no hay nada que contrastar: solo cuenta quien lo anotó.
-  const people = [i.buyer, ...i.items.flatMap((it) => it.holders)].filter((p) => p.name.trim());
+  // Sin nombre o sin documento no hay nada que contrastar: solo cuenta quien anotó los dos.
+  const people = [i.buyer, ...i.items.flatMap((it) => it.holders)].filter((p) => p.name.trim() && p.document.trim());
   if (people.length === 0) return;
   const known = new Map<string, Map<string, string>>(); // documento → nombre normalizado → nombre
   const add = (document: string, name: string) => {

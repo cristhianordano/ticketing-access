@@ -299,6 +299,19 @@ describe('eventos y tarifas', () => {
     expect((await sellWith('asdf qwer')).statusCode).toBe(400); // si lo escribe, tiene que ser real
   });
 
+  it('la cédula opcional no convive con comprobar el documento en la puerta', async () => {
+    const w = await world();
+    const admin = await loginAs(w, 'admin');
+    const sector = `/v1/admin/events/${w.eventId}/sectors/${w.generalSectorId}`;
+    expect((await call(admin, 'PUT', sector, { requireDocument: true })).statusCode).toBe(200);
+    const blocked = await call(admin, 'PATCH', `/v1/admin/events/${w.eventId}`, { requireHolderDocument: false });
+    expect(blocked.statusCode).toBe(400);
+    expect(blocked.json().detail).toMatch(/puerta/);
+    expect((await call(admin, 'PUT', sector, { requireDocument: false })).statusCode).toBe(200);
+    expect((await call(admin, 'PATCH', `/v1/admin/events/${w.eventId}`, { requireHolderDocument: false })).statusCode).toBe(200);
+    expect((await call(admin, 'PUT', sector, { requireDocument: true })).statusCode).toBe(400);
+  });
+
   it('no se baja el cupo por debajo de lo vendido y el precio nuevo no cambia lo ya vendido', async () => {
     const w = await world();
     const admin = await loginAs(w, 'admin');

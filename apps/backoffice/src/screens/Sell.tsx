@@ -29,6 +29,7 @@ interface SaleEvent {
   name: string;
   maxTicketsPerDocument: number;
   requireHolderName: boolean;
+  requireHolderDocument: boolean;
   rates: Rate[];
 }
 interface Done {
@@ -145,10 +146,10 @@ export function Sell({
   const cartProblem =
     count > (event?.maxTicketsPerDocument ?? count) ? `Máximo ${event?.maxTicketsPerDocument} entradas por comprador` : shiftProblem;
   /** Lo que falta antes de pasar a cobrar: todo menos el pago. */
-  const requireName = event?.requireHolderName ?? true;
-  const buyerProblem = validate({ ...draft, method: 'cash' }, rates, event?.maxTicketsPerDocument, requireName) ?? shiftProblem;
+  const need = { name: event?.requireHolderName ?? true, document: event?.requireHolderDocument ?? true };
+  const buyerProblem = validate({ ...draft, method: 'cash' }, rates, event?.maxTicketsPerDocument, need) ?? shiftProblem;
   const short = draft.method === 'cash' && received !== '' && Number(received) < sum ? sum - Number(received) : 0;
-  const problem = validate(draft, rates, event?.maxTicketsPerDocument, requireName) ?? shiftProblem ?? (short ? `Faltan ${gs(short)}` : null);
+  const problem = validate(draft, rates, event?.maxTicketsPerDocument, need) ?? shiftProblem ?? (short ? `Faltan ${gs(short)}` : null);
   const holders = holdersFor(draft, rates);
   const vuelto = draft.method === 'cash' && received ? change(Number(received), sum) : null;
   const selling = !done && count > 0;
@@ -440,7 +441,7 @@ export function Sell({
         <section className="panel buyer-part">
           <h2 className="wide-only">Comprador</h2>
           <div className="two">
-            <PersonFields eventId={draft.eventId} person={draft.buyer} onChange={setBuyer} requireName={requireName} />
+            <PersonFields eventId={draft.eventId} person={draft.buyer} onChange={setBuyer} need={need} />
           </div>
         </section>
 
@@ -456,7 +457,7 @@ export function Sell({
                 eventId={draft.eventId}
                 items={others.map(({ h, i }) => ({ h, i, sector: holderSectors[i] ?? '' }))}
                 onChange={setHolder}
-                requireName={requireName}
+                need={need}
               />
             ) : (
               others.map(({ h, i }) => (
@@ -467,7 +468,7 @@ export function Sell({
                     person={h}
                     onChange={(patch) => setHolder(i, patch)}
                     prefix={`Entrada ${i + 1} · `}
-                    requireName={requireName}
+                    need={need}
                   />
                   <span className="holder-tag">Entrada {i + 1}</span>
                 </div>

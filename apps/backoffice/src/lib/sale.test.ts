@@ -32,10 +32,18 @@ const draft = (over: Partial<SaleDraft> = {}): SaleDraft => ({
 
 describe('venta', () => {
   it('con el nombre dispensado alcanza el documento, pero el nombre escrito sigue debiendo ser real', () => {
-    const only = (name: string, document: string) => validate(draft({ buyer: { name, document }, holders: [{ name: '', document: '' }, { name: '', document: '6159284' }, { name: '', document: '2468135' }] }), rates, undefined, false);
+    const only = (name: string, document: string) => validate(draft({ buyer: { name, document }, holders: [{ name: '', document: '' }, { name: '', document: '6159284' }, { name: '', document: '2468135' }] }), rates, undefined, { name: false, document: true });
     expect(only('', '3841926')).toBeNull();
-    expect(only('', '')).toMatch(/documento/);
+    expect(only('', '')).toMatch(/cédula/);
     expect(only('asdf qwer', '3841926')).toMatch(/nombre/);
+  });
+
+  it('con nombre y cédula dispensados se puede cobrar sin ellos, pero lo escrito sigue validándose', () => {
+    const none = { name: false, document: false };
+    const anon = draft({ buyer: { name: '', document: '' }, holders: [] });
+    expect(validate(anon, rates, undefined, none)).toBeNull();
+    expect(validate(anon, rates)).toMatch(/nombre y cédula/);
+    expect(validate(draft({ buyer: { name: '', document: '1234567' }, holders: [] }), rates, undefined, none)).toMatch(/documento/);
   });
 
   it('no deja cobrar con un nombre o documento inventado', () => {

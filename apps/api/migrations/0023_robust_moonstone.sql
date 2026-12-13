@@ -1,0 +1,1 @@
+ALTER TABLE "catalog"."event" ADD COLUMN "require_holder_document" boolean DEFAULT true NOT NULL;

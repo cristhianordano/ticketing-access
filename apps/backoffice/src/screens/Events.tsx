@@ -28,6 +28,7 @@ interface Detail {
   status: 'draft' | 'on_sale' | 'closed';
   maxTicketsPerDocument: number;
   requireHolderName: boolean;
+  requireHolderDocument: boolean;
   sessions: { id: string; idx: number; startsAt: string; endsAt: string }[];
   sectors: { id: string; name: string; capacity: number; requireDocument: boolean }[];
   rates: {
@@ -154,6 +155,7 @@ function CreateEvent({ venues, onClose, onCreated }: { venues: Venue[]; onClose:
   const [venueId, setVenueId] = useState(venues[0]?.id ?? '');
   const [max, setMax] = useState('10');
   const [requireName, setRequireName] = useState(true);
+  const [requireDocument, setRequireDocument] = useState(true);
   const [dates, setDates] = useState<DateRow[]>([{ key: 0, from: '', to: '' }]);
 
   return (
@@ -168,6 +170,7 @@ function CreateEvent({ venues, onClose, onCreated }: { venues: Venue[]; onClose:
             venueId,
             maxTicketsPerDocument: Number(max),
             requireHolderName: requireName,
+            requireHolderDocument: requireDocument,
             sessions: dates.map((d) => ({ startsAt: toIso(d.from), endsAt: toIso(d.to) })),
           },
         });
@@ -194,7 +197,11 @@ function CreateEvent({ venues, onClose, onCreated }: { venues: Venue[]; onClose:
       </label>
       <label className="check">
         <input type="checkbox" checked={requireName} onChange={(e) => setRequireName(e.target.checked)} />
-        Pedir el nombre en cada entrada (si no, alcanza con el documento)
+        Pedir el nombre en cada entrada
+      </label>
+      <label className="check">
+        <input type="checkbox" checked={requireDocument} onChange={(e) => setRequireDocument(e.target.checked)} />
+        Pedir la cédula en cada entrada
       </label>
       <fieldset>
         <legend>Fechas</legend>
@@ -222,7 +229,7 @@ function CreateEvent({ venues, onClose, onCreated }: { venues: Venue[]; onClose:
 }
 
 type Form =
-  | { kind: 'data'; name: string; max: string; requireName: boolean }
+  | { kind: 'data'; name: string; max: string; requireName: boolean; requireDocument: boolean }
   | { kind: 'session'; id?: string; from: string; to: string }
   | {
       kind: 'rate';
@@ -328,11 +335,11 @@ function EventDetail({ id, onBack }: { id: string; onBack: () => void }) {
           <p className="item-foot">
             <span className={pill(d.status)}>{STATUS[d.status]}</span>
             <span className="muted">Máximo {d.maxTicketsPerDocument} por comprador</span>
-            <span className="muted">{d.requireHolderName ? 'Nombre y documento' : 'Solo documento'}</span>
+            <span className="muted">{[d.requireHolderName && 'nombre', d.requireHolderDocument && 'cédula'].filter(Boolean).join(' y ') || 'Sin datos de la persona'}</span>
           </p>
         </div>
         {editable && (
-          <button type="button" onClick={() => setForm({ kind: 'data', name: d.name, max: String(d.maxTicketsPerDocument), requireName: d.requireHolderName })}>
+          <button type="button" onClick={() => setForm({ kind: 'data', name: d.name, max: String(d.maxTicketsPerDocument), requireName: d.requireHolderName, requireDocument: d.requireHolderDocument })}>
             Editar
           </button>
         )}
@@ -481,7 +488,7 @@ function EventDetail({ id, onBack }: { id: string; onBack: () => void }) {
           title="Editar evento"
           submit="Guardar"
           onClose={() => setForm(undefined)}
-          onSubmit={() => send(`/v1/admin/events/${id}`, 'PATCH', { name: form.name, maxTicketsPerDocument: Number(form.max), requireHolderName: form.requireName }, 'Guardado')}
+          onSubmit={() => send(`/v1/admin/events/${id}`, 'PATCH', { name: form.name, maxTicketsPerDocument: Number(form.max), requireHolderName: form.requireName, requireHolderDocument: form.requireDocument }, 'Guardado')}
         >
           <label>
             Nombre
@@ -493,7 +500,11 @@ function EventDetail({ id, onBack }: { id: string; onBack: () => void }) {
           </label>
           <label className="check">
             <input type="checkbox" checked={form.requireName} onChange={(e) => setForm({ ...form, requireName: e.target.checked })} />
-            Pedir el nombre en cada entrada (si no, alcanza con el documento)
+            Pedir el nombre en cada entrada
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={form.requireDocument} onChange={(e) => setForm({ ...form, requireDocument: e.target.checked })} />
+            Pedir la cédula en cada entrada
           </label>
         </FormDialog>
       )}

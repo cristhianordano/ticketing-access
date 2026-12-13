@@ -91,6 +91,49 @@ describe('nombre opcional por evento', () => {
   });
 });
 
+describe('cédula opcional por evento', () => {
+  const anonima = (w: World) =>
+    saleFor(w, 5, { buyer: { name: '', document: '' }, items: [{ rateId: w.generalRateId, holders: [{ name: '', document: '' }] }] });
+  const set = (w: World, values: { requireHolderName?: boolean; requireHolderDocument?: boolean }) =>
+    withTenant(t.db, w.organizerId, (tx) => tx.update(event).set(values).where(eq(event.id, w.eventId)));
+
+  it('sin cédula ni nombre solo vende si el evento dispensó los dos', async () => {
+    const w = await seedWorld(t.db);
+    await expect(sell(t.db, anonima(w))).rejects.toMatchObject({ code: 'INVALID_REQUEST' });
+    await set(w, { requireHolderName: false });
+    await expect(sell(t.db, anonima(w))).rejects.toMatchObject({ code: 'INVALID_REQUEST', message: expect.stringMatching(/cédula/) });
+    await set(w, { requireHolderDocument: false });
+    await expect(sell(t.db, anonima(w))).resolves.toMatchObject({ replayed: false });
+  });
+
+  it('con la cédula dispensada el tope por comprador solo cuenta dentro de la venta', async () => {
+    const w = await seedWorld(t.db, { maxPerDocument: 2 });
+    await set(w, { requireHolderName: false, requireHolderDocument: false });
+    const two = (n: number) =>
+      saleFor(w, n, {
+        buyer: { name: '', document: '' },
+        items: [
+          {
+            rateId: w.generalRateId,
+            holders: [
+              { name: '', document: '' },
+              { name: '', document: '' },
+            ],
+          },
+        ],
+        payments: [{ method: 'cash', amount: 100_000 }],
+      });
+    await sell(t.db, two(6));
+    await sell(t.db, two(7)); // otro comprador anónimo: no se suma al anterior
+    const three = saleFor(w, 8, {
+      buyer: { name: '', document: '' },
+      items: [{ rateId: w.generalRateId, holders: [1, 2, 3].map(() => ({ name: '', document: '' })) }],
+      payments: [{ method: 'cash', amount: 150_000 }],
+    });
+    await expect(sell(t.db, three)).rejects.toMatchObject({ code: 'DOCUMENT_LIMIT' });
+  });
+});
+
 describe('venta', () => {
   it('vende, descuenta cupo y deja auditoría', async () => {
     const w = await seedWorld(t.db);

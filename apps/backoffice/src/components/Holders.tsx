@@ -1,6 +1,6 @@
 import { SectorPlate } from '@acceso/design/SectorPlate';
 import { useEffect, useRef, useState } from 'react';
-import { nextIncomplete, type Person, personReady } from '../lib/sale';
+import { type Need, nextIncomplete, type Person, personReady } from '../lib/sale';
 import { PersonFields } from './PersonFields';
 
 export interface HolderItem {
@@ -15,20 +15,20 @@ export function Holders({
   eventId,
   items,
   onChange,
-  requireName = true,
+  need,
 }: {
   eventId: string;
-  requireName?: boolean;
+  need?: Need;
   items: HolderItem[];
   onChange: (i: number, patch: Partial<Person>) => void;
 }) {
   const people = items.map((x) => x.h);
-  const [at, setAt] = useState(() => Math.max(0, nextIncomplete(people, -1, requireName)));
+  const [at, setAt] = useState(() => Math.max(0, nextIncomplete(people, -1, need)));
   const card = useRef<HTMLFieldSetElement>(null);
   const focus = useRef(false);
   const current = Math.min(at, items.length - 1);
   const item = items[current];
-  const ready = people.filter((p) => personReady(p, requireName)).length;
+  const ready = people.filter((p) => personReady(p, need)).length;
 
   useEffect(() => {
     if (!focus.current) return;
@@ -42,7 +42,7 @@ export function Holders({
     setAt(to);
   };
   const next = () => {
-    const to = nextIncomplete(people, current, requireName);
+    const to = nextIncomplete(people, current, need);
     if (to >= 0) go(to);
   };
 
@@ -54,7 +54,7 @@ export function Holders({
       </p>
       <ol className="holder-chips">
         {items.map((x, n) => {
-          const done = personReady(x.h, requireName);
+          const done = personReady(x.h, need);
           return (
             <li key={x.i}>
               <button
@@ -92,7 +92,7 @@ export function Holders({
         <div className="two">
           <PersonFields eventId={eventId} person={item.h} onChange={(patch) => onChange(item.i, patch)} />
         </div>
-        <button type="button" className="start" onClick={next} disabled={nextIncomplete(people, current, requireName) < 0}>
+        <button type="button" className="start" onClick={next} disabled={nextIncomplete(people, current, need) < 0}>
           Siguiente sin datos
         </button>
       </fieldset>
