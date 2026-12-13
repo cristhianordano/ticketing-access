@@ -450,8 +450,10 @@ function Search({
         {hits.slice(0, 20).map(({ ticket, entered }) => (
           <li key={ticket.id}>
             <div>
-              <strong>{ticket.holderName}</strong>
-              <span className="muted"> · {ticket.document ?? `…${ticket.documentLast3}`}</span>
+              <strong>{ticket.holderName || 'Sin nombre'}</strong>
+              {(ticket.document ?? ticket.documentLast3) && (
+                <span className="muted"> · {ticket.document ?? `…${ticket.documentLast3}`}</span>
+              )}
               {sectorName(ticket.sectorId) && (
                 <span className="with-plate">
                   <SectorPlate name={sectorName(ticket.sectorId) as string} size="sm" />

@@ -22,8 +22,8 @@ async function ticketImage(t: PrintableTicket): Promise<File> {
   qr.src = await QRCode.toDataURL(t.qr, { margin: 2, width: 600, errorCorrectionLevel: 'M' });
   await qr.decode();
   ctx.drawImage(qr, 60, 180, 600, 600);
-  line(t.holderName, 850, 40, 700);
-  line(`Doc. ${t.holderDocument}`, 905, 32);
+  if (t.holderName.trim()) line(t.holderName, 850, 40, 700);
+  if (t.holderDocument.trim()) line(`Doc. ${t.holderDocument}`, 905, 32);
   line(`N.º ${t.ticketId.slice(-8)}`, 955, 28);
   const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, 'image/png'));
   if (!blob) throw new Error('No se pudo crear la imagen');

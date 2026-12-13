@@ -26,8 +26,8 @@ export function TicketSheet({ tickets }: { tickets: PrintableTicket[] }) {
           ) : (
             <div className="qr-wait" />
           )}
-          <p className="ticket-name">{t.holderName}</p>
-          <p className="ticket-doc">Doc. {t.holderDocument}</p>
+          {t.holderName.trim() && <p className="ticket-name">{t.holderName}</p>}
+          {t.holderDocument.trim() && <p className="ticket-doc">Doc. {t.holderDocument}</p>}
           <p className="ticket-meta">
             N.º {t.ticketId.slice(-8)}
             {t.revision > 0 ? ` · reimpresa ${t.revision}` : ''}

@@ -21,6 +21,13 @@ describe('etiqueta ZPL de entrada', () => {
     expect(zpl).toContain('^BQN');
   });
 
+  it('sin nombre ni documento no imprime líneas vacías', () => {
+    const zpl = buildTicketZpl({ ...ticket, holderName: '', holderDocument: '' }, opts);
+    expect(zpl).not.toContain('Doc.');
+    expect(zpl).not.toContain('^FD^FS');
+    expect(zpl).toContain(`^FDQA,${ticket.qr}^FS`);
+  });
+
   it('dimensiona la etiqueta en puntos según el ancho y la resolución', () => {
     const zpl = buildTicketZpl(ticket, opts);
     // 80 mm a 203 dpi = 639 puntos; 60 mm = 480
