@@ -391,10 +391,6 @@ a.btn:hover {
 
 /* Navegación agrupada: Operar / Consultar / Administrar. Con un solo grupo no se muestran los rótulos. */
 
-.quick-cash {
-  flex-wrap: wrap;
-  gap: var(--s2);
-}
 .kbd-hint {
   margin: 0;
   color: var(--color-ink-3);
@@ -991,6 +987,7 @@ a.btn:hover {
 .quick-cash {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--s2);
 }
 .quick-cash button {
   padding: 0 var(--s1);

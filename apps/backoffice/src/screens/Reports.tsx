@@ -53,7 +53,7 @@ export function Reports({ permissions }: { permissions: Permission[] }) {
   const [eventId, setEventId] = useState('');
   const [report, setReport] = useState<EventReport>();
   const [cash, setCash] = useState<CashRow[]>();
-  const [cashFailed, setCashFailed] = useState(false);
+  const [cashFailed, setCashFailed] = useState('');
   const [cashTries, setCashTries] = useState(0);
   const [error, setError] = useState('');
   const [tries, setTries] = useState(0);
@@ -83,10 +83,10 @@ export function Reports({ permissions }: { permissions: Permission[] }) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: cashTries solo existe para forzar el reintento
   useEffect(() => {
     if (!canSeeCash) return;
-    setCashFailed(false);
+    setCashFailed('');
     api<{ shifts: CashRow[] }>('/v1/reports/cash').then(
       (r) => setCash(r.shifts),
-      () => setCashFailed(true),
+      (e) => setCashFailed(errText(e)),
     );
   }, [canSeeCash, cashTries]);
 
@@ -216,7 +216,7 @@ export function Reports({ permissions }: { permissions: Permission[] }) {
         <article className="panel">
           <h2>Cierres de caja</h2>
           <p className="error" role="alert">
-            No se pudieron cargar los cierres de caja.
+            {cashFailed}
           </p>
           <button type="button" onClick={() => setCashTries((t) => t + 1)}>
             Reintentar
