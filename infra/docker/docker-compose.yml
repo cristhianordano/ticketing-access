@@ -7,7 +7,7 @@ services:
       POSTGRES_PASSWORD: acceso_dev
       POSTGRES_DB: acceso
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - dbdata:/var/lib/postgresql
     healthcheck:
@@ -51,7 +51,7 @@ services:
       # Claves de firma de desarrollo, generadas por `pnpm --filter @acceso/api seed:dev`.
       - ../../.dev:/keys:ro
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     depends_on:
       migrate:
         condition: service_completed_successfully
