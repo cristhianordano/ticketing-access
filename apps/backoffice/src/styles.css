@@ -2508,10 +2508,29 @@ h2.sb-heading {
 .rate-info .muted::first-letter {
   text-transform: uppercase;
 }
-.help {
-  margin-top: var(--s4);
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
 }
-.help ol {
+.title-row > h1 {
+  margin: 0;
+}
+.help-btn {
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+@media (max-width: 960px) {
+  /* En celular el título va en la barra superior, y su ayuda con él. */
+  .page .title-row:has(.page-title) .help-btn {
+    display: none;
+  }
+}
+.help-steps {
   margin: 0;
   padding-left: var(--s5);
   max-width: 60ch;
