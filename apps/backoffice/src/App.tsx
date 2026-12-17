@@ -228,6 +228,7 @@ export function App() {
         <span className="topbar-title" aria-hidden="true">
           {LABEL[tab] ?? ''}
         </span>
+        {tabs.includes(tab) && tab !== 'sell' && <Help key={tab} topic={tab} />}
         {seller && (
           <button
             type="button"
@@ -286,7 +287,12 @@ export function App() {
           }}
         />
         <main className="page">
-          {tabs.includes(tab) && tab !== 'sell' && <h1 className="page-title">{LABEL[tab]}</h1>}
+          {tabs.includes(tab) && tab !== 'sell' && (
+            <div className="title-row">
+              <h1 className="page-title">{LABEL[tab]}</h1>
+              <Help key={tab} topic={tab} />
+            </div>
+          )}
           <Suspense fallback={<Skeleton />}>
             {tabs.length === 0 && (
               <p className="panel">
@@ -332,7 +338,6 @@ export function App() {
             {tab === 'puesto' && tabs.includes('puesto') && <Puesto permissions={user.permissions} />}
             {tab === 'control' && tabs.includes('control') && <Control permissions={user.permissions} />}
           </Suspense>
-          {tabs.includes(tab) && <Help key={tab} topic={tab} />}
         </main>
       </div>
       {showQuickNav && (

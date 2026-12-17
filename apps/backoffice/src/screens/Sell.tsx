@@ -2,6 +2,7 @@ import { SectorPlate, sectorIndex } from '@acceso/design/SectorPlate';
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import { CashTender } from '../components/CashTender';
 import { Confirm, type ConfirmSpec } from '../components/Confirm';
+import { Help } from '../components/Help';
 import { Holders } from '../components/Holders';
 import { LoadError } from '../components/LoadError';
 import { PersonFields } from '../components/PersonFields';
@@ -339,7 +340,10 @@ export function Sell({
   if (!shiftOpen && !shiftUnverified)
     return (
       <section className="panel narrow stack">
-        <h1>Caja cerrada</h1>
+        <div className="title-row">
+          <h1>Caja cerrada</h1>
+          <Help topic="sell" />
+        </div>
         <button type="button" className="primary big" onClick={onGoShift}>
           Abrir turno
         </button>
@@ -354,10 +358,13 @@ export function Sell({
   return (
     <div className={`sell step-${step}`}>
       <header className="event-strip">
-        <h1 ref={heading} tabIndex={-1}>
-          {step !== 'pick' ? <span className="narrow-only">{step === 'buyer' ? 'Comprador' : 'Cobro'}</span> : null}
-          <span className={step !== 'pick' ? 'wide-only' : undefined}>{event?.name ?? 'Elija un evento'}</span>
-        </h1>
+        <div className="title-row">
+          <h1 ref={heading} tabIndex={-1}>
+            {step !== 'pick' ? <span className="narrow-only">{step === 'buyer' ? 'Comprador' : 'Cobro'}</span> : null}
+            <span className={step !== 'pick' ? 'wide-only' : undefined}>{event?.name ?? 'Elija un evento'}</span>
+          </h1>
+          <Help topic="sell" />
+        </div>
         {(count > 0 || typed) && (
           <button type="button" className="link" disabled={busy} onClick={discard}>
             Vaciar venta

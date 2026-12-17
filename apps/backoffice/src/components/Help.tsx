@@ -1,4 +1,7 @@
-/** Ayuda de la pantalla, plegada: está donde se la necesita sin estorbar a quien ya sabe. */
+import { useState } from 'react';
+import { Dialog } from './Dialog';
+
+/** Ayuda de la pantalla, tras un botón junto al título: no ocupa alto ni estorba a quien ya sabe. */
 const HELP: Record<string, string[]> = {
   shift: [
     'Abra el turno anotando el efectivo con el que empieza.',
@@ -48,16 +51,27 @@ const HELP: Record<string, string[]> = {
 };
 
 export function Help({ topic }: { topic: string }) {
+  const [open, setOpen] = useState(false);
   const steps = HELP[topic];
   if (!steps) return null;
   return (
-    <details className="more help">
-      <summary>¿Cómo se usa esta pantalla?</summary>
-      <ol>
-        {steps.map((s) => (
-          <li key={s}>{s}</li>
-        ))}
-      </ol>
-    </details>
+    <>
+      <button type="button" className="ghost help-btn" onClick={() => setOpen(true)} aria-label="Cómo se usa esta pantalla">
+        <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+          <circle cx="11" cy="11" r="9.5" />
+          <path d="M8.5 8.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.6v.6" strokeLinecap="round" />
+          <path d="M11 16h.01" strokeWidth="2.6" strokeLinecap="round" />
+        </svg>
+      </button>
+      {open && (
+        <Dialog title="Cómo se usa esta pantalla" onClose={() => setOpen(false)}>
+          <ol className="help-steps">
+            {steps.map((s) => (
+              <li key={s}>{s}</li>
+            ))}
+          </ol>
+        </Dialog>
+      )}
+    </>
   );
 }
