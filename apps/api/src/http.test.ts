@@ -539,7 +539,10 @@ describe('sincronización de la app de puerta', () => {
         item(tickets[0]?.qr ?? '', { decision: 'rejected', deviceReason: 'already_used' }),
         // el celular rechazó una entrada que el servidor aceptaría: igual no puede crear un ingreso que nunca ocurrió
         item(tickets[1]?.qr ?? '', { decision: 'rejected', deviceReason: 'wrong_session' }),
-        item(`${tickets[1]?.qr?.slice(0, 40)}X${tickets[1]?.qr?.slice(41)}`, { decision: 'rejected', deviceReason: 'invalid_qr' }),
+        item(`${tickets[1]?.qr?.slice(0, 40)}${tickets[1]?.qr?.[40] === 'X' ? 'Y' : 'X'}${tickets[1]?.qr?.slice(41)}`, {
+          decision: 'rejected',
+          deviceReason: 'invalid_qr',
+        }),
       ],
     };
     const res = (await post(gate.token, '/v1/sync/scans', batch)).json().results;
