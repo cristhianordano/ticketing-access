@@ -12,3 +12,5 @@ graphify-out/cost.json
 .cursor
 client_secret*.json
 backups/
+# Certificado raíz de Caddy: lo genera cada instalación (ver README).
+caddy-root.crt
